@@ -5,7 +5,7 @@ import {
   AlertCircle, Info, Ticket, Phone, Loader2, ArrowRight, Tag, 
   LogOut, Sparkles, MapPin, Award, Banknote, ShoppingBag, HeartPulse,
   History as HistoryIcon, ShoppingCart, ReceiptText, ArrowDownToLine, X, CalendarDays, CalendarPlus, Gift, HelpCircle, UserPlus, ShieldCheck,
-  Camera, Eye, Database
+  Camera, Eye, Database, FileText, RotateCw
 } from 'lucide-react';
 
 // --- FIREBASE IMPORTS ---

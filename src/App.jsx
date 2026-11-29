@@ -36,6 +36,7 @@ import AIFeedbackModal from './components/modals/AIFeedbackModal';
 import WalletTopUpModal from './components/modals/WalletTopUpModal';
 import HelpCenterModal from './components/modals/HelpCenterModal';
 import VipRegistrationModal from './components/modals/VipRegistrationModal';
+import MemberCardViewModal from './components/modals/MemberCardViewModal';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification } from './utils/lineUtils';
 
@@ -198,6 +199,7 @@ export default function CustomerApp() {
   const [isHelpCenterOpen, setIsHelpCenterOpen] = useState(false);
   const [isVipRegistrationOpen, setIsVipRegistrationOpen] = useState(false);
   const [isPromotionModalOpen, setIsPromotionModalOpen] = useState(false);
+  const [isMemberCardModalOpen, setIsMemberCardModalOpen] = useState(false);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   
   // 🌟 WALLET STATE 🌟
@@ -2054,7 +2056,18 @@ export default function CustomerApp() {
                 </div>
               </div>
 
-              <h2 className="text-sm font-black text-gray-800 flex items-center mb-3"><Ticket size={18} className="mr-2 text-teal-600"/> คอร์สที่ใช้งานได้ ({activeCourses.length})</h2>
+              <div className="flex justify-between items-center mb-3">
+                <h2 className="text-sm font-black text-gray-800 flex items-center"><Ticket size={18} className="mr-2 text-teal-600"/> คอร์สที่ใช้งานได้ ({activeCourses.length})</h2>
+                <button
+                  type="button"
+                  onClick={() => setIsMemberCardModalOpen(true)}
+                  className="text-[11px] font-bold text-teal-700 bg-white hover:bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-xl flex items-center gap-1.5 transition-all active:scale-95 shadow-2xs cursor-pointer"
+                  title="ดูบัตรสะสมยอดสินค้า (หน้าบัตร / หลังบัตร)"
+                >
+                  <FileText size={12} className="text-teal-600" />
+                  <span>บัตรสะสมยอด</span>
+                </button>
+              </div>
               
               <div className="flex space-x-2 mb-4 bg-gray-200/50 p-1 rounded-xl">
                 <button 
@@ -2334,13 +2347,30 @@ export default function CustomerApp() {
                        {customerData.isApproved && <span className="bg-white/20 px-2 py-0.5 rounded text-[10px] border border-white/30 uppercase tracking-widest backdrop-blur-sm shadow-sm font-black text-amber-200">⭐ VIP</span>}
                      </p>
                    </div>
-                   <Award size={32} className={customerData.isApproved ? "text-yellow-300 drop-shadow-md" : "text-white/40"} />
+                   <div className="flex items-center gap-2">
+                     <button
+                       type="button"
+                       onClick={() => setIsMemberCardModalOpen(true)}
+                       className="px-2.5 py-1.5 bg-white/20 hover:bg-white/30 text-white rounded-xl text-xs font-bold border border-white/25 flex items-center gap-1.5 backdrop-blur-md active:scale-95 transition-all shadow-xs cursor-pointer"
+                       title="ดูบัตรสะสมยอด (หน้าบัตร / หลังบัตร)"
+                     >
+                       <FileText size={13} className="text-amber-200" />
+                       <span>ดูบัตรสะสมยอด</span>
+                     </button>
+                     <Award size={32} className={customerData.isApproved ? "text-yellow-300 drop-shadow-md" : "text-white/40"} />
+                   </div>
                 </div>
                 
                 {/* 3-Column Breakdown */}
                 <div className="relative z-10 bg-black/20 p-2.5 rounded-2xl backdrop-blur-sm border border-white/10 mb-3 grid grid-cols-3 gap-1.5 text-center">
-                   <div>
-                     <p className="text-[8px] uppercase tracking-wider font-bold text-amber-200/90 mb-0.5">🛍️ สะสมสินค้า (VIP)</p>
+                   <div 
+                     onClick={() => setIsMemberCardModalOpen(true)}
+                     className="cursor-pointer hover:bg-white/15 rounded-xl p-1 transition-all active:scale-95 group"
+                     title="แตะเพื่อดูบัตรสะสมยอด"
+                   >
+                     <p className="text-[8px] uppercase tracking-wider font-bold text-amber-200/90 mb-0.5 flex items-center justify-center gap-0.5">
+                       <span>🛍️ สะสมสินค้า (VIP)</span>
+                     </p>
                      <p className="text-base font-black text-amber-300 leading-tight">฿{(customerData.productAccumulatedAmount || 0).toLocaleString()}</p>
                    </div>
                    <div className="border-x border-white/10">
@@ -2354,7 +2384,11 @@ export default function CustomerApp() {
                 </div>
 
                 {/* VIP Progress Bar */}
-                <div className="relative z-10 bg-black/20 p-2.5 rounded-xl border border-white/10 space-y-1">
+                <div 
+                  onClick={() => setIsMemberCardModalOpen(true)}
+                  className="relative z-10 bg-black/20 p-2.5 rounded-xl border border-white/10 space-y-1 cursor-pointer hover:bg-black/30 transition-all active:scale-[0.99]"
+                  title="แตะเพื่อดูรายละเอียดบัตรสะสมยอด"
+                >
                   <div className="flex justify-between items-center text-[10px] font-bold">
                     <span className="text-white/90">สิทธิ์สมาชิก VIP (เป้าหมายสะสมสินค้า ฿5,000)</span>
                     <span className="text-amber-300 font-black">
@@ -2369,11 +2403,16 @@ export default function CustomerApp() {
                       style={{ width: `${Math.min(100, Math.round(((customerData.productAccumulatedAmount || 0) / 5000) * 100))}%` }}
                     ></div>
                   </div>
-                  <p className="text-[9px] text-white/80 text-right font-medium">
-                    {customerData.isApproved 
-                      ? '🎉 ยินดีด้วยค่ะ คุณได้รับสิทธิ์สมาชิก VIP ส่วนลด 10% ตลอดชีพ' 
-                      : `ขาดอีก ฿${Math.max(0, 5000 - (customerData.productAccumulatedAmount || 0)).toLocaleString()} เพื่อเลื่อนเป็นสมาชิก VIP`}
-                  </p>
+                  <div className="flex justify-between items-center text-[9px] text-white/80 font-medium">
+                    <span className="text-amber-200 font-bold flex items-center gap-0.5">
+                      <RotateCw size={9} /> แตะเพื่อดูบัตรสะสมยอด
+                    </span>
+                    <span>
+                      {customerData.isApproved 
+                        ? '🎉 คุณได้รับสิทธิ์ VIP ส่วนลด 10%' 
+                        : `ขาดอีก ฿${Math.max(0, 5000 - (customerData.productAccumulatedAmount || 0)).toLocaleString()}`}
+                    </span>
+                  </div>
                 </div>
 
                 {/* --- Divider --- */}
@@ -2457,9 +2496,20 @@ export default function CustomerApp() {
               {/* Filter Tabs for History */}
               <div className="mt-5 mb-2">
                 <div className="flex justify-between items-center mb-2 px-1">
-                  <h3 className="text-xs font-black text-gray-700 uppercase tracking-wider flex items-center">
-                    <Database size={13} className="mr-1.5 text-indigo-500"/> ประวัติการสะสมยอด
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-black text-gray-700 uppercase tracking-wider flex items-center">
+                      <Database size={13} className="mr-1.5 text-indigo-500"/> ประวัติการสะสมยอด
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setIsMemberCardModalOpen(true)}
+                      className="text-[10px] font-bold text-teal-700 bg-white hover:bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-lg flex items-center gap-1 transition-all active:scale-95 shadow-2xs cursor-pointer"
+                      title="ดูบัตรสะสมยอด (ตารางสะสมยอดสินค้า)"
+                    >
+                      <FileText size={11} className="text-teal-600" />
+                      <span>บัตรสะสมยอด</span>
+                    </button>
+                  </div>
                   <span className="text-[10px] font-bold text-gray-500">
                     {historyFilterTab === 'product' && `สินค้า ${productPurchases.length} รายการ (฿${(customerData.productAccumulatedAmount || 0).toLocaleString()})`}
                     {historyFilterTab === 'course' && `คอร์ส ${coursePurchases.length} รายการ (฿${(customerData.courseAccumulatedAmount || 0).toLocaleString()})`}
@@ -3006,6 +3056,16 @@ export default function CustomerApp() {
            customerData={customerData}
            showToast={showToast}
            dbCustomersRaw={dbCustomersRaw}
+        />
+
+        {/* 🌟 MEMBER ACCUMULATION CARD MODAL (ดูหน้าบัตร / หลังบัตร - ตารางสะสมยอดซื้อสินค้า) 🌟 */}
+        <MemberCardViewModal
+          isOpen={isMemberCardModalOpen}
+          customer={customerData}
+          products={dbProducts}
+          shopName="IrisCare Clinic"
+          globalBranch="สาขาเฉวง"
+          onClose={() => setIsMemberCardModalOpen(false)}
         />
 
         <PromotionModal

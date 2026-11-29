@@ -10,20 +10,20 @@ const DELIVERY_FEES = {
 };
 
 const INSTALLMENT_BANKS = [
-    { id: 'installment_kbank', name: 'กสิกรไทย (KBank)', shortName: 'KBANK', color: 'bg-[#138f2d] text-white' },
-    { id: 'installment_ktc', name: 'เคทีซี (KTC)', shortName: 'KTC', color: 'bg-[#00a9e0] text-white' },
-    { id: 'installment_bay', name: 'กรุงศรี (Krungsri)', shortName: 'BAY', color: 'bg-[#fec43b] text-[#4e4e4e]' },
-    { id: 'installment_first_choice', name: 'เฟิร์สช้อยส์ (First Choice)', shortName: 'FC', color: 'bg-[#00519e] text-white' },
-    { id: 'installment_scb', name: 'ไทยพาณิชย์ (SCB)', shortName: 'SCB', color: 'bg-[#4e2e7f] text-white' },
-    { id: 'installment_bbl', name: 'กรุงเทพ (BBL)', shortName: 'BBL', color: 'bg-[#1e4598] text-white' },
+    { id: 'installment_kbank', name: 'กสิกรไทย (KBank)', shortName: 'KBANK', color: 'bg-[#138f2d] text-white', logo: '/banks/kbank.png' },
+    { id: 'installment_ktc', name: 'เคทีซี (KTC)', shortName: 'KTC', color: 'bg-[#cf3339] text-white', logo: '/banks/ktc.svg' },
+    { id: 'installment_bay', name: 'กรุงศรี (Krungsri)', shortName: 'BAY', color: 'bg-[#fec43b] text-[#4e4e4e]', logo: '/banks/bay.png' },
+    { id: 'installment_first_choice', name: 'เฟิร์สช้อยส์ (First Choice)', shortName: 'FC', color: 'bg-[#00519e] text-white', logo: '/banks/first_choice.svg' },
+    { id: 'installment_scb', name: 'ไทยพาณิชย์ (SCB)', shortName: 'SCB', color: 'bg-[#4e2e7f] text-white', logo: '/banks/scb.png' },
+    { id: 'installment_bbl', name: 'กรุงเทพ (BBL)', shortName: 'BBL', color: 'bg-[#1e4598] text-white', logo: '/banks/bbl.png' },
 ];
 
 const MOBILE_BANKS = [
-    { id: 'mobile_banking_kbank', name: 'กสิกรไทย (K PLUS)', shortName: 'K PLUS', color: 'bg-[#138f2d] text-white' },
-    { id: 'mobile_banking_scb', name: 'ไทยพาณิชย์ (SCB EASY)', shortName: 'SCB', color: 'bg-[#4e2e7f] text-white' },
-    { id: 'mobile_banking_bay', name: 'กรุงศรี (KMA)', shortName: 'KMA', color: 'bg-[#fec43b] text-[#4e4e4e]' },
-    { id: 'mobile_banking_bbl', name: 'กรุงเทพ (Bualuang)', shortName: 'BBL', color: 'bg-[#1e4598] text-white' },
-    { id: 'mobile_banking_ktb', name: 'กรุงไทย (Krungthai)', shortName: 'KTB', color: 'bg-[#00a3e0] text-white' },
+    { id: 'mobile_banking_kbank', name: 'กสิกรไทย (K PLUS)', shortName: 'K PLUS', color: 'bg-[#138f2d] text-white', logo: '/banks/kbank.png' },
+    { id: 'mobile_banking_scb', name: 'ไทยพาณิชย์ (SCB EASY)', shortName: 'SCB', color: 'bg-[#4e2e7f] text-white', logo: '/banks/scb.png' },
+    { id: 'mobile_banking_bay', name: 'กรุงศรี (KMA)', shortName: 'KMA', color: 'bg-[#fec43b] text-[#4e4e4e]', logo: '/banks/bay.png' },
+    { id: 'mobile_banking_bbl', name: 'กรุงเทพ (Bualuang)', shortName: 'BBL', color: 'bg-[#1e4598] text-white', logo: '/banks/bbl.png' },
+    { id: 'mobile_banking_ktb', name: 'กรุงไทย (Krungthai)', shortName: 'KTB', color: 'bg-[#00a3e0] text-white', logo: '/banks/ktb.png' },
 ];
 
 const INSTALLMENT_TERMS = [3, 4, 6, 10];
@@ -716,19 +716,30 @@ export default function CartCheckoutModal({
                                                         key={bank.id}
                                                         type="button"
                                                         onClick={() => setMobileBank(bank.id)}
-                                                        className={`p-2 rounded-lg border text-left flex items-center gap-2 transition-all ${mobileBank === bank.id ? 'bg-white border-teal-500 shadow-sm ring-1 ring-teal-500' : 'bg-white border-gray-200 hover:border-teal-300'}`}
+                                                        className={`p-2 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                                                            mobileBank === bank.id 
+                                                                ? 'bg-teal-50/80 border-teal-500 shadow-sm ring-1 ring-teal-500' 
+                                                                : 'bg-white border-gray-200 hover:border-teal-300'
+                                                        }`}
                                                     >
-                                                        {bank.shortName ? (
-                                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm border border-gray-100 ${bank.color}`}>
+                                                        <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 shadow-2xs border border-gray-100 flex items-center justify-center bg-white p-0.5">
+                                                            {bank.logo ? (
+                                                                <img 
+                                                                    src={bank.logo} 
+                                                                    alt={bank.name} 
+                                                                    className="w-full h-full object-contain rounded-lg"
+                                                                    onError={(e) => {
+                                                                        e.target.style.display = 'none';
+                                                                        if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
+                                                                    }}
+                                                                />
+                                                            ) : null}
+                                                            <div className={`w-full h-full rounded-lg ${bank.logo ? 'hidden' : 'flex'} items-center justify-center ${bank.color}`}>
                                                                 <span className="text-[9px] font-black">{bank.shortName}</span>
                                                             </div>
-                                                        ) : (
-                                                            <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-                                                                <Store size={14} className="text-gray-500" />
-                                                            </div>
-                                                        )}
-                                                        <span className="text-[10px] font-bold text-gray-700 leading-tight">{bank.name}</span>
-                                                        {mobileBank === bank.id && <CheckCircle2 size={14} className="text-teal-500 ml-auto shrink-0" />}
+                                                        </div>
+                                                        <span className="text-[10px] sm:text-[11px] font-bold text-gray-800 leading-tight flex-1">{bank.name}</span>
+                                                        {mobileBank === bank.id && <CheckCircle2 size={16} className="text-teal-600 ml-auto shrink-0" />}
                                                     </button>
                                                 ))}
                                             </div>
@@ -738,10 +749,12 @@ export default function CartCheckoutModal({
 
                                 {paymentMethod === 'omise_promptpay' && (
                                     <div className="mt-4 pt-4 border-t border-gray-100 animate-in fade-in slide-in-from-top-2">
-                                        <div className="bg-teal-50 rounded-xl p-4 flex flex-col items-center justify-center text-center border border-teal-200">
-                                            <QrCode size={32} className="text-teal-500 mb-2" />
-                                            <p className="text-xs font-bold text-teal-800">ชำระผ่าน PromptPay QR Code</p>
-                                            <p className="text-[10px] text-teal-600 mt-1">ระบบจะแสดง QR Code อัตโนมัติหลังจากกดยืนยันสั่งซื้อ</p>
+                                        <div className="bg-teal-50/80 rounded-2xl p-4 flex flex-col items-center justify-center text-center border border-teal-200/80">
+                                            <div className="w-16 h-10 bg-white rounded-xl shadow-xs border border-teal-100 p-1 flex items-center justify-center mb-2">
+                                                <img src="/banks/promptpay.png" alt="PromptPay" className="w-full h-full object-contain" />
+                                            </div>
+                                            <p className="text-xs font-bold text-teal-900">ชำระผ่าน PromptPay QR Code</p>
+                                            <p className="text-[10px] text-teal-700/80 mt-1">ระบบจะแสดง QR Code อัตโนมัติหลังจากกดยืนยันสั่งซื้อ</p>
                                         </div>
                                     </div>
                                 )}
@@ -756,19 +769,30 @@ export default function CartCheckoutModal({
                                                         key={bank.id}
                                                         type="button"
                                                         onClick={() => setInstallmentBank(bank.id)}
-                                                        className={`p-2 rounded-lg border text-left flex items-center gap-2 transition-all ${installmentBank === bank.id ? 'bg-white border-teal-500 shadow-sm ring-1 ring-teal-500' : 'bg-white border-gray-200 hover:border-teal-300'}`}
+                                                        className={`p-2 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                                                            installmentBank === bank.id 
+                                                                ? 'bg-teal-50/80 border-teal-500 shadow-sm ring-1 ring-teal-500' 
+                                                                : 'bg-white border-gray-200 hover:border-teal-300'
+                                                        }`}
                                                     >
-                                                        {bank.shortName ? (
-                                                            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 shadow-sm border border-gray-100 ${bank.color}`}>
+                                                        <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 shadow-2xs border border-gray-100 flex items-center justify-center bg-white p-0.5">
+                                                            {bank.logo ? (
+                                                                <img 
+                                                                    src={bank.logo} 
+                                                                    alt={bank.name} 
+                                                                    className="w-full h-full object-contain rounded-lg"
+                                                                    onError={(e) => {
+                                                                        e.target.style.display = 'none';
+                                                                        if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
+                                                                    }}
+                                                                />
+                                                            ) : null}
+                                                            <div className={`w-full h-full rounded-lg ${bank.logo ? 'hidden' : 'flex'} items-center justify-center ${bank.color}`}>
                                                                 <span className="text-[9px] font-black">{bank.shortName}</span>
                                                             </div>
-                                                        ) : (
-                                                            <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center shrink-0">
-                                                                <Banknote size={14} className="text-gray-500" />
-                                                            </div>
-                                                        )}
-                                                        <span className="text-[10px] font-bold text-gray-700 leading-tight">{bank.name}</span>
-                                                        {installmentBank === bank.id && <CheckCircle2 size={14} className="text-teal-500 ml-auto shrink-0" />}
+                                                        </div>
+                                                        <span className="text-[10px] sm:text-[11px] font-bold text-gray-800 leading-tight flex-1">{bank.name}</span>
+                                                        {installmentBank === bank.id && <CheckCircle2 size={16} className="text-teal-600 ml-auto shrink-0" />}
                                                     </button>
                                                 ))}
                                             </div>

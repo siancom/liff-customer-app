@@ -538,7 +538,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               <h4 className="font-black text-teal-700 text-sm mb-1 flex items-center"><Heart size={16} className="mr-1.5 text-teal-600" /> อัปเกรดระดับสมาชิก</h4>
               <p className="text-[10px] text-teal-600/80">
                 {customerData?.isApproved
-                  ? '🎉 คุณได้รับสิทธิ์สมาชิก VIP แล้ว (ส่วนลด 10% ตลอดชีพ)'
+                  ? '🎉 คุณได้รับสิทธิ์สมาชิก VIP แล้ว (ส่วนลดสูงสุด 25% ตลอดชีพ)'
                   : `สะสมสินค้าอีก ฿${Math.max(0, 5000 - (customerData?.productAccumulatedAmount || 0)).toLocaleString()} เพื่อเลื่อนเป็น VIP`}
               </p>
           </div>

@@ -2409,7 +2409,7 @@ export default function CustomerApp() {
                     </span>
                     <span>
                       {customerData.isApproved 
-                        ? '🎉 คุณได้รับสิทธิ์ VIP ส่วนลด 10%' 
+                        ? '🎉 คุณได้รับสิทธิ์ VIP ส่วนลดสูงสุด 25%' 
                         : `ขาดอีก ฿${Math.max(0, 5000 - (customerData.productAccumulatedAmount || 0)).toLocaleString()}`}
                     </span>
                   </div>

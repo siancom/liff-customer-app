@@ -1152,19 +1152,11 @@ const Shop = ({
                                 return (
                                     <div key={idx} onClick={() => setSelectedProduct(item)} className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden flex flex-col relative transition-transform hover:-translate-y-1 hover:shadow-md cursor-pointer pb-2">
                                         <div className="relative aspect-[3/4] bg-slate-50 border-b border-slate-50 overflow-hidden flex items-center justify-center">
-                                            <div className="absolute top-2 left-2 z-20 flex flex-col items-start gap-1">
-                                                {Number(item.salesScore) > 0 && (
-                                                    <div className="bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-md flex items-center gap-0.5 animate-in fade-in duration-200">
-                                                        <Flame size={10} className="fill-white" />
-                                                        <span>ขายดี {Number(item.salesScore) > 1 ? `(${item.salesScore})` : ''}</span>
-                                                    </div>
-                                                )}
-                                                {item.promoOptions && item.promoOptions.length > 1 && (
-                                                    <div className="bg-gradient-to-r from-red-500 to-pink-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-md flex items-center gap-1">
-                                                        <Sparkles size={9} /> มี {item.promoOptions.length} โปรโมชั่น
-                                                    </div>
-                                                )}
-                                            </div>
+                                            {item.promoOptions && item.promoOptions.length > 1 && (
+                                                <div className="absolute top-1.5 right-1.5 z-20 bg-gradient-to-r from-red-500 to-pink-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-md flex items-center gap-1">
+                                                    <Sparkles size={9} /> มี {item.promoOptions.length} โปรโมชั่น
+                                                </div>
+                                            )}
                                             {item.image ? (
                                                 <img 
                                                     src={item.image} 
@@ -1305,31 +1297,6 @@ const Shop = ({
                             
                             return (
                                 <div key={idx} onClick={() => setSelectedProduct(item)} className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden flex flex-col relative transition-transform hover:-translate-y-1 hover:shadow-md cursor-pointer pb-2">
-                                    {/* Top Left Badges: ส่งฟรี + ขายดี */}
-                                    <div className="absolute top-0 left-0 z-20 flex flex-col items-start gap-1">
-                                        <div className="bg-[#E11D48] text-white text-[8px] font-black px-2 py-0.5 rounded-br-xl shadow-sm flex items-center gap-1">
-                                            <svg viewBox="0 0 64 64" className="w-3.5 h-3.5">
-                                                <path 
-                                                    d="M46,38 C46,26 38,18 28,18 C18,18 14,24 14,32 C14,37 17,41 20,43 C22,44 24,43 24,41 C24,37 19,35 19,32 C19,27 23,22 28,22 C33,22 37,27 37,32 C37,38 31,43 25,43 C22,43 20,41 19,39 C18,37 16,38 16,40 C16,44 20,47 25,47 C34,47 46,38 46,32" 
-                                                    fill="none" 
-                                                    stroke="white" 
-                                                    strokeWidth="5" 
-                                                    strokeLinecap="round" 
-                                                    strokeLinejoin="round" 
-                                                />
-                                                <circle cx="23" cy="28" r="3.5" fill="white" />
-                                            </svg>
-                                            <span>ส่งฟรี</span>
-                                        </div>
-
-                                        {Number(item.salesScore) > 0 && (
-                                            <div className="bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-r-lg shadow-sm flex items-center gap-0.5 animate-in fade-in duration-200">
-                                                <Flame size={10} className="fill-white" />
-                                                <span>ขายดี {Number(item.salesScore) > 1 ? `(${item.salesScore})` : ''}</span>
-                                            </div>
-                                        )}
-                                    </div>
-
                                     {/* Tags */}
                                     <div className="absolute top-2 right-2 flex flex-col gap-1 z-20">
                                         {item.isUsingMemberPrice && (
@@ -1367,24 +1334,6 @@ const Shop = ({
                                                 </div>
                                             );
                                         })()}
-                                        {Number(item.price) > 500 && (
-                                            <div className="absolute bottom-0 left-0 w-full flex h-6 text-[9px] font-black select-none z-10">
-                                                <div className="flex-[1.2] bg-[#0db09c] text-white flex items-center justify-center gap-0.5 px-1.5">
-                                                    <Truck size={9} className="stroke-[3]" />
-                                                    <div className="flex flex-col leading-none scale-[0.8] origin-left">
-                                                        <span>ส่งฟรี</span>
-                                                        <span className="text-[5px] opacity-90 font-medium">ร้านโค้ดคุ้ม</span>
-                                                    </div>
-                                                </div>
-                                                <div className="flex-1 bg-[#ffb300] text-[#730] flex items-center justify-center gap-0.5 px-1.5">
-                                                    <Percent size={9} className="stroke-[3]" />
-                                                    <div className="flex flex-col leading-none scale-[0.8] origin-left">
-                                                        <span>ส่วนลด</span>
-                                                        <span className="text-[5px] opacity-90 font-medium">ร้านโค้ดคุ้ม</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
                                     </div>
                                     
                                     <div className="p-3 flex flex-col flex-1 relative pr-12 pb-1">

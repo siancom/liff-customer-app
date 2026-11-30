@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X, ShoppingCart, MapPin, Trash2, Minus, Plus, CreditCard, Store, Banknote, QrCode, AlertCircle, Loader2, Tag, Percent, Ticket, Check, Copy, Search, Wallet, ChevronDown, CheckCircle2, ShoppingBag, Sparkles } from 'lucide-react';
 import CouponSelectorModal from './CouponSelectorModal';
 import { MACHINE_TREATMENT_ADDONS } from '../../data/machineAddons';
-import { getBestCouponForCart } from '../../utils/couponUtils';
+import { getBestCouponForCart, getBestCouponForItem } from '../../utils/couponUtils';
 import StandardAddressForm from '../ui/StandardAddressForm';
 import {
     extractCustomerStandardAddress,
@@ -491,7 +491,9 @@ export default function CartCheckoutModal({
                         <>
                             {/* Cart Items */}
                             <div className="space-y-3">
-                                {cart.map(item => (
+                                {cart.map(item => {
+                                    const itemDiscount = getBestCouponForItem(item, MOCK_COUPONS);
+                                    return (
                                     <div key={item.id} className="bg-white p-3 rounded-2xl flex gap-3 shadow-sm border border-gray-100 relative">
                                         <div className="w-16 h-16 bg-gray-50 rounded-xl overflow-hidden shrink-0 flex items-center justify-center border border-gray-100">
                                             {item.image ? (
@@ -507,7 +509,21 @@ export default function CartCheckoutModal({
                                                     ✨ บริการเสริมลงเครื่อง {item.sessions ? `(${item.sessions} ครั้ง)` : ''}
                                                 </span>
                                             )}
-                                            <p className="text-teal-600 font-black text-sm mt-0.5">฿{parseNumber(item.price).toLocaleString()}</p>
+                                            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                                                <span className={`${itemDiscount ? 'text-[#EE4D2D]' : 'text-teal-600'} font-black text-sm leading-none`}>
+                                                    ฿{(itemDiscount ? itemDiscount.discountedPrice : parseNumber(item.price)).toLocaleString()}
+                                                </span>
+                                                {itemDiscount && (
+                                                    <>
+                                                        <span className="text-[11px] text-gray-400 line-through">
+                                                            ฿{parseNumber(item.price).toLocaleString()}
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-0.5 bg-[#EE4D2D]/10 text-[#EE4D2D] border border-[#EE4D2D]/30 text-[9px] font-black px-1.5 py-0.5 rounded shadow-2xs">
+                                                            <Ticket size={9} className="stroke-[2.5]" /> โค้ดลด {itemDiscount.tagLabel}
+                                                        </span>
+                                                    </>
+                                                )}
+                                            </div>
                                         </div>
                                         <div className="flex flex-col items-end justify-between">
                                             <button onClick={() => removeFromCart(item.id)} className="p-1 text-red-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={16} /></button>
@@ -518,7 +534,8 @@ export default function CartCheckoutModal({
                                             </div>
                                         </div>
                                     </div>
-                                ))}
+                                    );
+                                })}
                             </div>
 
                             {/* 🌟 แถบแนะนำบริการเสริมพิเศษ / ลงเครื่องรายครั้ง (Add-on Upsell in Cart) 🌟 */}

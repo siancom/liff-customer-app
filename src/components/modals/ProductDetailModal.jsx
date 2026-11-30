@@ -186,6 +186,10 @@ export default function ProductDetailModal({
                                     {selectedProduct.programs.map((prog) => {
                                         const isProgSelected = currentProgram.letter === prog.letter;
                                         const startPrice = prog.tiers && prog.tiers.length > 0 ? prog.tiers[0].price : '0';
+                                        const progDiscount = getBestCouponForItem(
+                                            { ...selectedProduct, type: 'course', name: prog.baseName, price: Number(startPrice || 0) },
+                                            MOCK_COUPONS
+                                        );
                                         return (
                                             <button
                                                 key={prog.letter}
@@ -209,8 +213,15 @@ export default function ProductDetailModal({
                                                     <div className={`text-[11px] leading-tight truncate ${isProgSelected ? 'font-black' : 'font-bold'}`}>
                                                         {(prog.baseName || '').replace(/^[A-J]\.\s*/, '')}
                                                     </div>
-                                                    <div className="text-[10px] text-pink-600 font-extrabold mt-0.5">
-                                                        เริ่ม ฿{Number(startPrice).toLocaleString()}
+                                                    <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                                                        <span className="text-[10px] text-[#EE4D2D] font-extrabold">
+                                                            เริ่ม ฿{(progDiscount ? progDiscount.discountedPrice : Number(startPrice)).toLocaleString()}
+                                                        </span>
+                                                        {progDiscount && (
+                                                            <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] border border-[#EE4D2D]/30 text-[8px] font-black px-1 py-0.2 rounded">
+                                                                {progDiscount.tagLabel}
+                                                            </span>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </button>
@@ -281,15 +292,43 @@ export default function ProductDetailModal({
                                                 </div>
 
                                                 <div className="text-right shrink-0">
-                                                    <span className="text-[10px] text-slate-400 font-bold block">จ่ายเพียง</span>
-                                                    <span className="text-base font-black text-pink-600">
-                                                        ฿{Number(tier.price || 0).toLocaleString()}
-                                                    </span>
-                                                    {Number(tier.originalPrice) > Number(tier.price) && (
-                                                        <span className="text-[10px] text-gray-400 line-through block">
-                                                            ฿{Number(tier.originalPrice).toLocaleString()}
-                                                        </span>
-                                                    )}
+                                                    {(() => {
+                                                        const tierDiscount = getBestCouponForItem(
+                                                            { ...selectedProduct, type: 'course', price: Number(tier.price || 0) },
+                                                            MOCK_COUPONS
+                                                        );
+                                                        if (tierDiscount) {
+                                                            return (
+                                                                <div className="flex flex-col items-end">
+                                                                    <span className="text-[10px] text-slate-400 font-bold">จ่ายเพียง</span>
+                                                                    <div className="flex items-baseline gap-1 justify-end flex-wrap">
+                                                                        <span className="text-base font-black text-[#EE4D2D]">
+                                                                            ฿{tierDiscount.discountedPrice.toLocaleString()}
+                                                                        </span>
+                                                                        <span className="text-[10px] text-gray-400 line-through">
+                                                                            ฿{Number(tier.price || 0).toLocaleString()}
+                                                                        </span>
+                                                                    </div>
+                                                                    <span className="mt-0.5 inline-flex items-center gap-0.5 bg-[#EE4D2D]/10 text-[#EE4D2D] border border-[#EE4D2D]/30 text-[9px] font-black px-1.5 py-0.5 rounded shadow-2xs">
+                                                                        <Ticket size={9} className="stroke-[2.5]" /> โค้ดลด {tierDiscount.tagLabel}
+                                                                    </span>
+                                                                </div>
+                                                            );
+                                                        }
+                                                        return (
+                                                            <>
+                                                                <span className="text-[10px] text-slate-400 font-bold block">จ่ายเพียง</span>
+                                                                <span className="text-base font-black text-pink-600">
+                                                                    ฿{Number(tier.price || 0).toLocaleString()}
+                                                                </span>
+                                                                {Number(tier.originalPrice) > Number(tier.price) && (
+                                                                    <span className="text-[10px] text-gray-400 line-through block">
+                                                                        ฿{Number(tier.originalPrice).toLocaleString()}
+                                                                    </span>
+                                                                )}
+                                                            </>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </div>
                                         );
@@ -356,10 +395,38 @@ export default function ProductDetailModal({
                                                     </div>
 
                                                     <div className="text-right shrink-0">
-                                                        <span className="text-[10px] text-slate-400 font-bold block">จ่ายเพียง</span>
-                                                        <span className="text-base font-black text-pink-600">
-                                                            ฿{Number(opt.price || 0).toLocaleString()}
-                                                        </span>
+                                                        {(() => {
+                                                            const optDiscount = getBestCouponForItem(
+                                                                { ...selectedProduct, type: 'course', name: opt.name || courseDisplayName, price: Number(opt.price || 0) },
+                                                                MOCK_COUPONS
+                                                            );
+                                                            if (optDiscount) {
+                                                                return (
+                                                                    <div className="flex flex-col items-end">
+                                                                        <span className="text-[10px] text-slate-400 font-bold">จ่ายเพียง</span>
+                                                                        <div className="flex items-baseline gap-1 justify-end flex-wrap">
+                                                                            <span className="text-base font-black text-[#EE4D2D]">
+                                                                                ฿{optDiscount.discountedPrice.toLocaleString()}
+                                                                            </span>
+                                                                            <span className="text-[10px] text-gray-400 line-through">
+                                                                                ฿{Number(opt.price || 0).toLocaleString()}
+                                                                            </span>
+                                                                        </div>
+                                                                        <span className="mt-1 inline-flex items-center gap-0.5 bg-[#EE4D2D]/10 text-[#EE4D2D] border border-[#EE4D2D]/30 text-[9px] font-black px-1.5 py-0.5 rounded shadow-2xs">
+                                                                            <Ticket size={9} className="stroke-[2.5]" /> โค้ดลด {optDiscount.tagLabel}
+                                                                        </span>
+                                                                    </div>
+                                                                );
+                                                            }
+                                                            return (
+                                                                <>
+                                                                    <span className="text-[10px] text-slate-400 font-bold block">จ่ายเพียง</span>
+                                                                    <span className="text-base font-black text-pink-600">
+                                                                        ฿{Number(opt.price || 0).toLocaleString()}
+                                                                    </span>
+                                                                </>
+                                                            );
+                                                        })()}
                                                     </div>
                                                 </div>
                                             </div>
@@ -374,7 +441,30 @@ export default function ProductDetailModal({
                                 <span className="text-[11px] font-bold text-gray-500 mb-1">
                                     {hasPrograms || hasPromoOptions ? 'ราคาแพ็กเกจที่เลือก' : 'ราคาขาย'}
                                 </span>
-                                <span className="text-xl font-black text-[#1d273a]">฿{activePrice.toLocaleString()}</span>
+                                {(() => {
+                                    const activeCourseDiscount = getBestCouponForItem(
+                                        { ...selectedProduct, type: 'course', price: activePrice },
+                                        MOCK_COUPONS
+                                    );
+                                    if (activeCourseDiscount) {
+                                        return (
+                                            <div className="flex flex-col items-start gap-1">
+                                                <div className="flex items-baseline gap-1.5 flex-wrap">
+                                                    <span className="text-xl font-black text-[#EE4D2D]">
+                                                        ฿{activeCourseDiscount.discountedPrice.toLocaleString()}
+                                                    </span>
+                                                    <span className="text-xs text-gray-400 line-through">
+                                                        ฿{activePrice.toLocaleString()}
+                                                    </span>
+                                                </div>
+                                                <span className="inline-flex items-center gap-0.5 bg-[#EE4D2D]/10 text-[#EE4D2D] border border-[#EE4D2D]/30 text-[9px] font-black px-1.5 py-0.5 rounded">
+                                                    <Ticket size={9} className="stroke-[2.5]" /> โค้ดลด {activeCourseDiscount.tagLabel} ({activeCourseDiscount.code})
+                                                </span>
+                                            </div>
+                                        );
+                                    }
+                                    return <span className="text-xl font-black text-[#1d273a]">฿{activePrice.toLocaleString()}</span>;
+                                })()}
                             </div>
                             <div className="bg-teal-50 rounded-xl p-3 border border-teal-100 flex flex-col">
                                 <span className="text-[11px] font-bold text-teal-700 mb-1">จำนวนครั้งที่ได้</span>
@@ -637,12 +727,6 @@ export default function ProductDetailModal({
                    ) : (
                        <ProductImage src={selectedProduct.image} alt={productDisplayName} fallbackIcon={selectedProduct.type === 'course' ? HeartPulse : ShoppingBag} />
                    )}
-                   {Number(selectedProduct.salesScore) > 0 && (
-                       <div className="absolute top-4 left-4 bg-gradient-to-r from-amber-500 to-rose-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-md z-20 flex items-center gap-1 animate-in fade-in duration-200">
-                           <Flame size={13} className="fill-white" />
-                           <span>ขายดี {Number(selectedProduct.salesScore) > 1 ? `(${selectedProduct.salesScore})` : ''}</span>
-                       </div>
-                   )}
                </div>
 
                <div className="p-5 flex-1 bg-white rounded-t-[32px] -mt-6 relative z-10 shadow-[0_-8px_20px_rgba(0,0,0,0.05)]">
@@ -650,11 +734,6 @@ export default function ProductDetailModal({
                        {selectedProduct.brand && (
                            <span className={`text-[10px] font-black px-2 py-1 rounded border inline-block ${selectedProduct.brand.color}`}>
                                {selectedProduct.brand.name}
-                           </span>
-                       )}
-                       {Number(selectedProduct.salesScore) > 0 && (
-                           <span className="bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow-xs inline-flex items-center gap-1 animate-in fade-in duration-200">
-                               <Flame size={11} className="fill-white" /> ขายดี {Number(selectedProduct.salesScore) > 1 ? `(${selectedProduct.salesScore})` : ''}
                            </span>
                        )}
                    </div>

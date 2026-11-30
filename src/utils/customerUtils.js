@@ -23,11 +23,26 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
   const cleanDigits = String(cleanPhone || '').replace(/\D/g, '');
   const custNameClean = custName.replace(/\s+/g, '').toLowerCase();
 
-  // 1. Filter customer histories (exclude cancelled records from accumulation, keep refunded visible in order list via orders)
+  const cancelledOrRefundedOrderNos = new Set();
+  (dbOrders || []).forEach(o => {
+    const oSt = String(o.status || o['สถานะ'] || '').trim();
+    if (o.isCancelled || o.isRefunded || oSt.includes('ยกเลิก') || oSt.includes('คืนเงิน')) {
+      if (o.orderNo) cancelledOrRefundedOrderNos.add(String(o.orderNo).trim());
+      if (o.id) cancelledOrRefundedOrderNos.add(String(o.id).trim());
+    }
+  });
+
+  // 1. Filter customer histories (exclude cancelled, refunded, and credit-refund records from accumulation)
   const customerHistory = dbHistories.filter(h => {
-    if (h.transactionType) return false;
+    if (h.transactionType || h.isCancelled || h.isRefunded || h.isRefund || h.isCreditRefund) return false;
     const hStatus = String(getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
-    if (h.isCancelled || hStatus === 'ยกเลิก' || hStatus === 'คืนเงินแล้ว') return false;
+    if (hStatus.includes('ยกเลิก') || hStatus.includes('คืนเงิน')) return false;
+    const hType = String(getFuzzyKey(h, ["ประเภท", "col_4"]) || '').trim();
+    if (hType.includes('คืนเงิน') || hType === 'รับเครดิต' || hType === 'รับโอนเครดิต' || hType === 'หักเครดิต' || hType.includes('เติมเครดิต') || hType.includes('จ่ายเงินคืน')) return false;
+    const hItem = String(getFuzzyKey(h, ["สินค้า", "รายการ", "col_18", "col_23"]) || '').trim();
+    if (hItem.includes('คืนเงิน') || hItem.includes('เติมเครดิต')) return false;
+    const hOrdNo = String(getFuzzyKey(h, ["หมายเลขคำสั่งซื้อ", "เลขที่คำสั่งซื้อ", "orderNo", "อ้างอิง"]) || '').trim();
+    if (hOrdNo && cancelledOrRefundedOrderNos.has(hOrdNo)) return false;
     
     const hP = String(h.cleanPhone || getFuzzyKey(h, ["เบอร์โทร", "col_3", "phone"]) || '').replace(/\D/g, '');
     const phoneMatch = cleanDigits && cleanDigits.length >= 9 && hP && (hP === cleanDigits || hP.endsWith(cleanDigits.slice(-9)));

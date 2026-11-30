@@ -192,3 +192,4 @@ export function getBestCouponForCart(cart = [], availableCoupons = []) {
         discountAmount: maxDiscount
     };
 }
+

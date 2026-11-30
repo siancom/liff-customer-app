@@ -59,7 +59,9 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
                  trackingNo: matchingOrder.trackingNo || h.trackingNo,
                  trackingInfo: matchingOrder.trackingInfo || h.trackingInfo,
                  fulfillment: isDelivered ? 'delivered' : (matchingOrder.fulfillment || h.fulfillment),
-                 cartItems: matchingOrder.cartItems || h.cartItems
+                 cartItems: matchingOrder.cartItems || h.cartItems,
+                 shippingAddress: matchingOrder.shippingAddress || h.shippingAddress,
+                 shippingDetails: matchingOrder.shippingDetails || h.shippingDetails
              };
          }
      }

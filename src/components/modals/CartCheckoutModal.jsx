@@ -3,6 +3,12 @@ import { X, ShoppingCart, MapPin, Trash2, Minus, Plus, CreditCard, Store, Bankno
 import CouponSelectorModal from './CouponSelectorModal';
 import { MACHINE_TREATMENT_ADDONS } from '../../data/machineAddons';
 import { getBestCouponForCart } from '../../utils/couponUtils';
+import StandardAddressForm from '../ui/StandardAddressForm';
+import {
+    extractCustomerStandardAddress,
+    formatStandardAddress,
+    validateStandardAddress,
+} from '../../utils/thaiAddress';
 
 const DELIVERY_FEES = {
     standard: 50,
@@ -58,7 +64,15 @@ export default function CartCheckoutModal({
     // Calculate total available credit from active courses
     const activeCourses = (customerData?.courses || []).filter(c => c.status === 'ยังคงเหลือ');
     const totalCreditValue = activeCourses.reduce((sum, c) => sum + (c.computedRemainCredit || 0), 0);
-    const [deliveryInfo, setDeliveryInfo] = useState({ name: '', phone: '', address: '' });
+    const [deliveryInfo, setDeliveryInfo] = useState({
+        name: '',
+        phone: '',
+        addressNo: '',
+        subDistrict: '',
+        district: '',
+        province: '',
+        zipcode: '',
+    });
     const availableBranches = dbBranches.length > 0 ? dbBranches.map(b => b.name) : ["สาขาเฉวง", "สาขาหน้าทอน"];
     const [selectedBranch, setSelectedBranch] = useState(customerData?.defaultBranch || availableBranches[0]);
     const [isEditingAddress, setIsEditingAddress] = useState(true);
@@ -73,15 +87,20 @@ export default function CartCheckoutModal({
     const [mobileBank, setMobileBank] = useState('mobile_banking_kbank');
 
     React.useEffect(() => {
-        if (customerData) {
-            setDeliveryInfo({
-                name: customerData.name || lineProfile?.displayName || '',
-                phone: customerData.phone || customerData.cleanPhone || '',
-                address: customerData.address || ''
-            });
-            if (customerData.address) {
-                setIsEditingAddress(false);
-            }
+        if (customerData || lineProfile) {
+            const extracted = extractCustomerStandardAddress(customerData || {});
+            const initialAddr = {
+                name: extracted.name || lineProfile?.displayName || '',
+                phone: extracted.phone || '',
+                addressNo: extracted.addressNo || '',
+                subDistrict: extracted.subDistrict || '',
+                district: extracted.district || '',
+                province: extracted.province || '',
+                zipcode: extracted.zipcode || '',
+            };
+            setDeliveryInfo(initialAddr);
+            const check = validateStandardAddress(initialAddr, { requireRecipient: true });
+            setIsEditingAddress(!check.isValid);
         }
     }, [customerData, lineProfile]);
 
@@ -197,10 +216,13 @@ export default function CartCheckoutModal({
         e.preventDefault();
         setErrorMsg('');
 
-        if (hasPhysicalProducts && (!deliveryInfo.name || !deliveryInfo.phone || !deliveryInfo.address)) {
-            setErrorMsg('กรุณากรอกข้อมูลจัดส่งให้ครบถ้วน');
-            setIsEditingAddress(true);
-            return;
+        if (hasPhysicalProducts) {
+            const addrCheck = validateStandardAddress(deliveryInfo, { requireRecipient: true });
+            if (!addrCheck.isValid) {
+                setErrorMsg(addrCheck.errorMessage);
+                setIsEditingAddress(true);
+                return;
+            }
         }
         if (finalPrice > 0 && paymentMethod === 'promptpay' && !slipImage) {
             setErrorMsg('กรุณาแนบสลิปการโอนเงิน');
@@ -209,9 +231,16 @@ export default function CartCheckoutModal({
 
         const processOrder = async (omiseToken = null, chargeId = null, isPending = false, authorizeUri = null, qrCodeUri = null) => {
             setIsSubmitting(true);
+            const formattedAddressOnly = formatStandardAddress(deliveryInfo, { includeRecipient: false });
+            const formattedWithRecipient = formatStandardAddress(deliveryInfo, { includeRecipient: true });
             const orderData = {
                 cart,
-                deliveryInfo,
+                deliveryInfo: {
+                    ...deliveryInfo,
+                    address: formattedAddressOnly,
+                },
+                shippingAddress: hasPhysicalProducts ? formattedWithRecipient : '',
+                shippingDetails: hasPhysicalProducts ? { ...deliveryInfo, address: formattedAddressOnly } : null,
                 paymentMethod: finalPrice === 0 ? 'free_discount' : paymentMethod,
                 slipImage: finalPrice === 0 ? '' : slipImage,
                 appliedCoupon,
@@ -578,25 +607,65 @@ export default function CartCheckoutModal({
                                 </div>
                             )}
 
-                            {/* Delivery Info for Products */}
+                            {/* Delivery Info for Products (Standardized Shipping Form) */}
                             {hasPhysicalProducts && (
                                 <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
                                     <div className="flex justify-between items-center mb-3">
-                                        <h3 className="text-xs font-black text-gray-800 flex items-center"><MapPin size={16} className="mr-1.5 text-teal-600"/> ข้อมูลจัดส่ง</h3>
-                                        {!isEditingAddress && <button type="button" onClick={() => setIsEditingAddress(true)} className="text-[10px] text-teal-600 font-bold underline">แก้ไข</button>}
+                                        <h3 className="text-xs font-black text-gray-800 flex items-center">
+                                            <MapPin size={16} className="mr-1.5 text-teal-600"/> ที่อยู่จัดส่งสินค้า
+                                        </h3>
+                                        {!isEditingAddress && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsEditingAddress(true)}
+                                                className="text-[10px] text-teal-700 font-bold bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200 hover:bg-teal-100 transition-colors"
+                                            >
+                                                แก้ไขที่อยู่
+                                            </button>
+                                        )}
                                     </div>
                                     
                                     {isEditingAddress ? (
                                         <div className="space-y-3">
-                                            <input type="text" placeholder="ชื่อ-นามสกุล" value={deliveryInfo.name} onChange={e => setDeliveryInfo({...deliveryInfo, name: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:border-teal-500 outline-none" required />
-                                            <input type="tel" placeholder="เบอร์โทรศัพท์" value={deliveryInfo.phone} onChange={e => setDeliveryInfo({...deliveryInfo, phone: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:border-teal-500 outline-none" required />
-                                            <textarea placeholder="ที่อยู่สำหรับจัดส่งแบบครบถ้วน" value={deliveryInfo.address} onChange={e => setDeliveryInfo({...deliveryInfo, address: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs focus:border-teal-500 outline-none h-20 resize-none" required />
-                                            <button type="button" onClick={() => setIsEditingAddress(false)} className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold py-2 rounded-xl transition-colors">ยืนยันที่อยู่</button>
+                                            <StandardAddressForm
+                                                value={deliveryInfo}
+                                                onChange={(next) => {
+                                                    setDeliveryInfo(next);
+                                                    if (errorMsg) setErrorMsg('');
+                                                }}
+                                                showRecipient={true}
+                                                showSmartPaste={true}
+                                                showPreview={true}
+                                                required={true}
+                                                compact={true}
+                                                accentColor="teal"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const check = validateStandardAddress(deliveryInfo, { requireRecipient: true });
+                                                    if (!check.isValid) {
+                                                        setErrorMsg(check.errorMessage);
+                                                        return;
+                                                    }
+                                                    setErrorMsg('');
+                                                    setIsEditingAddress(false);
+                                                }}
+                                                className="w-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-black py-2.5 rounded-xl transition-all shadow-sm active:scale-[0.98]"
+                                            >
+                                                ยืนยันที่อยู่จัดส่ง
+                                            </button>
                                         </div>
                                     ) : (
-                                        <div className="bg-gray-50 p-3 rounded-xl text-xs text-gray-600">
-                                            <p className="font-bold text-gray-800">{deliveryInfo.name} ({deliveryInfo.phone})</p>
-                                            <p className="mt-1">{deliveryInfo.address}</p>
+                                        <div className="bg-teal-50/40 p-3.5 rounded-xl border border-teal-100 text-xs text-gray-700 relative overflow-hidden">
+                                            <div className="absolute left-0 top-0 w-1 h-full bg-teal-500"></div>
+                                            <div className="flex items-center justify-between font-black text-gray-900 pb-1.5 mb-1.5 border-b border-teal-100/80">
+                                                <span>{deliveryInfo.name}</span>
+                                                <span className="font-mono text-teal-700">{deliveryInfo.phone}</span>
+                                            </div>
+                                            <p className="leading-relaxed text-gray-600">
+                                                {formatStandardAddress(deliveryInfo, { includeRecipient: false })}
+                                            </p>
                                         </div>
                                     )}
                                 </div>

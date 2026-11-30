@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { X, ReceiptText, Clock, ImageIcon, Info, ShoppingBag, MapPin, Tag, Loader2, QrCode, CheckCircle2, Circle, Download, RefreshCcw, Truck, Package, Ticket } from 'lucide-react';
 import { getFuzzyKey } from '../../utils/helpers';
+import { normalizeShippingAddressString } from '../../utils/thaiAddress';
 import { QRCodeSVG } from 'qrcode.react';
 import html2canvas from 'html2canvas';
 
@@ -283,10 +284,10 @@ export default function OrderDetailModal({
                     )}
 
                     {/* Shipping Address */}
-                    {selectedOrder.shippingAddress && (
+                    {normalizeShippingAddressString(selectedOrder.shippingAddress, selectedOrder) && (
                         <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
                              <h3 className="text-xs font-black text-gray-800 mb-2 flex items-center"><MapPin size={14} className="mr-1.5 text-blue-500"/> ที่อยู่จัดส่ง</h3>
-                             <p className="text-[11px] text-gray-600 leading-relaxed whitespace-pre-line bg-gray-50 p-3 rounded-xl border border-gray-100">{selectedOrder.shippingAddress}</p>
+                             <p className="text-[11px] text-gray-600 leading-relaxed whitespace-pre-line bg-gray-50 p-3 rounded-xl border border-gray-100">{normalizeShippingAddressString(selectedOrder.shippingAddress, selectedOrder)}</p>
                         </div>
                     )}
 

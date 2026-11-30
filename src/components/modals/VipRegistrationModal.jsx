@@ -4,6 +4,8 @@ import { doc, updateDoc, addDoc } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { getAppCollection, getAppDoc, storage } from '../../config/firebase';
 import SignaturePad from '../SignaturePad';
+import StandardAddressForm from '../ui/StandardAddressForm';
+import { buildCustomerAddressFirestorePayload, extractCustomerStandardAddress } from '../../utils/thaiAddress';
 
 // Reusable Input Field Component
 const InputField = ({ label, type = "text", value, onChange, placeholder, required, maxLength, error, success }) => (
@@ -61,11 +63,18 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
 
   useEffect(() => {
     if (isOpen && customerData) {
+      const extracted = extractCustomerStandardAddress(customerData);
+      const fullName = String(customerData.name || customerData['ชื่อ'] || '').trim();
       setFormData(prev => ({
         ...prev,
-        firstName: customerData.name?.split(' ')[0] || '',
-        lastName: customerData.name?.split(' ')[1] || '',
+        firstName: customerData.firstName || fullName.split(' ')[0] || '',
+        lastName: customerData.lastName || fullName.split(' ').slice(1).join(' ') || '',
         phone: customerData.cleanPhone || customerData.เบอร์โทร || '',
+        addressNo: extracted.addressNo || prev.addressNo,
+        subDistrict: extracted.subDistrict || prev.subDistrict,
+        district: extracted.district || prev.district,
+        province: extracted.province || prev.province,
+        zipcode: extracted.zipcode || prev.zipcode,
       }));
     }
   }, [isOpen, customerData]);
@@ -179,6 +188,15 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
       let targetCustomerId = customerData?.id;
 
       const computedName = `${formData.firstName} ${formData.lastName}`.trim();
+      const standardAddrPayload = buildCustomerAddressFirestorePayload({
+        name: computedName,
+        phone: formData.phone,
+        addressNo: [formData.addressNo, formData.village, formData.soi, formData.road].filter(Boolean).join(' ').trim(),
+        subDistrict: formData.subDistrict,
+        district: formData.district,
+        province: formData.province,
+        zipcode: formData.zipcode,
+      });
 
       // 2. Create customer record first if new
       if (isNewCustomer) {
@@ -192,14 +210,10 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
             dob: formData.dob,
             age: formData.age,
             gender: formData.gender,
-            addressNo: formData.addressNo,
+            ...standardAddrPayload,
             village: formData.village,
             soi: formData.soi,
             road: formData.road,
-            subDistrict: formData.subDistrict,
-            district: formData.district,
-            province: formData.province,
-            zipcode: formData.zipcode,
             email: formData.email,
             createdAt: new Date(),
             updatedAt: new Date()
@@ -256,14 +270,10 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
           dob: formData.dob,
           age: formData.age,
           gender: formData.gender,
-          addressNo: formData.addressNo,
+          ...standardAddrPayload,
           village: formData.village,
           soi: formData.soi,
           road: formData.road,
-          subDistrict: formData.subDistrict,
-          district: formData.district,
-          province: formData.province,
-          zipcode: formData.zipcode,
           email: formData.email,
           updatedAt: new Date()
         });
@@ -347,17 +357,33 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
             </div>
           </div>
 
-          <div className="border-t border-gray-100 pt-4">
-            <h4 className="font-bold text-sm text-gray-700 mb-3">ที่อยู่ผู้สมัคร</h4>
-            <div className="grid grid-cols-2 gap-3">
-              <InputField label="บ้านเลขที่" value={formData.addressNo} onChange={e => setFormData({...formData, addressNo: e.target.value})} />
-              <InputField label="หมู่บ้าน" value={formData.village} onChange={e => setFormData({...formData, village: e.target.value})} />
-              <InputField label="ซอย/ตรอก" value={formData.soi} onChange={e => setFormData({...formData, soi: e.target.value})} />
-              <InputField label="ถนน" value={formData.road} onChange={e => setFormData({...formData, road: e.target.value})} />
-              <InputField label="แขวง/ตำบล" value={formData.subDistrict} onChange={e => setFormData({...formData, subDistrict: e.target.value})} />
-              <InputField label="เขต/อำเภอ" value={formData.district} onChange={e => setFormData({...formData, district: e.target.value})} />
-              <InputField label="จังหวัด" value={formData.province} onChange={e => setFormData({...formData, province: e.target.value})} />
-              <InputField label="รหัสไปรษณีย์" value={formData.zipcode} onChange={e => setFormData({...formData, zipcode: e.target.value})} />
+          <div className="border-t border-gray-100 pt-4 space-y-3">
+            <h4 className="font-bold text-sm text-gray-700">ที่อยู่ผู้สมัคร / ที่อยู่จัดส่งมาตรฐาน</h4>
+            <StandardAddressForm
+              value={{
+                addressNo: formData.addressNo,
+                subDistrict: formData.subDistrict,
+                district: formData.district,
+                province: formData.province,
+                zipcode: formData.zipcode,
+              }}
+              onChange={(next) =>
+                setFormData({
+                  ...formData,
+                  addressNo: next.addressNo,
+                  subDistrict: next.subDistrict,
+                  district: next.district,
+                  province: next.province,
+                  zipcode: next.zipcode,
+                })
+              }
+              showRecipient={false}
+              showSmartPaste={true}
+              showPreview={true}
+              compact={true}
+              accentColor="orange"
+            />
+            <div className="grid grid-cols-2 gap-3 pt-1">
               <InputField label="เลขบัตรประชาชน" value={formData.idCard} onChange={e => setFormData({...formData, idCard: e.target.value})} maxLength={13} />
               <InputField label="E-mail" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
             </div>

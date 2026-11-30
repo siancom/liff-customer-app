@@ -37,8 +37,15 @@ import WalletTopUpModal from './components/modals/WalletTopUpModal';
 import HelpCenterModal from './components/modals/HelpCenterModal';
 import VipRegistrationModal from './components/modals/VipRegistrationModal';
 import MemberCardViewModal from './components/modals/MemberCardViewModal';
+import AddressModal from './components/modals/AddressModal';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
+import {
+  formatStandardAddress,
+  normalizeShippingAddressString,
+  extractCustomerStandardAddress,
+  buildCustomerAddressFirestorePayload,
+} from './utils/thaiAddress';
 
 // --- UTILS ---
 import { buildCustomerData } from './utils/customerUtils';
@@ -213,6 +220,7 @@ export default function CustomerApp() {
   const [isVipRegistrationOpen, setIsVipRegistrationOpen] = useState(false);
   const [isPromotionModalOpen, setIsPromotionModalOpen] = useState(false);
   const [isMemberCardModalOpen, setIsMemberCardModalOpen] = useState(false);
+  const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   
   // 🌟 WALLET STATE 🌟
@@ -2496,6 +2504,49 @@ export default function CustomerApp() {
                 <ChevronRight size={20} className="text-gray-400 group-hover:text-orange-500 transition-colors" />
               </button>
 
+              {/* 🌟 ที่อยู่จัดส่งสินค้ามาตรฐาน (เชื่อมตรงกับระบบหน้าชำระเงินและระบบขนส่งคลินิก) 🌟 */}
+              {(() => {
+                const stdAddr = extractCustomerStandardAddress(customerData || {});
+                const formattedAddr = formatStandardAddress(stdAddr, { includeRecipient: false });
+                return (
+                  <div className="bg-white rounded-[24px] p-5 shadow-sm border border-gray-100 mb-2">
+                    <div className="flex justify-between items-center mb-3">
+                      <h3 className="text-sm font-black text-gray-800 flex items-center">
+                        <MapPin size={18} className="mr-2 text-blue-500" /> ที่อยู่จัดส่งสินค้า
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setIsAddressModalOpen(true)}
+                        className="text-[10px] text-blue-600 font-bold bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100 hover:bg-blue-100 transition-colors active:scale-95"
+                      >
+                        {formattedAddr ? 'แก้ไขที่อยู่' : 'เพิ่มที่อยู่'}
+                      </button>
+                    </div>
+                    {formattedAddr ? (
+                      <div className="text-xs text-gray-700 bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80 relative overflow-hidden">
+                        <div className="absolute left-0 top-0 w-1 h-full bg-blue-500"></div>
+                        <div className="font-bold text-gray-900 pb-1.5 mb-1.5 border-b border-slate-200/80 flex items-center justify-between">
+                          <span>{stdAddr.name || customerData?.name || '-'}</span>
+                          <span className="font-mono text-gray-500 font-normal">{stdAddr.phone || customerData?.phone || ''}</span>
+                        </div>
+                        <p className="leading-relaxed text-gray-600">{formattedAddr}</p>
+                      </div>
+                    ) : (
+                      <div className="text-center py-4 bg-gray-50 rounded-xl border border-gray-200 border-dashed">
+                        <p className="text-[11px] text-gray-500 mb-2">ยังไม่ได้บันทึกที่อยู่สำหรับจัดส่งสินค้า</p>
+                        <button
+                          type="button"
+                          onClick={() => setIsAddressModalOpen(true)}
+                          className="text-[11px] bg-white border border-blue-200 text-blue-600 px-3.5 py-1.5 rounded-lg font-bold shadow-2xs hover:bg-blue-50 active:scale-95 transition-all"
+                        >
+                          + เพิ่มที่อยู่จัดส่งมาตรฐาน
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* 🌟 ซื้ออีกครั้ง — แสดงเฉพาะหน้าบัญชีหน้านี้หน้าเดียว (กรองราคา 0 และรายการเสริมออก) 🌟 */}
               {buyAgainItems.filter(p => Number(p.price) > 0).length > 0 && (
               <div className="bg-white rounded-[24px] p-4 shadow-sm border border-gray-100 mb-2">
@@ -2872,6 +2923,10 @@ export default function CustomerApp() {
                           Object.keys(cleaned).forEach(key => cleaned[key] === undefined && delete cleaned[key]);
                           return cleaned;
                       });
+                      const hasOrderProducts = (orderData.cart || []).some(i => i.type === 'product');
+                      const stdShippingStr = hasOrderProducts
+                          ? (orderData.shippingAddress || normalizeShippingAddressString(orderData.deliveryInfo))
+                          : '';
                       const orderRef = doc(getAppCollection('orders'));
                       batch.set(orderRef, {
                           orderNo: orderNo,
@@ -2887,11 +2942,19 @@ export default function CustomerApp() {
                           courseCreated: true,
                           stockDeducted: true,
                           chargeId: orderData.chargeId || '',
-                          shippingAddress: orderData.deliveryInfo || '',
+                          shippingAddress: stdShippingStr,
+                          ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {}),
                           branch: orderData.selectedBranch || 'สาขาเฉวง',
                           createdAt: customDateObj.toISOString(),
                           updatedAt: customDateObj.toISOString()
                       });
+
+                      if (hasOrderProducts && customerData?.id && orderData.deliveryInfo) {
+                          batch.update(doc(getAppCollection('customers'), customerData.id), {
+                              ...buildCustomerAddressFirestorePayload(orderData.deliveryInfo),
+                              updatedAt: customDateObj.toISOString()
+                          });
+                      }
 
                       await batch.commit();
 
@@ -2939,6 +3002,10 @@ export default function CustomerApp() {
                       });
 
                       // 1. Create order for Admin Dashboard to verify
+                      const hasOrderProducts = (orderData.cart || []).some(i => i.type === 'product');
+                      const stdShippingStr = hasOrderProducts
+                          ? (orderData.shippingAddress || normalizeShippingAddressString(orderData.deliveryInfo))
+                          : '';
                       const orderRef = doc(getAppCollection('orders'));
                       const orderStatus = orderData.isPending ? 'รอชำระเงิน' : 'รอตรวจสอบ';
                       batch.set(orderRef, {
@@ -2953,10 +3020,18 @@ export default function CustomerApp() {
                           slipImage: orderData.slipImage || '',
                           status: orderStatus,
                           chargeId: orderData.chargeId || '',
-                          shippingAddress: orderData.deliveryInfo || '',
+                          shippingAddress: stdShippingStr,
+                          ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {}),
                           createdAt: customDateObj.toISOString(),
                           updatedAt: customDateObj.toISOString()
                       });
+
+                      if (hasOrderProducts && customerData?.id && orderData.deliveryInfo) {
+                          batch.update(doc(getAppCollection('customers'), customerData.id), {
+                              ...buildCustomerAddressFirestorePayload(orderData.deliveryInfo),
+                              updatedAt: customDateObj.toISOString()
+                          });
+                      }
 
                       // 2. Create history record for Customer App so it shows in 'Orders' immediately
                       const historyRef = doc(getAppCollection('histories'));
@@ -2977,7 +3052,8 @@ export default function CustomerApp() {
                           "cartItems": cleanCart,
                           "slipImage": orderData.slipImage || '',
                           "chargeId": orderData.chargeId || '',
-                          "shippingAddress": orderData.deliveryInfo || ''
+                          "shippingAddress": stdShippingStr,
+                          ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {})
                       });
 
                       await batch.commit();
@@ -3124,6 +3200,35 @@ export default function CustomerApp() {
           shopName="IrisCare Clinic"
           globalBranch="สาขาเฉวง"
           onClose={() => setIsMemberCardModalOpen(false)}
+        />
+
+        {/* 🌟 STANDARD SHIPPING ADDRESS MODAL 🌟 */}
+        <AddressModal
+          isAddressModalOpen={isAddressModalOpen}
+          setIsAddressModalOpen={setIsAddressModalOpen}
+          customerData={customerData}
+          lineProfile={lineProfile}
+          isActionLoading={isActionLoading}
+          onSaveStandardAddress={async (addrForm) => {
+            setIsActionLoading(true);
+            try {
+              const payload = buildCustomerAddressFirestorePayload(addrForm);
+              if (customerData?.id) {
+                await updateDoc(doc(getAppCollection('customers'), customerData.id), {
+                  ...payload,
+                  updatedAt: new Date().toISOString(),
+                });
+              }
+              setCustomerData((prev) => (prev ? { ...prev, ...payload } : prev));
+              setIsAddressModalOpen(false);
+              showToast('บันทึกที่อยู่จัดส่งมาตรฐานเรียบร้อยแล้วค่ะ ✨');
+            } catch (err) {
+              console.error('Save address error:', err);
+              showToast('บันทึกที่อยู่ไม่สำเร็จ กรุณาลองใหม่อีกครั้งค่ะ', 'error');
+            } finally {
+              setIsActionLoading(false);
+            }
+          }}
         />
 
         <PromotionModal

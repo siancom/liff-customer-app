@@ -2917,34 +2917,96 @@ export default function CustomerApp() {
                           }
                       }
 
-                      // 🌟 บันทึกลงคอลเลกชัน orders เพื่อให้ Admin Dashboard และ POS เห็นสถานะสำเร็จทันที
+                      // 🌟 บันทึกลงคอลเลกชัน orders เพื่อให้ Admin Dashboard และ POS เห็นสถานะสำเร็จ + ตัดสต็อกเข้า POS อัตโนมัติทันที
                       const cleanCart = (orderData.cart || []).map(item => {
                           const cleaned = { ...item };
                           Object.keys(cleaned).forEach(key => cleaned[key] === undefined && delete cleaned[key]);
                           return cleaned;
                       });
-                      const hasOrderProducts = (orderData.cart || []).some(i => i.type === 'product');
+                      const rawBranchLabel = String(orderData.selectedBranch || 'สาขาเฉวง');
+                      const normBranch = rawBranchLabel.replace(/^สาขา/, '').trim() || 'เฉวง';
+                      const hasOrderProducts = cleanCart.some(i => i.type === 'product');
                       const stdShippingStr = hasOrderProducts
                           ? (orderData.shippingAddress || normalizeShippingAddressString(orderData.deliveryInfo))
                           : '';
+                      const summaryTitle = cleanCart.length > 0
+                          ? cleanCart.map(i => `${i.name || 'สินค้า'} x${i.qty || 1}`).join(', ')
+                          : 'รายการสั่งซื้อออนไลน์';
+                      const finalAmt = Number(orderData.finalPrice || 0);
+                      const isCreditPay = orderData.paymentMethod === 'credit' && finalAmt > 0;
+                      const posPaymentLabel = finalAmt === 0
+                          ? 'สิทธิ์ส่วนลด 100%'
+                          : (isCreditPay ? 'เบิกใช้เครดิต' : 'โอนเงิน');
+
+                      // 🌟 ตัดสต็อกสินค้าใน Firestore products ทันทีสำหรับออเดอร์ที่ชำระเงินแล้ว (ไม่ตัดซ้ำตอนแอดมินกดดู)
+                      if (hasOrderProducts) {
+                          const deductMap = new Map();
+                          cleanCart.filter(i => i.type === 'product').forEach(item => {
+                              const pId = String(item.productId || item.id || '').trim();
+                              const matchedProd = (dbProducts || []).find(p =>
+                                  (pId && p.id === pId) ||
+                                  (item.name && String(getFuzzyKey(p, ['ชื่อสินค้า', 'col_2']) || '').trim() === String(item.name).trim())
+                              );
+                              if (matchedProd?.id) {
+                                  deductMap.set(matchedProd.id, (deductMap.get(matchedProd.id) || 0) + (Number(item.qty) || 1));
+                              }
+                          });
+                          deductMap.forEach((deductQty, prodId) => {
+                              const matchedProd = (dbProducts || []).find(p => p.id === prodId);
+                              if (!matchedProd) return;
+                              const nextStockByBranch = { ...(matchedProd.stock_by_branch || {}) };
+                              const curBr = nextStockByBranch[normBranch] !== undefined
+                                  ? Number(nextStockByBranch[normBranch]) || 0
+                                  : parseNumber(getFuzzyKey(matchedProd, ['จำนวนคงเหลือ', 'สต็อก', 'col_4']));
+                              nextStockByBranch[normBranch] = Math.max(0, curBr - deductQty);
+                              const nextTotal = Object.keys(nextStockByBranch).length > 0
+                                  ? Object.values(nextStockByBranch).reduce((s, v) => s + (Number(v) || 0), 0)
+                                  : Math.max(0, parseNumber(getFuzzyKey(matchedProd, ['จำนวนคงเหลือ', 'สต็อก', 'col_4'])) - deductQty);
+                              batch.update(doc(getAppCollection('products'), prodId), {
+                                  stock_by_branch: nextStockByBranch,
+                                  "จำนวนคงเหลือ": String(nextTotal)
+                              });
+                          });
+                      }
+
                       const orderRef = doc(getAppCollection('orders'));
                       batch.set(orderRef, {
                           orderNo: orderNo,
+                          customerId: customerData?.id || null,
                           customerName: cName,
                           customerPhone: cPhone,
                           cleanPhone: custCleanPhone,
                           lineUid: targetLineUid,
+                          courseName: summaryTitle,
+                          itemName: summaryTitle,
+                          qty: String(cleanCart.reduce((sum, i) => sum + (Number(i.qty) || 1), 0)),
                           cartItems: cleanCart,
-                          totalPrice: orderData.finalPrice,
-                          paymentMethod: orderData.finalPrice === 0 ? 'free_discount' : orderData.paymentMethod,
+                          price: String(isCreditPay ? 0 : finalAmt),
+                          totalPrice: finalAmt,
+                          originalPrice: String(orderData.baseTotal ?? finalAmt),
+                          discount: String(orderData.discountAmount || 0),
+                          creditPaidAmount: isCreditPay ? finalAmt : 0,
+                          isCreditPaid: isCreditPay,
+                          isCreditRequisition: isCreditPay,
+                          paymentMethod: posPaymentLabel,
+                          paymentGateway: finalAmt === 0 ? 'free_discount' : orderData.paymentMethod,
+                          splitPayment: {
+                              cash: 0,
+                              transfer: (!isCreditPay && finalAmt > 0) ? finalAmt : 0,
+                              credit: isCreditPay ? finalAmt : 0,
+                              cod: 0
+                          },
                           slipImage: orderData.slipImage || '',
                           status: 'สำเร็จ',
+                          source: 'LIFF',
+                          channel: 'liff',
+                          orderChannel: 'liff',
                           courseCreated: true,
                           stockDeducted: true,
                           chargeId: orderData.chargeId || '',
                           shippingAddress: stdShippingStr,
                           ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {}),
-                          branch: orderData.selectedBranch || 'สาขาเฉวง',
+                          branch: normBranch,
                           createdAt: customDateObj.toISOString(),
                           updatedAt: customDateObj.toISOString()
                       });
@@ -3001,27 +3063,48 @@ export default function CustomerApp() {
                           return cleaned;
                       });
 
-                      // 1. Create order for Admin Dashboard to verify
-                      const hasOrderProducts = (orderData.cart || []).some(i => i.type === 'product');
+                      // 1. Create order for Admin Dashboard & POS to manage automatically
+                      const rawBranchLabel = String(orderData.selectedBranch || 'สาขาเฉวง');
+                      const normBranch = rawBranchLabel.replace(/^สาขา/, '').trim() || 'เฉวง';
+                      const hasOrderProducts = cleanCart.some(i => i.type === 'product');
                       const stdShippingStr = hasOrderProducts
                           ? (orderData.shippingAddress || normalizeShippingAddressString(orderData.deliveryInfo))
                           : '';
+                      const summaryTitle = cleanCart.length > 0
+                          ? cleanCart.map(i => `${i.name || 'สินค้า'} x${i.qty || 1}`).join(', ')
+                          : 'รายการสั่งซื้อออนไลน์';
+                      const finalAmt = Number(orderData.finalPrice || 0);
                       const orderRef = doc(getAppCollection('orders'));
                       const orderStatus = orderData.isPending ? 'รอชำระเงิน' : 'รอตรวจสอบ';
                       batch.set(orderRef, {
                           orderNo: orderNo,
+                          customerId: customerData?.id || null,
                           customerName: cName,
                           customerPhone: cPhone,
                           cleanPhone: custCleanPhone,
                           lineUid: targetLineUid,
+                          courseName: summaryTitle,
+                          itemName: summaryTitle,
+                          qty: String(cleanCart.reduce((sum, i) => sum + (Number(i.qty) || 1), 0)),
                           cartItems: cleanCart,
-                          totalPrice: orderData.finalPrice,
-                          paymentMethod: orderData.paymentMethod,
+                          price: String(finalAmt),
+                          totalPrice: finalAmt,
+                          originalPrice: String(orderData.baseTotal ?? finalAmt),
+                          discount: String(orderData.discountAmount || 0),
+                          paymentMethod: orderData.paymentMethod === 'cash' ? 'จ่ายหน้าคลินิก' : 'โอนเงิน',
+                          paymentGateway: orderData.paymentMethod,
+                          splitPayment: { cash: 0, transfer: 0, credit: 0, cod: 0 },
                           slipImage: orderData.slipImage || '',
                           status: orderStatus,
+                          source: 'LIFF',
+                          channel: 'liff',
+                          orderChannel: 'liff',
+                          courseCreated: false,
+                          stockDeducted: false,
                           chargeId: orderData.chargeId || '',
                           shippingAddress: stdShippingStr,
                           ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {}),
+                          branch: normBranch,
                           createdAt: customDateObj.toISOString(),
                           updatedAt: customDateObj.toISOString()
                       });
@@ -3048,7 +3131,7 @@ export default function CustomerApp() {
                           "สถานะ": orderStatus,
                           "สินค้า": mainItemName,
                           "ยอดเงิน": String(orderData.finalPrice),
-                          "สาขา": "ซื้อผ่านแอป",
+                          "สาขา": normBranch,
                           "cartItems": cleanCart,
                           "slipImage": orderData.slipImage || '',
                           "chargeId": orderData.chargeId || '',

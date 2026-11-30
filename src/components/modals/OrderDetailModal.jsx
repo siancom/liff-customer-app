@@ -90,6 +90,7 @@ export default function OrderDetailModal({
                         <div className="flex justify-between items-center mb-2">
                             <span className="text-xs font-mono text-gray-500 font-bold">#{selectedOrder.orderNo || selectedOrder.wooOrderId || selectedOrder.id}</span>
                             <span className={`text-[10px] font-bold px-2 py-1 rounded border uppercase tracking-wider ${
+                                (selectedOrder.status || '').includes('คืนเงิน') || selectedOrder.isRefunded ? 'bg-purple-50 text-purple-700 border-purple-200' :
                                 (isDelivered || selectedOrder.status === 'ชำระแล้ว' || selectedOrder.status === 'อนุมัติ' || selectedOrder.status === 'จัดส่งแล้ว' || selectedOrder.status === 'จัดส่งสำเร็จ' || selectedOrder.status === 'เรียบร้อย' || selectedOrder.status === 'สำเร็จ') ? 'bg-emerald-50 text-emerald-600 border-emerald-100' :
                                 selectedOrder.status === 'กำลังจัดส่ง' ? 'bg-indigo-50 text-indigo-600 border-indigo-100' :
                                 (selectedOrder.status || '').includes('รอ') ? 'bg-orange-50 text-orange-600 border-orange-100' :
@@ -97,6 +98,20 @@ export default function OrderDetailModal({
                             }`}>{displayStatus}</span>
                         </div>
                         <p className="text-[11px] text-gray-400 font-medium mb-3"><Clock size={12} className="inline mr-1 mb-0.5"/> {selectedOrder.createdAtStr || new Date(selectedOrder.createdAt).toLocaleString('th-TH')}</p>
+
+                        {((selectedOrder.status || '').includes('คืนเงิน') || selectedOrder.isRefunded) && (
+                            <div className="mb-3 p-3 rounded-xl bg-purple-50 border border-purple-200 text-left">
+                                <p className="text-xs font-black text-purple-800">💸 ทำรายการคืนเงินเรียบร้อยแล้ว</p>
+                                {Number(selectedOrder.refundAmount) > 0 && (
+                                    <p className="text-[11px] font-bold text-purple-700 mt-0.5">
+                                        ยอดเงินคืน: ฿{Number(selectedOrder.refundAmount).toLocaleString()}
+                                    </p>
+                                )}
+                                {selectedOrder.refundReason && (
+                                    <p className="text-[10px] text-purple-600 mt-0.5">หมายเหตุ: {selectedOrder.refundReason}</p>
+                                )}
+                            </div>
+                        )}
                         
                         {(selectedOrder.orderNo || selectedOrder.wooOrderId || selectedOrder.id) && (
                             <div className="flex flex-col items-center justify-center p-3 bg-gray-50 rounded-xl border border-gray-100 mt-3">

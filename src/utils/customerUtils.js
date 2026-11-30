@@ -11,6 +11,8 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
 
   const creditTransactions = dbHistories.filter(h => {
     if (!isCreditTx(h)) return false;
+    const hStatus = String(getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
+    if (h.isCancelled || hStatus === 'ยกเลิก' || hStatus === 'คืนเงินแล้ว') return false;
     const hP = String(h.cleanPhone || getFuzzyKey(h, ["เบอร์โทร", "col_3", "phone"]) || '').replace(/\D/g, '');
     const cleanDigits = String(cleanPhone || '').replace(/\D/g, '');
     if (hP && cleanDigits && hP === cleanDigits) return true;
@@ -21,10 +23,11 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
   const cleanDigits = String(cleanPhone || '').replace(/\D/g, '');
   const custNameClean = custName.replace(/\s+/g, '').toLowerCase();
 
-  // 1. Filter customer histories (exclude cancelled records)
+  // 1. Filter customer histories (exclude cancelled records from accumulation, keep refunded visible in order list via orders)
   const customerHistory = dbHistories.filter(h => {
     if (h.transactionType) return false;
-    if (h.isCancelled || String(getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '') === 'ยกเลิก') return false;
+    const hStatus = String(getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
+    if (h.isCancelled || hStatus === 'ยกเลิก' || hStatus === 'คืนเงินแล้ว') return false;
     
     const hP = String(h.cleanPhone || getFuzzyKey(h, ["เบอร์โทร", "col_3", "phone"]) || '').replace(/\D/g, '');
     const phoneMatch = cleanDigits && cleanDigits.length >= 9 && hP && (hP === cleanDigits || hP.endsWith(cleanDigits.slice(-9)));
@@ -120,6 +123,8 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
   let isApproved = isVip || productAccumulatedAmount >= 5000;
 
   const userCourses = dbCourses.filter(c => {
+    const cSt = String(getFuzzyKey(c, ["สถานะ", "col_6"]) || '').trim();
+    if (c.isCancelled || cSt === 'ยกเลิก' || cSt === 'คืนเงินแล้ว') return false;
     const cp = String(c.cleanPhone || getFuzzyKey(c, ["เบอร์โทร", "col_1", "phone"]) || '').replace(/\D/g, '');
     return cleanPhone && cp === cleanPhone;
   }).map(c => {

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { Image as ImageIcon, ArrowRight, Sparkles, ShoppingCart, Ticket, HeartPulse, ShoppingBag, Loader2, HistoryIcon, Star, Truck, Percent, Search, X, Gift, ShieldCheck, MessageCircle, CheckCircle2, Zap, LayoutGrid, Wallet, Package, ClipboardList, XCircle, ChevronRight, Award, ExternalLink, Flame } from 'lucide-react';
 import { getFuzzyKey, parseNumber, parseThaiDate } from '../utils/helpers';
 import { computeFinalPrice } from '../utils/priceUtils';
+import { getBestCouponForItem } from '../utils/couponUtils';
 import PriceCompareModal from '../components/modals/PriceCompareModal';
 
 
@@ -1180,6 +1181,16 @@ const Shop = ({
                                                 <HeartPulse size={36} className="stroke-[1.5] text-slate-300 mb-1" />
                                                 <span className="text-[10px] text-slate-400 font-medium text-center line-clamp-1 px-2">{item.name}</span>
                                             </div>
+                                            {(() => {
+                                                const autoDiscount = getBestCouponForItem(item, MOCK_COUPONS);
+                                                if (!autoDiscount) return null;
+                                                return (
+                                                    <div className="absolute top-1.5 left-1.5 z-10 bg-gradient-to-r from-[#EE4D2D] to-rose-600 text-white text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-md flex items-center gap-1">
+                                                        <Ticket size={9} className="stroke-[3]" />
+                                                        <span>{autoDiscount.tagLabel}</span>
+                                                    </div>
+                                                );
+                                            })()}
                                             {Number(item.price) > 500 && (
                                                 <div className="absolute bottom-0 left-0 w-full flex h-6 text-[9px] font-black select-none z-10">
                                                     <div className="flex-[1.2] bg-[#0db09c] text-white flex items-center justify-center gap-0.5 px-1.5">
@@ -1202,20 +1213,57 @@ const Shop = ({
                                         <div className="p-3 flex flex-col flex-1 pb-1">
                                             <h4 className="font-bold text-slate-700 text-[11px] sm:text-xs line-clamp-2 leading-tight mb-1 text-left h-8">{item.name}</h4>
                                             
-                                            {/* Shopee Style Price Layout */}
-                                            <div className="flex items-baseline gap-0.5 mt-1 text-left flex-wrap">
-                                                {item.priceRange ? (
-                                                    <span className="text-[#EE4D2D] font-black text-xs sm:text-sm leading-none">{item.priceRange}</span>
-                                                ) : (
-                                                    <>
+                                            {/* Shopee Style Price Layout with Auto Discount */}
+                                            {(() => {
+                                                const autoDiscount = getBestCouponForItem(item, MOCK_COUPONS);
+                                                if (item.priceRange) {
+                                                    return (
+                                                        <div className="flex flex-col mt-1 text-left">
+                                                            <span className="text-[#EE4D2D] font-black text-xs sm:text-sm leading-none">{item.priceRange}</span>
+                                                            {autoDiscount && (
+                                                                <div className="flex items-center gap-1 mt-1">
+                                                                    <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[9px] font-black px-1.5 py-0.5 rounded border border-[#EE4D2D]/30 flex items-center gap-0.5 shadow-2xs">
+                                                                        <Ticket size={9} className="stroke-[3]" /> โค้ดลด {autoDiscount.tagLabel}
+                                                                    </span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                }
+                                                if (autoDiscount) {
+                                                    return (
+                                                        <div className="flex flex-col mt-1 text-left">
+                                                            <div className="flex items-baseline gap-1 flex-wrap">
+                                                                <span className="text-[#EE4D2D] font-black text-[10px]">฿</span>
+                                                                <span className="text-[#EE4D2D] font-black text-base sm:text-lg leading-none">
+                                                                    {autoDiscount.discountedPrice.toLocaleString()}
+                                                                </span>
+                                                                <span className="text-[9px] text-gray-400 line-through">
+                                                                    ฿{autoDiscount.originalPrice.toLocaleString()}
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                                                <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[8px] font-black px-1.5 py-0.5 rounded border border-[#EE4D2D]/30 flex items-center gap-0.5 shadow-2xs">
+                                                                    <Ticket size={8} className="stroke-[3]" /> โค้ดลด {autoDiscount.tagLabel}
+                                                                </span>
+                                                                <span className="text-[8px] font-bold text-rose-600 bg-rose-50 px-1 py-0.2 rounded border border-rose-100 flex items-center gap-0.5">
+                                                                    <Sparkles size={7} className="text-rose-500 animate-pulse" />
+                                                                    ลดเหลือ ฿{autoDiscount.discountedPrice.toLocaleString()} (โค้ด {autoDiscount.code})
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                }
+                                                return (
+                                                    <div className="flex items-baseline gap-0.5 mt-1 text-left flex-wrap">
                                                         <span className="text-[#EE4D2D] font-black text-[10px]">฿</span>
                                                         <span className="text-[#EE4D2D] font-black text-base leading-none">{(Number(item.price)||0).toLocaleString()}</span>
-                                                    </>
-                                                )}
-                                                {item.originalPrice > item.price && item.originalPrice > 0 && !item.priceRange && (
-                                                    <span className="text-[9px] text-gray-400 line-through ml-1">฿{(Number(item.originalPrice)||0).toLocaleString()}</span>
-                                                )}
-                                            </div>
+                                                        {item.originalPrice > item.price && item.originalPrice > 0 && (
+                                                            <span className="text-[9px] text-gray-400 line-through ml-1">฿{(Number(item.originalPrice)||0).toLocaleString()}</span>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
 
                                             <div className="flex items-center gap-1 mt-1.5 mb-2">
                                                 <span className="bg-amber-50 text-amber-700 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-200">
@@ -1309,6 +1357,16 @@ const Shop = ({
                                             <Package size={36} className="stroke-[1.5] text-slate-300 mb-1" />
                                             <span className="text-[10px] text-slate-400 font-medium text-center line-clamp-1 px-2">{item.name}</span>
                                         </div>
+                                        {(() => {
+                                            const autoDiscount = getBestCouponForItem(item, MOCK_COUPONS);
+                                            if (!autoDiscount) return null;
+                                            return (
+                                                <div className="absolute top-1.5 left-1.5 z-10 bg-gradient-to-r from-[#EE4D2D] to-rose-600 text-white text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded-md shadow-md flex items-center gap-1">
+                                                    <Ticket size={9} className="stroke-[3]" />
+                                                    <span>{autoDiscount.tagLabel}</span>
+                                                </div>
+                                            );
+                                        })()}
                                         {Number(item.price) > 500 && (
                                             <div className="absolute bottom-0 left-0 w-full flex h-6 text-[9px] font-black select-none z-10">
                                                 <div className="flex-[1.2] bg-[#0db09c] text-white flex items-center justify-center gap-0.5 px-1.5">
@@ -1332,14 +1390,43 @@ const Shop = ({
                                     <div className="p-3 flex flex-col flex-1 relative pr-12 pb-1">
                                         <h4 className="font-bold text-slate-700 text-[11px] sm:text-xs line-clamp-2 leading-tight mb-1 text-left h-8">{item.name}</h4>
                                         
-                                        {/* Shopee Style Price Layout */}
-                                        <div className="flex items-baseline gap-0.5 mt-1 text-left flex-wrap">
-                                            <span className="text-[#EE4D2D] font-black text-[10px]">฿</span>
-                                            <span className="text-[#EE4D2D] font-black text-base leading-none">{(Number(item.price)||0).toLocaleString()}</span>
-                                            {item.originalPrice > item.price && item.originalPrice > 0 && (
-                                                <span className="text-[9px] text-gray-400 line-through ml-1">฿{(Number(item.originalPrice)||0).toLocaleString()}</span>
-                                            )}
-                                        </div>
+                                        {/* Shopee Style Price Layout with Auto Discount */}
+                                        {(() => {
+                                            const autoDiscount = getBestCouponForItem(item, MOCK_COUPONS);
+                                            if (autoDiscount) {
+                                                return (
+                                                    <div className="flex flex-col mt-1 text-left">
+                                                        <div className="flex items-baseline gap-1 flex-wrap">
+                                                            <span className="text-[#EE4D2D] font-black text-[10px]">฿</span>
+                                                            <span className="text-[#EE4D2D] font-black text-base sm:text-lg leading-none">
+                                                                {autoDiscount.discountedPrice.toLocaleString()}
+                                                            </span>
+                                                            <span className="text-[9px] text-gray-400 line-through">
+                                                                ฿{autoDiscount.originalPrice.toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1 mt-1 flex-wrap">
+                                                            <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[8px] font-black px-1.5 py-0.5 rounded border border-[#EE4D2D]/30 flex items-center gap-0.5 shadow-2xs">
+                                                                <Ticket size={8} className="stroke-[3]" /> โค้ดลด {autoDiscount.tagLabel}
+                                                            </span>
+                                                            <span className="text-[8px] font-bold text-rose-600 bg-rose-50 px-1 py-0.2 rounded border border-rose-100 flex items-center gap-0.5">
+                                                                <Sparkles size={7} className="text-rose-500 animate-pulse" />
+                                                                ลดเหลือ ฿{autoDiscount.discountedPrice.toLocaleString()} (โค้ด {autoDiscount.code})
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            }
+                                            return (
+                                                <div className="flex items-baseline gap-0.5 mt-1 text-left flex-wrap">
+                                                    <span className="text-[#EE4D2D] font-black text-[10px]">฿</span>
+                                                    <span className="text-[#EE4D2D] font-black text-base leading-none">{(Number(item.price)||0).toLocaleString()}</span>
+                                                    {item.originalPrice > item.price && item.originalPrice > 0 && (
+                                                        <span className="text-[9px] text-gray-400 line-through ml-1">฿{(Number(item.originalPrice)||0).toLocaleString()}</span>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
 
                                         <div className="flex items-center gap-1 mt-1.5 flex-wrap">
                                             <span className="bg-amber-50 text-amber-700 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-200">

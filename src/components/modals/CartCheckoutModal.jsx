@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, ShoppingCart, MapPin, Trash2, Minus, Plus, CreditCard, Store, Banknote, QrCode, AlertCircle, Loader2, Tag, Percent, Ticket, Check, Copy, Search, Wallet, ChevronDown, CheckCircle2, ShoppingBag, Sparkles } from 'lucide-react';
 import CouponSelectorModal from './CouponSelectorModal';
 import { MACHINE_TREATMENT_ADDONS } from '../../data/machineAddons';
+import { getBestCouponForCart } from '../../utils/couponUtils';
 
 const DELIVERY_FEES = {
     standard: 50,
@@ -83,6 +84,16 @@ export default function CartCheckoutModal({
             }
         }
     }, [customerData, lineProfile]);
+
+    // 🌟 เลือกรหัสส่วนลดที่คุ้มที่สุดให้อัตโนมัติ (เหมือน Shopee)
+    React.useEffect(() => {
+        if (isOpen && cart.length > 0 && !appliedCoupon) {
+            const best = getBestCouponForCart(cart, MOCK_COUPONS);
+            if (best && best.bestCoupon) {
+                setAppliedCoupon(best.bestCoupon);
+            }
+        }
+    }, [isOpen, cart, MOCK_COUPONS, appliedCoupon]);
 
     const baseTotal = totals?.subtotal || 0;
     let discountAmount = 0;
@@ -591,19 +602,52 @@ export default function CartCheckoutModal({
                                 </div>
                             )}
 
-                            {/* Coupon Section */}
+                            {/* Coupon Section (Shopee Style Auto-Discount) */}
                             <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-                                <h3 className="text-xs font-black text-gray-800 flex items-center mb-3"><Tag size={16} className="mr-1.5 text-teal-600"/> โค้ดส่วนลด</h3>
+                                <h3 className="text-xs font-black text-gray-800 flex items-center mb-3">
+                                    <Tag size={16} className="mr-1.5 text-rose-500"/> โค้ดส่วนลด / คูปอง CRM
+                                </h3>
                                 {appliedCoupon ? (
-                                    <div className="bg-green-50 border border-green-200 p-3 rounded-xl flex justify-between items-center">
-                                        <div>
-                                            <p className="text-xs font-bold text-green-700">{appliedCoupon.code}</p>
-                                            <p className="text-[10px] text-green-600">{appliedCoupon.desc}</p>
+                                    <div className="bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-200/90 p-3.5 rounded-2xl flex justify-between items-center shadow-xs">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-10 h-10 bg-gradient-to-tr from-[#EE4D2D] to-rose-500 text-white rounded-xl flex items-center justify-center shrink-0 shadow-xs">
+                                                <Ticket size={20} />
+                                            </div>
+                                            <div>
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="text-xs font-black text-rose-600">{appliedCoupon.code}</span>
+                                                    <span className="text-[9px] font-bold bg-[#EE4D2D]/10 text-[#EE4D2D] px-1.5 py-0.5 rounded border border-[#EE4D2D]/20">
+                                                        ลดอัตโนมัติ 🔥
+                                                    </span>
+                                                </div>
+                                                <p className="text-[10px] text-gray-600 font-medium line-clamp-1">{appliedCoupon.desc || appliedCoupon.name}</p>
+                                                {discountAmount > 0 && (
+                                                    <p className="text-[10px] font-black text-emerald-600 mt-0.5">
+                                                        ประหยัดทันที ฿{discountAmount.toLocaleString()}
+                                                    </p>
+                                                )}
+                                            </div>
                                         </div>
-                                        <button onClick={() => setAppliedCoupon(null)} className="text-[10px] text-red-500 font-bold underline">เอาออก</button>
+                                        <div className="flex flex-col items-end gap-1.5 shrink-0 ml-2">
+                                            <button 
+                                                type="button" 
+                                                onClick={() => setShowCouponSelector(true)} 
+                                                className="text-[10px] text-rose-600 font-bold bg-white px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 shadow-2xs active:scale-95 transition-all"
+                                            >
+                                                เปลี่ยนโค้ด
+                                            </button>
+                                            <button 
+                                                type="button" 
+                                                onClick={() => setAppliedCoupon(null)} 
+                                                className="text-[9px] text-gray-400 hover:text-red-500 transition-colors"
+                                            >
+                                                ไม่ใช้โค้ด
+                                            </button>
+                                        </div>
                                     </div>
                                 ) : (
                                     <button 
+                                        type="button"
                                         onClick={() => setShowCouponSelector(true)}
                                         className="w-full flex items-center justify-between bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 transition-colors group"
                                     >
@@ -906,20 +950,32 @@ export default function CartCheckoutModal({
                                 {errorMsg}
                             </div>
                         )}
-                        <div className="space-y-1 mb-4">
+                        <div className="space-y-1.5 mb-4">
                             <div className="flex justify-between items-center">
-                                <span className="text-[10px] font-bold text-gray-500">ยอดรวมสินค้า</span>
-                                <span className="text-xs font-bold text-gray-800">฿{baseTotal.toLocaleString()}</span>
+                                <span className="text-[11px] font-bold text-gray-500">ยอดรวมสินค้า</span>
+                                <span className={`text-xs font-bold ${discountAmount > 0 ? 'text-gray-400 line-through' : 'text-gray-800'}`}>
+                                    ฿{baseTotal.toLocaleString()}
+                                </span>
                             </div>
                             {discountAmount > 0 && (
-                                <div className="flex justify-between items-center text-green-600">
-                                    <span className="text-[10px] font-bold">ส่วนลด ({appliedCoupon?.code})</span>
-                                    <span className="text-xs font-bold">-฿{discountAmount.toLocaleString()}</span>
+                                <div className="flex justify-between items-center text-[#EE4D2D] bg-[#EE4D2D]/5 px-2.5 py-1.5 rounded-xl border border-[#EE4D2D]/20">
+                                    <div className="flex items-center gap-1.5">
+                                        <Ticket size={14} className="text-[#EE4D2D] stroke-[2.5]" />
+                                        <span className="text-[11px] font-black text-[#EE4D2D]">โค้ดลดอัตโนมัติ ({appliedCoupon?.code})</span>
+                                    </div>
+                                    <span className="text-xs font-black text-[#EE4D2D]">-฿{discountAmount.toLocaleString()}</span>
                                 </div>
                             )}
                             <div className="flex justify-between items-end pt-2 border-t border-gray-100">
-                                <span className="text-xs font-bold text-gray-500">ยอดชำระสุทธิ</span>
-                                <span className="text-2xl font-black text-teal-600 leading-none">฿{finalPrice.toLocaleString()}</span>
+                                <div>
+                                    <span className="text-xs font-bold text-gray-500 block">ยอดชำระสุทธิ</span>
+                                    {discountAmount > 0 && (
+                                        <span className="text-[10px] font-black text-emerald-600 flex items-center gap-0.5 mt-0.5">
+                                            <Sparkles size={11} className="text-emerald-500" /> ประหยัดทันที ฿{discountAmount.toLocaleString()}
+                                        </span>
+                                    )}
+                                </div>
+                                <span className="text-2xl font-black text-[#EE4D2D] leading-none">฿{finalPrice.toLocaleString()}</span>
                             </div>
                         </div>
                         <button 

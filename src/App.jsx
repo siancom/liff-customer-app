@@ -2671,6 +2671,7 @@ export default function CustomerApp() {
                     setIsCartModalOpen(true);
                 }
             }}
+            MOCK_COUPONS={systemCoupons}
           />
         )}
 

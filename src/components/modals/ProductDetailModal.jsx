@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, HeartPulse, ShoppingBag, Loader2, Minus, Plus, ShoppingCart, FileText, CreditCard, Hourglass, Sparkles, Check, Zap, Flame } from 'lucide-react';
+import { X, HeartPulse, ShoppingBag, Loader2, Minus, Plus, ShoppingCart, FileText, CreditCard, Hourglass, Sparkles, Check, Zap, Flame, Ticket } from 'lucide-react';
 import { ProductImage } from '../ui/ProductImage';
 import { MACHINE_TREATMENT_ADDONS } from '../../data/machineAddons';
+import { getBestCouponForItem } from '../../utils/couponUtils';
 
 export default function ProductDetailModal({
     selectedProduct,
@@ -16,7 +17,8 @@ export default function ProductDetailModal({
     groupedSelections,
     setGroupedSelections,
     handleModalAddToCart,
-    handleModalBuyNow
+    handleModalBuyNow,
+    MOCK_COUPONS = []
 }) {
     const [selectedPromoIndex, setSelectedPromoIndex] = useState(0);
     const [selectedAddonQuantities, setSelectedAddonQuantities] = useState({});
@@ -674,16 +676,54 @@ export default function ProductDetailModal({
                        </div>
                      );
                    })()}
-                   <div className="flex items-end gap-2 mb-4">
-                       {selectedProduct.priceRange ? (
-                           <span className="text-2xl font-black text-[#EE4D2D]">{selectedProduct.priceRange}</span>
-                       ) : (
-                           <span className="text-2xl font-black text-[#EE4D2D]">฿{Number(selectedProduct.price || 0).toLocaleString()}</span>
-                       )}
-                       {!selectedProduct.priceRange && selectedProduct.originalPrice > selectedProduct.price && (
-                           <span className="text-sm text-gray-400 line-through mb-1">฿{Number(selectedProduct.originalPrice || 0).toLocaleString()}</span>
-                       )}
-                   </div>
+                   {(() => {
+                       const autoDiscount = getBestCouponForItem(selectedProduct, MOCK_COUPONS);
+                       if (selectedProduct.priceRange) {
+                           return (
+                               <div className="flex flex-col mb-4">
+                                   <span className="text-2xl font-black text-[#EE4D2D]">{selectedProduct.priceRange}</span>
+                                   {autoDiscount && (
+                                       <div className="flex items-center gap-1.5 mt-1.5">
+                                           <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[10px] font-black px-2 py-0.5 rounded border border-[#EE4D2D]/30 flex items-center gap-1">
+                                               <Ticket size={12} className="stroke-[2.5]" /> โค้ดลด {autoDiscount.tagLabel} ({autoDiscount.code})
+                                           </span>
+                                       </div>
+                                   )}
+                               </div>
+                           );
+                       }
+                       if (autoDiscount) {
+                           return (
+                               <div className="flex flex-col mb-4">
+                                   <div className="flex items-end gap-2 flex-wrap">
+                                       <span className="text-2xl sm:text-3xl font-black text-[#EE4D2D]">
+                                           ฿{autoDiscount.discountedPrice.toLocaleString()}
+                                       </span>
+                                       <span className="text-sm text-gray-400 line-through mb-1">
+                                           ฿{autoDiscount.originalPrice.toLocaleString()}
+                                       </span>
+                                       <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[10px] font-black px-2 py-0.5 rounded border border-[#EE4D2D]/30 flex items-center gap-1 mb-1">
+                                           <Ticket size={12} className="stroke-[2.5]" /> {autoDiscount.tagLabel}
+                                       </span>
+                                   </div>
+                                   <div className="flex items-center gap-1.5 mt-1">
+                                       <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-100 flex items-center gap-1">
+                                           <Sparkles size={11} className="text-rose-500 animate-pulse" />
+                                           ใช้โค้ดลดอัตโนมัติ [{autoDiscount.code}] ลดเหลือ ฿{autoDiscount.discountedPrice.toLocaleString()}
+                                       </span>
+                                   </div>
+                               </div>
+                           );
+                       }
+                       return (
+                           <div className="flex items-end gap-2 mb-4">
+                               <span className="text-2xl font-black text-[#EE4D2D]">฿{Number(selectedProduct.price || 0).toLocaleString()}</span>
+                               {!selectedProduct.priceRange && selectedProduct.originalPrice > selectedProduct.price && (
+                                   <span className="text-sm text-gray-400 line-through mb-1">฿{Number(selectedProduct.originalPrice || 0).toLocaleString()}</span>
+                               )}
+                           </div>
+                       );
+                   })()}
                    
                    {selectedProduct.desc && (
                        <div className="mb-6">

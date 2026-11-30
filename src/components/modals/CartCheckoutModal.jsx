@@ -28,6 +28,9 @@ const MOBILE_BANKS = [
 
 const INSTALLMENT_TERMS = [3, 4, 6, 10];
 
+// 🌟 LIFF Universal Link สำหรับเด้งกลับเข้าแอป LINE โดยตรงหลังจากชำระเงินในแอปธนาคารเสร็จสิ้น (ไม่เปิดเบราว์เซอร์ภายนอก)
+const LIFF_RETURN_URI = 'https://liff.line.me/1657901378-jqDBnplK?page=orders&paymentSuccess=1';
+
 export default function CartCheckoutModal({
     isOpen,
     onClose,
@@ -43,7 +46,13 @@ export default function CartCheckoutModal({
     dbBranches = [],
     omiseConfig = {}
 }) {
-    const [paymentMethod, setPaymentMethod] = useState('promptpay');
+    // 🌟 ตั้งค่าให้โอนแอปธนาคาร (omise_mobile) ขึ้นก่อนและเป็นตัวเลือกแรก
+    const [paymentMethod, setPaymentMethod] = useState(() => {
+        if (omiseConfig?.enabled && omiseConfig?.publicKey && omiseConfig?.enable_omise_mobile !== false) {
+            return 'omise_mobile';
+        }
+        return 'promptpay';
+    });
     
     // Calculate total available credit from active courses
     const activeCourses = (customerData?.courses || []).filter(c => c.status === 'ยังคงเหลือ');
@@ -60,7 +69,7 @@ export default function CartCheckoutModal({
     const [orderNote, setOrderNote] = useState('');
     const [installmentBank, setInstallmentBank] = useState('');
     const [installmentTerm, setInstallmentTerm] = useState('');
-    const [mobileBank, setMobileBank] = useState('');
+    const [mobileBank, setMobileBank] = useState('mobile_banking_kbank');
 
     React.useEffect(() => {
         if (customerData) {
@@ -126,20 +135,33 @@ export default function CartCheckoutModal({
     const finalPrice = Math.max(0, baseTotal - discountAmount);
     const isCreditSufficient = totalCreditValue >= finalPrice && finalPrice > 0;
 
-    // Available payment methods based on omiseConfig
+    // Available payment methods based on omiseConfig (ตั้งค่าแอปธนาคารขึ้นก่อน)
     const availablePaymentMethods = React.useMemo(() => {
         const methods = [];
-        if (omiseConfig?.enable_promptpay !== false) methods.push('promptpay');
+        // 1. แอปธนาคาร (Mobile Banking) ขึ้นอันดับแรก
+        if (omiseConfig?.enabled && omiseConfig?.publicKey && omiseConfig?.enable_omise_mobile !== false) {
+            methods.push('omise_mobile');
+        }
+        // 2. PromptPay (Omise PromptPay หรือ โอนแนบสลิป)
+        if (omiseConfig?.enabled && omiseConfig?.publicKey && omiseConfig?.enable_omise_promptpay !== false) {
+            methods.push('omise_promptpay');
+        } else if (omiseConfig?.enable_promptpay !== false) {
+            methods.push('promptpay');
+        }
+        // 3. จ่ายหน้าคลินิก
         if (omiseConfig?.enable_cash !== false) methods.push('cash');
+        // 4. หักวงเงินเครดิต
         if (omiseConfig?.enable_credit !== false && isCreditSufficient) methods.push('credit');
+        // 5. บัตรเครดิต, ผ่อนชำระ, ShopeePay
         if (omiseConfig?.enabled && omiseConfig?.publicKey) {
-            if (omiseConfig?.enable_omise_promptpay !== false) methods.push('omise_promptpay');
-            if (omiseConfig?.enable_omise_mobile !== false) methods.push('omise_mobile');
             if (omiseConfig?.enable_omise_creditcard !== false) methods.push('omise');
             if (omiseConfig?.enable_omise_installment !== false && finalPrice >= (omiseConfig?.installmentMinAmount || 2000)) {
                 methods.push('omise_installment');
             }
             if (omiseConfig?.enable_omise_shopeepay !== false) methods.push('omise_shopeepay');
+        }
+        if (omiseConfig?.enable_promptpay !== false && !methods.includes('promptpay') && !methods.includes('omise_promptpay')) {
+            methods.push('promptpay');
         }
         return methods;
     }, [omiseConfig, isCreditSufficient, finalPrice]);
@@ -225,7 +247,7 @@ export default function CartCheckoutModal({
                         sourceType: mobileBank,
                         amount: finalPrice,
                         description: `Order from ${customerData?.name || 'Customer'}`,
-                        returnUri: window.location.href
+                        returnUri: LIFF_RETURN_URI
                     })
                 });
                 const data = await res.json();
@@ -258,7 +280,7 @@ export default function CartCheckoutModal({
                         sourceType: 'shopeepay',
                         amount: finalPrice,
                         description: `Order from ${customerData?.name || 'Customer'}`,
-                        returnUri: window.location.href
+                        returnUri: LIFF_RETURN_URI
                     })
                 });
                 const data = await res.json();
@@ -291,7 +313,7 @@ export default function CartCheckoutModal({
                         sourceType: 'promptpay',
                         amount: finalPrice,
                         description: `Order from ${customerData?.name || 'Customer'}`,
-                        returnUri: window.location.href
+                        returnUri: LIFF_RETURN_URI
                     })
                 });
                 const data = await res.json();
@@ -335,7 +357,7 @@ export default function CartCheckoutModal({
                         installmentTerm: parseInt(installmentTerm),
                         amount: finalPrice,
                         description: `Order from ${customerData?.name || 'Customer'}`,
-                        returnUri: window.location.href
+                        returnUri: LIFF_RETURN_URI
                     })
                 });
                 const data = await res.json();
@@ -380,7 +402,7 @@ export default function CartCheckoutModal({
                                 token: nonce,
                                 amount: finalPrice,
                                 description: `Order from ${customerData?.name || 'Customer'}`,
-                                returnUri: window.location.href
+                                returnUri: LIFF_RETURN_URI
                             })
                         });
                         const data = await res.json();
@@ -639,18 +661,38 @@ export default function CartCheckoutModal({
                             <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
                                 <h3 className="text-xs font-black text-gray-800 flex items-center mb-3"><CreditCard size={16} className="mr-1.5 text-teal-600"/> เลือกวิธีชำระเงิน</h3>
                                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                                    {omiseConfig?.enable_promptpay !== false && (
+                                    {/* 1. แอปธนาคาร (โอนแอปธนาคารขึ้นก่อนตามที่ลูกค้าต้องการ) */}
+                                    {omiseConfig?.enabled && omiseConfig?.publicKey && omiseConfig?.enable_omise_mobile !== false && (
+                                    <button type="button" onClick={() => setPaymentMethod('omise_mobile')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'omise_mobile' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
+                                        <Store size={20} className={paymentMethod === 'omise_mobile' ? 'text-teal-600' : 'text-gray-400'} />
+                                        <span className="text-[9px] font-bold text-center leading-tight">แอปธนาคาร</span>
+                                    </button>
+                                    )}
+
+                                    {/* 2. PromptPay */}
+                                    {omiseConfig?.enabled && omiseConfig?.publicKey && omiseConfig?.enable_omise_promptpay !== false ? (
+                                    <button type="button" onClick={() => setPaymentMethod('omise_promptpay')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'omise_promptpay' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
+                                        <QrCode size={20} className={paymentMethod === 'omise_promptpay' ? 'text-teal-600' : 'text-gray-400'} />
+                                        <span className="text-[9px] font-bold text-center leading-tight">PromptPay</span>
+                                    </button>
+                                    ) : (
+                                    omiseConfig?.enable_promptpay !== false && (
                                     <button type="button" onClick={() => setPaymentMethod('promptpay')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'promptpay' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
                                         <QrCode size={20} className={paymentMethod === 'promptpay' ? 'text-teal-600' : 'text-gray-400'} />
                                         <span className="text-[9px] font-bold text-center leading-tight">โอนเงิน<br/>(แนบสลิป)</span>
                                     </button>
+                                    )
                                     )}
+
+                                    {/* 3. จ่ายหน้าคลินิก */}
                                     {omiseConfig?.enable_cash !== false && (
                                     <button type="button" onClick={() => setPaymentMethod('cash')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'cash' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
                                         <Store size={20} className={paymentMethod === 'cash' ? 'text-teal-600' : 'text-gray-400'} />
                                         <span className="text-[9px] font-bold text-center leading-tight">จ่ายหน้า<br/>คลินิก</span>
                                     </button>
                                     )}
+
+                                    {/* 4. หักวงเงินเครดิต */}
                                     {omiseConfig?.enable_credit !== false && (
                                     <button 
                                         type="button" 
@@ -663,20 +705,10 @@ export default function CartCheckoutModal({
                                         <span className="text-[9px] font-bold text-center leading-tight">หักวงเงิน<br/>เครดิต</span>
                                     </button>
                                     )}
+
+                                    {/* 5. บัตรเครดิต, ผ่อนชำระ, ShopeePay */}
                                     {omiseConfig?.enabled && omiseConfig?.publicKey && (
                                         <>
-                                            {omiseConfig?.enable_omise_promptpay !== false && (
-                                            <button type="button" onClick={() => setPaymentMethod('omise_promptpay')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'omise_promptpay' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
-                                                <QrCode size={20} className={paymentMethod === 'omise_promptpay' ? 'text-teal-600' : 'text-gray-400'} />
-                                                <span className="text-[9px] font-bold text-center leading-tight">PromptPay</span>
-                                            </button>
-                                            )}
-                                            {omiseConfig?.enable_omise_mobile !== false && (
-                                            <button type="button" onClick={() => setPaymentMethod('omise_mobile')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'omise_mobile' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
-                                                <Store size={20} className={paymentMethod === 'omise_mobile' ? 'text-teal-600' : 'text-gray-400'} />
-                                                <span className="text-[9px] font-bold text-center leading-tight">แอปธนาคาร</span>
-                                            </button>
-                                            )}
                                             {omiseConfig?.enable_omise_creditcard !== false && (
                                             <button type="button" onClick={() => setPaymentMethod('omise')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'omise' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
                                                 <CreditCard size={20} className={paymentMethod === 'omise' ? 'text-teal-600' : 'text-gray-400'} />

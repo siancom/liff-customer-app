@@ -38,7 +38,7 @@ import HelpCenterModal from './components/modals/HelpCenterModal';
 import VipRegistrationModal from './components/modals/VipRegistrationModal';
 import MemberCardViewModal from './components/modals/MemberCardViewModal';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
-import { sendBookingLineNotification } from './utils/lineUtils';
+import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
 
 // --- UTILS ---
 import { buildCustomerData } from './utils/customerUtils';
@@ -99,6 +99,7 @@ export function getLiffDeepLinkParams() {
   const openBooking = getParam('openBooking') === 'true' || getParam('booking') === 'true';
   const branch = getParam('branch') || '';
   const date = getParam('date') || '';
+  const paymentSuccess = getParam('paymentSuccess') === '1' || getParam('orderSuccess') === '1' || getParam('status') === 'success';
 
   const isBooking = 
     page === 'booking' || 
@@ -115,7 +116,14 @@ export function getLiffDeepLinkParams() {
     getParam('skin') === 'true' || 
     hash.toLowerCase().includes('skin');
 
-  return { isBooking, isSkinCheck, branch, date, page, tab };
+  const isOrders = 
+    page === 'orders' || 
+    tab === 'orders' || 
+    action === 'orders' || 
+    paymentSuccess || 
+    hash.toLowerCase().includes('orders');
+
+  return { isBooking, isSkinCheck, isOrders, paymentSuccess, branch, date, page, tab };
 }
 
 export default function CustomerApp() {
@@ -138,7 +146,12 @@ export default function CustomerApp() {
   const [showCoursePromptModal, setShowCoursePromptModal] = useState(false);
   const phoneInputRef = useRef(null);
 
-  const [activeNav, setActiveNav] = useState(() => getLiffDeepLinkParams().isBooking ? 'booking' : 'home'); 
+  const [activeNav, setActiveNav] = useState(() => {
+    const deepLink = getLiffDeepLinkParams();
+    if (deepLink.isBooking) return 'booking';
+    if (deepLink.isOrders) return 'orders';
+    return 'home';
+  }); 
   const [dashboardTab, setDashboardTab] = useState('courses');
   const [showQR, setShowQR] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -296,6 +309,11 @@ export default function CustomerApp() {
       }
       if (deepLink.date) {
         setBookingForm(prev => ({ ...prev, date: deepLink.date }));
+      }
+    } else if (deepLink.isOrders) {
+      setActiveNav('orders');
+      if (deepLink.paymentSuccess) {
+        showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
       }
     }
     if (deepLink.isSkinCheck) {
@@ -1002,6 +1020,11 @@ export default function CustomerApp() {
          if (deepLink.isBooking) {
              setActiveNav('booking');
              setIsBookingModalOpen(true);
+         } else if (deepLink.isOrders) {
+             setActiveNav('orders');
+             if (deepLink.paymentSuccess) {
+                 showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
+             }
          } else {
              setActiveNav('home');
          }
@@ -1157,6 +1180,11 @@ export default function CustomerApp() {
       if (deepLink.isBooking || bookingForm.date || bookingForm.time || bookingForm.serviceName || bookingForm.guestPhone) {
           setActiveNav('booking');
           setIsBookingModalOpen(true);
+      } else if (deepLink.isOrders) {
+          setActiveNav('orders');
+          if (deepLink.paymentSuccess) {
+              showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
+          }
       } else {
           setActiveNav('home');
       }
@@ -2672,6 +2700,7 @@ export default function CustomerApp() {
                   const orderNo = `LIFF${Date.now().toString().slice(-6)}`;
                   const dateStr = customDateObj.toLocaleDateString('th-TH');
                   const timeStr = customDateObj.toLocaleTimeString('th-TH', { hour12: false, hour: '2-digit', minute: '2-digit' });
+                  const targetLineUid = lineProfile?.userId || customerData?.lineUid || customerData?.col_35 || '';
 
                   // 🌟 ตรวจสอบว่าชำระเงินสำเร็จทันที หรือยอดเป็น ฿0 (คูปอง 100% / สิทธิ์ฟรี) หรือตัดวงเงินเครดิต
                   const isInstantPaid = Number(orderData.finalPrice || 0) === 0 || 
@@ -2848,6 +2877,7 @@ export default function CustomerApp() {
                           customerName: cName,
                           customerPhone: cPhone,
                           cleanPhone: custCleanPhone,
+                          lineUid: targetLineUid,
                           cartItems: cleanCart,
                           totalPrice: orderData.finalPrice,
                           paymentMethod: orderData.finalPrice === 0 ? 'free_discount' : orderData.paymentMethod,
@@ -2863,6 +2893,19 @@ export default function CustomerApp() {
                       });
 
                       await batch.commit();
+
+                      // 🌟 ส่งข้อความแจ้งเตือนคำสั่งซื้อเข้าห้องแชท LINE ของลูกค้าทันที
+                      if (targetLineUid && !String(targetLineUid).includes('mock')) {
+                          sendOrderLineNotification({
+                              orderNo: orderNo,
+                              id: orderNo,
+                              cartItems: cleanCart,
+                              totalPrice: orderData.finalPrice,
+                              price: orderData.finalPrice,
+                              paymentMethod: orderData.finalPrice === 0 ? 'สิทธิ์ส่วนลด 100%' : orderData.paymentMethod
+                          }, 'ชำระเงินแล้ว', targetLineUid).catch(err => console.error("Line notify err:", err));
+                      }
+
                       setIsCartModalOpen(false);
                       setCart([]);
                       if (orderData.qrCodeUri) {
@@ -2902,6 +2945,7 @@ export default function CustomerApp() {
                           customerName: cName,
                           customerPhone: cPhone,
                           cleanPhone: custCleanPhone,
+                          lineUid: targetLineUid,
                           cartItems: cleanCart,
                           totalPrice: orderData.finalPrice,
                           paymentMethod: orderData.paymentMethod,
@@ -2936,6 +2980,19 @@ export default function CustomerApp() {
                       });
 
                       await batch.commit();
+
+                      // 🌟 ส่งข้อความแจ้งเตือนคำสั่งซื้อเข้าห้องแชท LINE ของลูกค้าทันที
+                      if (targetLineUid && !String(targetLineUid).includes('mock')) {
+                          sendOrderLineNotification({
+                              orderNo: orderNo,
+                              id: orderNo,
+                              cartItems: cleanCart,
+                              totalPrice: orderData.finalPrice,
+                              price: orderData.finalPrice,
+                              paymentMethod: orderData.paymentMethod
+                          }, orderStatus, targetLineUid).catch(err => console.error("Line notify err:", err));
+                      }
+
                       setIsCartModalOpen(false);
                       setCart([]);
                       if (orderData.qrCodeUri) {

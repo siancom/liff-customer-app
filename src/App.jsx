@@ -130,7 +130,73 @@ export function getLiffDeepLinkParams() {
     paymentSuccess || 
     hash.toLowerCase().includes('orders');
 
-  return { isBooking, isSkinCheck, isOrders, paymentSuccess, branch, date, page, tab };
+  const isShop =
+    page === 'shop' ||
+    page === 'store' ||
+    tab === 'shop' ||
+    action === 'shop' ||
+    hash.toLowerCase().includes('shop');
+
+  const isPrivileges =
+    page === 'privileges' ||
+    page === 'coupon' ||
+    page === 'coupons' ||
+    page === 'game' ||
+    page === 'reward' ||
+    tab === 'privileges' ||
+    action === 'privileges' ||
+    hash.toLowerCase().includes('privileges');
+
+  const isProfile =
+    page === 'profile' ||
+    page === 'member' ||
+    tab === 'profile' ||
+    action === 'profile' ||
+    hash.toLowerCase().includes('profile');
+
+  const isMemberCard =
+    page === 'card' ||
+    page === 'membercard' ||
+    tab === 'card' ||
+    action === 'card' ||
+    hash.toLowerCase().includes('card');
+
+  const isHistory =
+    page === 'history' ||
+    tab === 'history' ||
+    action === 'history' ||
+    hash.toLowerCase().includes('history');
+
+  const targetNav = isBooking
+    ? 'booking'
+    : isOrders
+      ? 'orders'
+      : isShop
+        ? 'shop'
+        : isPrivileges
+          ? 'privileges'
+          : isHistory
+            ? 'history'
+            : (isProfile || isMemberCard)
+              ? 'profile'
+              : 'home';
+
+  return {
+    isBooking,
+    isSkinCheck,
+    isOrders,
+    isShop,
+    isPrivileges,
+    isProfile,
+    isMemberCard,
+    isHistory,
+    targetNav,
+    paymentSuccess,
+    branch,
+    date,
+    page,
+    tab,
+  };
 }
 
 export default function CustomerApp() {
@@ -155,9 +221,7 @@ export default function CustomerApp() {
 
   const [activeNav, setActiveNav] = useState(() => {
     const deepLink = getLiffDeepLinkParams();
-    if (deepLink.isBooking) return 'booking';
-    if (deepLink.isOrders) return 'orders';
-    return 'home';
+    return deepLink.targetNav || 'home';
   }); 
   const [dashboardTab, setDashboardTab] = useState('courses');
   const [showQR, setShowQR] = useState(null);
@@ -323,6 +387,11 @@ export default function CustomerApp() {
       if (deepLink.paymentSuccess) {
         showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
       }
+    } else if (deepLink.targetNav && deepLink.targetNav !== 'home') {
+      setActiveNav(deepLink.targetNav);
+    }
+    if (deepLink.isMemberCard) {
+      setIsMemberCardModalOpen(true);
     }
     if (deepLink.isSkinCheck) {
       setShowSkinCheck(true);
@@ -1034,7 +1103,10 @@ export default function CustomerApp() {
                  showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
              }
          } else {
-             setActiveNav('home');
+             setActiveNav(deepLink.targetNav || 'home');
+         }
+         if (deepLink.isMemberCard) {
+             setIsMemberCardModalOpen(true);
          }
          if (deepLink.isSkinCheck) {
              setShowSkinCheck(true);
@@ -1194,7 +1266,10 @@ export default function CustomerApp() {
               showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
           }
       } else {
-          setActiveNav('home');
+          setActiveNav(deepLink.targetNav || 'home');
+      }
+      if (deepLink.isMemberCard) {
+          setIsMemberCardModalOpen(true);
       }
       if (deepLink.isSkinCheck) {
           setShowSkinCheck(true);

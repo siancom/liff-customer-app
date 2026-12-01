@@ -71,12 +71,22 @@ export default function MemberCardViewModal({
       });
     }
 
+    const isUnpaidOrExcluded = (stStr) => {
+      const s = String(stStr || '').trim().toLowerCase();
+      return (
+        s.includes('ยกเลิก') || s.includes('คืนเงิน') || s.includes('รอชำระ') ||
+        s.includes('รอตรวจสอบ') || s.includes('รอดำเนินการ') || s.includes('ยังไม่ชำระ') ||
+        s.includes('ค้างชำระ') || s.includes('ชำระที่สาขา') || s.includes('จ่ายหน้าคลินิก') ||
+        s === 'pending' || s === 'unpaid'
+      );
+    };
+
     const rawHistories = customer.history || customer.myHistories || [];
     const activeHistories = rawHistories.filter(h => {
       if (!h) return false;
       if (h.isCancelled || h.isRefunded || h.isRefund || h.isCreditRefund || Boolean(h.transactionType)) return false;
-      const st = String(getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
-      if (st.includes('ยกเลิก') || st.includes('คืนเงิน')) return false;
+      const st = String(h.status || getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
+      if (isUnpaidOrExcluded(st)) return false;
       const hType = String(getFuzzyKey(h, ["ประเภท", "col_4"]) || '').trim();
       if (hType.includes('คืนเงิน') || hType === 'รับเครดิต' || hType === 'รับโอนเครดิต' || hType === 'หักเครดิต' || hType.includes('เติมเครดิต') || hType.includes('จ่ายเงินคืน')) return false;
       const hItem = String(getFuzzyKey(h, ["สินค้า", "รายการ", "col_18", "col_23"]) || '').trim();
@@ -85,6 +95,7 @@ export default function MemberCardViewModal({
     });
 
     activeHistories.forEach((h, idx) => {
+      if (h._isCourse) return;
       // If already computed as product in customerUtils
       if (h._isProduct && h._itemAmount > 0) {
         const rawProduct = String(getFuzzyKey(h, ["สินค้า", "col_18", "รายการสินค้า", "รายการเบิก"]) || '').trim();
@@ -141,6 +152,13 @@ export default function MemberCardViewModal({
       const validProd = isRealProductRequisition(rawProduct) ? rawProduct : '';
       const displayName = validProd || rawService || rawAction || (amt > 0 ? 'สินค้า' : 'รายการ');
       const isDeductionOrSpent = type.includes('จ่ายเงินคืน') || h.isRefund === true || type.includes('เบิก') || type.includes('หัก') || type.includes('ตัด');
+      const isCourseRecord =
+        h.isCourse === true ||
+        type.includes('คอร์ส') || type.includes('คอส') || type.includes('บริการ') || type.includes('จี้ไฝ') ||
+        /^c\.\s*/i.test(displayName) ||
+        displayName.includes('คอร์ส') || displayName.includes('คอส') || displayName.includes('เคลียร์สิว') ||
+        displayName.includes('กดสิว') || displayName.includes('ทำหน้า') || displayName.includes('ทรีทเม้น');
+      if (isCourseRecord) return;
       const isLegacy = !h.courseId;
 
       const isProduct = amt > 0 && !isDeductionOrSpent && (

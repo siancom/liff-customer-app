@@ -23,26 +23,62 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
   const cleanDigits = String(cleanPhone || '').replace(/\D/g, '');
   const custNameClean = custName.replace(/\s+/g, '').toLowerCase();
 
-  const cancelledOrRefundedOrderNos = new Set();
+  const isUnpaidOrExcludedStatus = (statusStr) => {
+    const s = String(statusStr || '').trim().toLowerCase();
+    if (!s) return false;
+    return (
+      s.includes('ยกเลิก') ||
+      s.includes('คืนเงิน') ||
+      s.includes('รอชำระ') ||
+      s.includes('รอตรวจสอบ') ||
+      s.includes('รอดำเนินการ') ||
+      s.includes('ยังไม่ชำระ') ||
+      s.includes('ค้างชำระ') ||
+      s.includes('ชำระที่สาขา') ||
+      s.includes('จ่ายหน้าคลินิก') ||
+      s === 'pending' ||
+      s === 'unpaid'
+    );
+  };
+
+  const isCartItemCourse = (it) => {
+    if (!it) return true;
+    if (
+      it.type === 'course' ||
+      it.type === 'single_course' ||
+      it.isCourse === true ||
+      it.isAddon === true ||
+      Boolean(it.sessions) ||
+      it.category === 'ลงเครื่อง' ||
+      String(it.category || '').includes('คอร์ส') ||
+      String(it.category || '').includes('คอส')
+    ) {
+      return true;
+    }
+    return /^c\.\s*/i.test(String(it.name || it.productName || it.title || '').trim());
+  };
+
+  // Build set of cancelled / refunded / unpaid (pay-at-clinic) order numbers
+  const excludedOrderNos = new Set();
   (dbOrders || []).forEach(o => {
     const oSt = String(o.status || o['สถานะ'] || '').trim();
-    if (o.isCancelled || o.isRefunded || oSt.includes('ยกเลิก') || oSt.includes('คืนเงิน')) {
-      if (o.orderNo) cancelledOrRefundedOrderNos.add(String(o.orderNo).trim());
-      if (o.id) cancelledOrRefundedOrderNos.add(String(o.id).trim());
+    if (o.isCancelled || o.isRefunded || isUnpaidOrExcludedStatus(oSt)) {
+      if (o.orderNo) excludedOrderNos.add(String(o.orderNo).trim());
+      if (o.id) excludedOrderNos.add(String(o.id).trim());
     }
   });
 
-  // 1. Filter customer histories (exclude cancelled, refunded, and credit-refund records from accumulation)
+  // 1. Filter customer histories (exclude cancelled, refunded, credit-refund, and unpaid/pay-at-clinic records from accumulation)
   const customerHistory = dbHistories.filter(h => {
     if (h.transactionType || h.isCancelled || h.isRefunded || h.isRefund || h.isCreditRefund) return false;
     const hStatus = String(getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
-    if (hStatus.includes('ยกเลิก') || hStatus.includes('คืนเงิน')) return false;
+    if (isUnpaidOrExcludedStatus(hStatus)) return false;
     const hType = String(getFuzzyKey(h, ["ประเภท", "col_4"]) || '').trim();
     if (hType.includes('คืนเงิน') || hType === 'รับเครดิต' || hType === 'รับโอนเครดิต' || hType === 'หักเครดิต' || hType.includes('เติมเครดิต') || hType.includes('จ่ายเงินคืน')) return false;
     const hItem = String(getFuzzyKey(h, ["สินค้า", "รายการ", "col_18", "col_23"]) || '').trim();
     if (hItem.includes('คืนเงิน') || hItem.includes('เติมเครดิต')) return false;
     const hOrdNo = String(getFuzzyKey(h, ["หมายเลขคำสั่งซื้อ", "เลขที่คำสั่งซื้อ", "orderNo", "อ้างอิง"]) || '').trim();
-    if (hOrdNo && cancelledOrRefundedOrderNos.has(hOrdNo)) return false;
+    if (hOrdNo && excludedOrderNos.has(hOrdNo)) return false;
     
     const hP = String(h.cleanPhone || getFuzzyKey(h, ["เบอร์โทร", "col_3", "phone"]) || '').replace(/\D/g, '');
     const phoneMatch = cleanDigits && cleanDigits.length >= 9 && hP && (hP === cleanDigits || hP.endsWith(cleanDigits.slice(-9)));
@@ -96,32 +132,73 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
       const type = String(getFuzzyKey(h, ["ประเภท", "col_4"]) || '').trim();
       const name = String(getFuzzyKey(h, ["สินค้า", "รายการ", "ชื่อคอส", "คอสที่ซื้อ", "col_18", "col_16", "col_23"]) || '').trim();
       const amt = parseNumber(getFuzzyKey(h, ["ยอดสินค้า", "ยอดจัดซื้อ", "ยอดเงิน", "ยอดเบิก", "ยอด", "col_19"]));
+      const hSt = String(h.status || getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
+
+      if (isUnpaidOrExcludedStatus(hSt)) {
+          h._isProduct = false;
+          h._isCourse = false;
+          h._isSpent = false;
+          h._itemAmount = 0;
+          return;
+      }
 
       const isSpent = type.includes('เบิก') || type.includes('จ่าย') || type.includes('หัก') || type.includes('ตัด');
-      const isCourse = type.includes('คอร์ส') || type.includes('คอส') || type.includes('บริการ') || type.includes('รับบริการ') || name.includes('คอร์ส') || name.includes('คอส') || name.includes('ครั้ง');
-      const isProduct = amt > 0 && !isSpent && !isCourse && (type.includes('สินค้า') || type.includes('จัดซื้อ'));
+      const cart = Array.isArray(h.cartItems) ? h.cartItems : (Array.isArray(h.items) ? h.items : null);
+      let isCourse =
+          h.isCourse === true ||
+          type.includes('คอร์ส') ||
+          type.includes('คอส') ||
+          type.includes('บริการ') ||
+          type.includes('รับบริการ') ||
+          type.includes('จี้ไฝ') ||
+          /^c\.\s*/i.test(name) ||
+          name.includes('คอร์ส') ||
+          name.includes('คอส') ||
+          name.includes('ครั้ง') ||
+          name.includes('เคลียร์สิว') ||
+          name.includes('กดสิว') ||
+          name.includes('ทำหน้า') ||
+          name.includes('ทรีทเม้น') ||
+          name.includes('จี้ไฝ') ||
+          name.toLowerCase().includes('ipl');
+
+      let productAmt = amt;
+      if (cart && cart.length > 0) {
+          const prodItems = cart.filter(it => !isCartItemCourse(it));
+          if (prodItems.length === 0) {
+              isCourse = true;
+              productAmt = 0;
+          } else {
+              isCourse = false;
+              if (prodItems.length < cart.length) {
+                  const prodSum = prodItems.reduce((s, it) => s + (Number(it.price || 0) * Number(it.qty || 1)), 0);
+                  productAmt = Math.min(amt, Math.max(0, prodSum));
+              }
+          }
+      }
+
+      const isLegacy = !h.courseId;
+      const isProduct = productAmt > 0 && !isSpent && !isCourse && (isLegacy || type.includes('สินค้า') || type.includes('จัดซื้อ'));
 
       h._isProduct = isProduct;
       h._isCourse = isCourse;
       h._isSpent = isSpent;
-      h._itemAmount = amt;
+      h._itemAmount = isProduct ? productAmt : amt;
 
       if (amt > 0) {
           if (isSpent) {
               historySpent += amt;
-          } else {
-              historyEarned += amt;
-              if (isProduct) {
-                  productEarned += amt;
-              } else if (isCourse) {
-                  courseEarned += amt;
-              }
+          } else if (isProduct) {
+              historyEarned += productAmt;
+              productEarned += productAmt;
+          } else if (isCourse) {
+              courseEarned += amt;
           }
       }
   });
 
-  const totalAccumulated = oldAmount + historyEarned - historySpent;
-  const productAccumulatedAmount = oldAmount + productEarned;
+  const productAccumulatedAmount = Math.max(0, oldAmount + productEarned - historySpent);
+  const totalAccumulated = productAccumulatedAmount;
   const courseAccumulatedAmount = courseEarned;
   
   let memberStatus = String(getFuzzyKey(rawCustomer, ["สถานะสมาชิก", "col_7"]) || '').trim();

@@ -128,9 +128,22 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
   let productEarned = 0;
   let courseEarned = 0;
 
+  const isCourseNameText = (rawName) => {
+      const nm = String(rawName || '').trim();
+      if (!nm) return false;
+      const ln = nm.toLowerCase();
+      return (
+          /^c\.\s*/i.test(nm) ||
+          ln.includes('คอร์ส') || ln.includes('คอส') || ln.includes('ครั้ง') ||
+          ln.includes('เคลียร์สิว') || ln.includes('กดสิว') || ln.includes('ทำหน้า') ||
+          ln.includes('ทรีทเม้น') || ln.includes('ทรีตเมนต์') || ln.includes('จี้ไฝ') || ln.includes('ipl')
+      );
+  };
+
   enrichedHistory.forEach(h => {
       const type = String(getFuzzyKey(h, ["ประเภท", "col_4"]) || '').trim();
-      const name = String(getFuzzyKey(h, ["สินค้า", "รายการ", "ชื่อคอส", "คอสที่ซื้อ", "col_18", "col_16", "col_23"]) || '').trim();
+      const rawProdCol = String(getFuzzyKey(h, ["สินค้า", "col_18", "รายการสินค้า", "รายการเบิก"]) || '').trim();
+      const name = rawProdCol || String(getFuzzyKey(h, ["รายการ", "ชื่อคอส", "คอสที่ซื้อ", "col_16", "col_23"]) || '').trim();
       const amt = parseNumber(getFuzzyKey(h, ["ยอดสินค้า", "ยอดจัดซื้อ", "ยอดเงิน", "ยอดเบิก", "ยอด", "col_19"]));
       const hSt = String(h.status || getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
 
@@ -142,27 +155,23 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
           return;
       }
 
-      const isSpent = type.includes('เบิก') || type.includes('จ่าย') || type.includes('หัก') || type.includes('ตัด');
+      const isSpent = type.includes('จ่ายเงินคืน') || h.isRefund === true;
       const cart = Array.isArray(h.cartItems) ? h.cartItems : (Array.isArray(h.items) ? h.items : null);
-      let isCourse =
-          h.isCourse === true ||
-          type.includes('คอร์ส') ||
-          type.includes('คอส') ||
-          type.includes('บริการ') ||
-          type.includes('รับบริการ') ||
-          type.includes('จี้ไฝ') ||
-          /^c\.\s*/i.test(name) ||
-          name.includes('คอร์ส') ||
-          name.includes('คอส') ||
-          name.includes('ครั้ง') ||
-          name.includes('เคลียร์สิว') ||
-          name.includes('กดสิว') ||
-          name.includes('ทำหน้า') ||
-          name.includes('ทรีทเม้น') ||
-          name.includes('จี้ไฝ') ||
-          name.toLowerCase().includes('ipl');
+      const isPureCoursePurchaseType =
+          type.includes('ซื้อคอร์ส') || type.includes('ซื้อคอส') || type.includes('สั่งซื้อคอร์ส') ||
+          type.includes('เปิดคอร์ส') || type.includes('อัพคอร์ส') || type.includes('อัปคอร์ส');
+      const hasRealLegacyProduct =
+          Boolean(rawProdCol) &&
+          rawProdCol !== '-' &&
+          rawProdCol !== '0' &&
+          rawProdCol !== 'ไม่มี' &&
+          !rawProdCol.toLowerCase().includes('_images/') &&
+          !/\.(jpg|jpeg|png|webp)$/i.test(rawProdCol) &&
+          !isCourseNameText(rawProdCol);
 
+      let isCourse = false;
       let productAmt = amt;
+
       if (cart && cart.length > 0) {
           const prodItems = cart.filter(it => !isCartItemCourse(it));
           if (prodItems.length === 0) {
@@ -175,10 +184,19 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
                   productAmt = Math.min(amt, Math.max(0, prodSum));
               }
           }
+      } else if (isPureCoursePurchaseType || h.isCourse === true) {
+          isCourse = true;
+      } else if (hasRealLegacyProduct) {
+          // 🌟 ระบบเก่า: มีรายการสินค้าเบิก/ซื้อจริงใน col_18 ให้นับเป็นยอดสะสมสินค้า
+          isCourse = false;
+      } else {
+          isCourse =
+              type.includes('คอร์ส') || type.includes('คอส') || type.includes('บริการ') ||
+              type.includes('รับบริการ') || type.includes('จี้ไฝ') || isCourseNameText(name);
       }
 
       const isLegacy = !h.courseId;
-      const isProduct = productAmt > 0 && !isSpent && !isCourse && (isLegacy || type.includes('สินค้า') || type.includes('จัดซื้อ'));
+      const isProduct = productAmt > 0 && !isSpent && !isCourse && (isLegacy || hasRealLegacyProduct || type.includes('สินค้า') || type.includes('จัดซื้อ') || type.includes('เบิก'));
 
       h._isProduct = isProduct;
       h._isCourse = isCourse;

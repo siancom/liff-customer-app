@@ -151,13 +151,17 @@ export default function MemberCardViewModal({
 
       const validProd = isRealProductRequisition(rawProduct) ? rawProduct : '';
       const displayName = validProd || rawService || rawAction || (amt > 0 ? 'สินค้า' : 'รายการ');
-      const isDeductionOrSpent = type.includes('จ่ายเงินคืน') || h.isRefund === true || type.includes('เบิก') || type.includes('หัก') || type.includes('ตัด');
-      const isCourseRecord =
-        h.isCourse === true ||
-        type.includes('คอร์ส') || type.includes('คอส') || type.includes('บริการ') || type.includes('จี้ไฝ') ||
+      const isDeductionOrSpent = type.includes('จ่ายเงินคืน') || h.isRefund === true;
+      const isPureCoursePurchase = type.includes('ซื้อคอร์ส') || type.includes('ซื้อคอส') || type.includes('สั่งซื้อคอร์ส');
+      const isCourseName =
         /^c\.\s*/i.test(displayName) ||
         displayName.includes('คอร์ส') || displayName.includes('คอส') || displayName.includes('เคลียร์สิว') ||
         displayName.includes('กดสิว') || displayName.includes('ทำหน้า') || displayName.includes('ทรีทเม้น');
+      const hasRealLegacyProduct = validProd.length > 0 && !isCourseName;
+      const isCourseRecord =
+        h.isCourse === true ||
+        isPureCoursePurchase ||
+        (!hasRealLegacyProduct && (type.includes('คอร์ส') || type.includes('คอส') || type.includes('บริการ') || type.includes('จี้ไฝ') || isCourseName));
       if (isCourseRecord) return;
       const isLegacy = !h.courseId;
 

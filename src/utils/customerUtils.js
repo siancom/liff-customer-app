@@ -218,7 +218,50 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
       }
   });
 
-  const productAccumulatedAmount = Math.max(0, oldAmount + productEarned - historySpent);
+  // 🌟 เครดิตชุดผลิตภัณฑ์จากคอร์สรักษา (เช่น 9,500 / 12,900 SET.B / SET.C ที่ชำระครบแล้ว หรือคอร์สที่มีเครดิตเบิกใช้)
+  let courseCreditAccum = 0;
+  dbCourses.forEach(crs => {
+      const crsSt = String(getFuzzyKey(crs, ["สถานะ", "col_6", "col_7", "col_8"]) || '').trim();
+      if (crs.isCancelled || crs.isRefunded || crs.refundFromOrderNo || crsSt.includes('ยกเลิก') || crsSt.includes('คืนเงิน')) return;
+      const cp = String(crs.cleanPhone || getFuzzyKey(crs, ["เบอร์โทร", "col_1", "phone"]) || '').replace(/\D/g, '');
+      if (!cleanPhone || cp !== cleanPhone) return;
+
+      const rawExplicitCredit = getFuzzyKey(crs, ["เครดิตที่ได้รับ", "เครดิตที่ได้", "เครดิตทั้งหมด", "ยอดเครดิต", "วงเงินคอร์ส", "เครดิต", "วงเงิน", "วงเงินที่ได้รับ", "มูลค่าเครดิต", "col_27"]);
+      const coursePrice = parseNumber(getFuzzyKey(crs, ["ราคา", "ราคาคอร์ส", "ยอดเต็ม", "ยอดเงิน", "จำนวนเงิน", "ยอดสุทธิ", "ราคาขาย", "col_13"]));
+      let initialCredit = rawExplicitCredit !== undefined && rawExplicitCredit !== '' ? parseNumber(rawExplicitCredit) : 0;
+      const cleanCourseName = String(getFuzzyKey(crs, ["ชื่อคอส", "ชื่อคอร์ส", "col_9", "col_8", "name"]) || '').trim().toLowerCase();
+      const crsPayNote = String(getFuzzyKey(crs, ["หมายเหตุ", "ประเภทการชำระ", "col_14", "col_37"]) || '').trim();
+      const crsPending = parseNumber(getFuzzyKey(crs, ["ยอดค้างชำระ", "pending", "col_pending"]));
+      const isPaidFullSet = crsPending <= 0 && (
+          crsPayNote.includes('จ่ายเต็ม') ||
+          crsPayNote.includes('จ่ายครบ') ||
+          (coursePrice > 0 && parseNumber(getFuzzyKey(crs, ["ยอดชำระแล้วทั้งหมด", "ยอดจ่ายเต็ม", "col_21", "col_22"])) >= coursePrice)
+      );
+      const is5000ProductSetCourse =
+          cleanCourseName.includes('9500') ||
+          cleanCourseName.includes('12900') ||
+          cleanCourseName.includes('set.b') ||
+          cleanCourseName.includes('set.c') ||
+          (cleanCourseName.includes('คอสรักษา') && coursePrice >= 9500);
+
+      let creditUsed = 0;
+      if (initialCredit > 0) {
+          creditUsed = parseNumber(getFuzzyKey(crs, ["ยอดเบิกดิบ", "เบิกไปแล้ว", "ยอดเบิก", "ใช้เครดิต", "หักเครดิต", "ใช้เครดิตแล้ว", "col_28"]));
+          if (creditUsed === 0) {
+              const remainRaw = getFuzzyKey(crs, ["วงเงินคงเหลือ", "เครดิตคงเหลือ", "col_29"]);
+              if (remainRaw !== undefined && remainRaw !== null && String(remainRaw).trim() !== '') {
+                  creditUsed = Math.max(0, initialCredit - parseNumber(remainRaw));
+              }
+          }
+          creditUsed = Math.min(initialCredit, Math.max(0, creditUsed));
+      }
+      if (is5000ProductSetCourse && isPaidFullSet) {
+          creditUsed = Math.max(creditUsed, 5000);
+      }
+      courseCreditAccum += creditUsed;
+  });
+
+  const productAccumulatedAmount = Math.max(0, oldAmount + productEarned + courseCreditAccum - historySpent);
   const totalAccumulated = productAccumulatedAmount;
   const courseAccumulatedAmount = courseEarned;
   

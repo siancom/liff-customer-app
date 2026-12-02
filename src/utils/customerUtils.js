@@ -144,7 +144,10 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
       const type = String(getFuzzyKey(h, ["ประเภท", "col_4"]) || '').trim();
       const rawProdCol = String(getFuzzyKey(h, ["สินค้า", "col_18", "รายการสินค้า", "รายการเบิก"]) || '').trim();
       const name = rawProdCol || String(getFuzzyKey(h, ["รายการ", "ชื่อคอส", "คอสที่ซื้อ", "col_16", "col_23"]) || '').trim();
-      const amt = parseNumber(getFuzzyKey(h, ["ยอดสินค้า", "ยอดจัดซื้อ", "ยอดเงิน", "ยอดเบิก", "ยอด", "col_19"]));
+      let amt = parseNumber(getFuzzyKey(h, ["ยอดสินค้า", "ยอดจัดซื้อ", "ยอดเงิน", "ยอดเบิก", "ยอด", "col_19"]));
+      if (amt <= 0 && (type.includes('ซื้อสินค้า') || type.includes('สะสมยอด') || type.includes('จัดซื้อ'))) {
+          amt = parseNumber(getFuzzyKey(h, ["จำนวนเงินที่ชำระ", "ยอดโอน", "ยอดเงินสด", "col_28", "col_31"]));
+      }
       const hSt = String(h.status || getFuzzyKey(h, ["สถานะ", "col_7", "col_8", "col_9", "col_22"]) || '').trim();
 
       if (isUnpaidOrExcludedStatus(hSt)) {

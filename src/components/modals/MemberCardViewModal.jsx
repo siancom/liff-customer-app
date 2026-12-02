@@ -134,7 +134,10 @@ export default function MemberCardViewModal({
       const rawProduct = String(getFuzzyKey(h, ["สินค้า", "col_18", "รายการสินค้า", "รายการเบิก"]) || '').trim();
       const rawService = String(getFuzzyKey(h, ["รายการที่ทำ", "บริการ", "col_23", "รายการ"]) || '').trim();
       const rawAction = String(getFuzzyKey(h, ["รายการ", "col_23", "สินค้า", "col_18"]) || '').trim();
-      const amt = parseNumber(getFuzzyKey(h, ["ยอดสินค้า", "ยอดจัดซื้อ", "ยอดเงิน", "ยอดเบิก", "ยอด", "col_19"]));
+      let amt = parseNumber(getFuzzyKey(h, ["ยอดสินค้า", "ยอดจัดซื้อ", "ยอดเงิน", "ยอดเบิก", "ยอด", "col_19"]));
+      if (amt <= 0 && (type.includes('ซื้อสินค้า') || type.includes('สะสมยอด') || type.includes('จัดซื้อ'))) {
+        amt = parseNumber(getFuzzyKey(h, ["จำนวนเงินที่ชำระ", "ยอดโอน", "ยอดเงินสด", "col_28", "col_31"]));
+      }
       const dateStr = String(getFuzzyKey(h, ["วันที่", "col_1"]) || '-');
       
       let staff = String(

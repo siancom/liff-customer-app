@@ -20,6 +20,7 @@ import Privileges from './pages/Privileges';
 import BookingModal from './components/modals/BookingModal';
 import CartCheckoutModal from './components/modals/CartCheckoutModal';
 import OrderSuccessModal from './components/modals/OrderSuccessModal';
+import MyInstallmentsModal from './components/modals/MyInstallmentsModal';
 import ProductDetailModal from './components/modals/ProductDetailModal';
 import OrderDetailModal from './components/modals/OrderDetailModal';
 import PromotionModal from './components/modals/PromotionModal';
@@ -268,9 +269,72 @@ export default function CustomerApp() {
   const [featureFlags, setFeatureFlags] = useState({});
   const [omiseConfig, setOmiseConfig] = useState({
     enabled: false, publicKey: '', installmentMinAmount: 2000,
-    enable_promptpay: true, enable_cash: true, enable_credit: true,
+    enable_promptpay: true, enable_cash: true, enable_credit: true, enable_cod: true,
+    codFeeType: 'fixed', codFeeValue: 30, codMinFee: 20, codMaxAmount: 10000,
+    enable_store_bnpl: true, bnplLimitGeneral: 0, bnplLimitAccum: 2000, bnplLimitVip: 5000,
+    bnplIntervalDays: 30, bnplFeePercent: 0, bnplMinOrder: 500,
     enable_omise_promptpay: true, enable_omise_mobile: true, enable_omise_creditcard: true, enable_omise_installment: true, enable_omise_shopeepay: true
   });
+  const [myInstallments, setMyInstallments] = useState([]);
+  const [showInstallmentsModal, setShowInstallmentsModal] = useState(false);
+
+  useEffect(() => {
+    const targetPhone = String(customerData?.cleanPhone || customerData?.phone || '').replace(/\D/g, '');
+    const targetUid = lineProfile?.userId || customerData?.lineUid || '';
+    if (!targetPhone && !targetUid) {
+      setMyInstallments([]);
+      return;
+    }
+    const q = targetPhone
+      ? query(getAppCollection('store_installments'), where('cleanPhone', '==', targetPhone))
+      : query(getAppCollection('store_installments'), where('lineUid', '==', targetUid));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        setMyInstallments(list);
+      },
+      (err) => console.warn('store_installments fetch error:', err)
+    );
+    return () => unsub();
+  }, [customerData?.cleanPhone, customerData?.phone, customerData?.lineUid, lineProfile?.userId]);
+
+  const bnplSummary = React.useMemo(() => {
+    const rawStatus = String(customerData?.memberStatus || customerData?.['สถานะสมาชิก'] || customerData?.col_7 || '').trim();
+    const accum = Number(customerData?.totalAccumulated ?? customerData?.realAccumulatedAmount ?? 0);
+    const isVip =
+      Boolean(customerData?.isVip) ||
+      accum >= 5000 ||
+      rawStatus.includes('VIP') ||
+      rawStatus.includes('อนุมัติ') ||
+      rawStatus.includes('Member');
+    const isAccum = !isVip && (accum > 0 || rawStatus.includes('สะสม') || Boolean(customerData?.membershipCardNo));
+
+    let tierLabel = 'สมาชิกทั่วไป';
+    let creditLimit = Number(omiseConfig?.bnplLimitGeneral ?? 0);
+    if (isVip) {
+      tierLabel = 'VIP Member';
+      creditLimit = Number(omiseConfig?.bnplLimitVip ?? 5000);
+    } else if (isAccum) {
+      tierLabel = 'สมาชิกสะสมยอด';
+      creditLimit = Number(omiseConfig?.bnplLimitAccum ?? 2000);
+    }
+    if (customerData?.customBnplLimit !== undefined && customerData?.customBnplLimit !== null && customerData?.customBnplLimit !== '') {
+      creditLimit = Number(customerData.customBnplLimit) || 0;
+    }
+
+    const today = new Date();
+    const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const activeContracts = myInstallments.filter((c) => c.status !== 'completed' && c.status !== 'cancelled');
+    const usedCredit = activeContracts.reduce((s, c) => s + Number(c.remainingAmount || 0), 0);
+    const hasOverdue = activeContracts.some((c) =>
+      (c.installments || []).some((i) => i.status === 'unpaid' && i.dueDate && i.dueDate < todayIso)
+    );
+    const availableLimit = hasOverdue ? 0 : Math.max(0, creditLimit - usedCredit);
+    return { creditLimit, usedCredit, availableLimit, hasOverdue, tierLabel, activeCount: activeContracts.length };
+  }, [customerData, myInstallments, omiseConfig?.bnplLimitGeneral, omiseConfig?.bnplLimitAccum, omiseConfig?.bnplLimitVip]);
   const [bookingConfig, setBookingConfig] = useState(DEFAULT_BOOKING_CONFIG);
   const [storeHolidays, setStoreHolidays] = useState([]);
 
@@ -974,6 +1038,18 @@ export default function CustomerApp() {
           enable_promptpay: snap.data().enable_promptpay !== false,
           enable_cash: snap.data().enable_cash !== false,
           enable_credit: snap.data().enable_credit !== false,
+          enable_cod: snap.data().enable_cod !== false,
+          codFeeType: snap.data().codFeeType || 'fixed',
+          codFeeValue: snap.data().codFeeValue !== undefined ? Number(snap.data().codFeeValue) : 30,
+          codMinFee: snap.data().codMinFee !== undefined ? Number(snap.data().codMinFee) : 20,
+          codMaxAmount: snap.data().codMaxAmount !== undefined ? Number(snap.data().codMaxAmount) : 10000,
+          enable_store_bnpl: snap.data().enable_store_bnpl !== false,
+          bnplLimitGeneral: snap.data().bnplLimitGeneral !== undefined ? Number(snap.data().bnplLimitGeneral) : 0,
+          bnplLimitAccum: snap.data().bnplLimitAccum !== undefined ? Number(snap.data().bnplLimitAccum) : 2000,
+          bnplLimitVip: snap.data().bnplLimitVip !== undefined ? Number(snap.data().bnplLimitVip) : 5000,
+          bnplIntervalDays: snap.data().bnplIntervalDays !== undefined ? Number(snap.data().bnplIntervalDays) : 30,
+          bnplFeePercent: snap.data().bnplFeePercent !== undefined ? Number(snap.data().bnplFeePercent) : 0,
+          bnplMinOrder: snap.data().bnplMinOrder !== undefined ? Number(snap.data().bnplMinOrder) : 500,
           enable_omise_promptpay: snap.data().enable_omise_promptpay !== false,
           enable_omise_mobile: snap.data().enable_omise_mobile !== false,
           enable_omise_creditcard: snap.data().enable_omise_creditcard !== false,
@@ -2816,6 +2892,7 @@ export default function CustomerApp() {
              MOCK_COUPONS={systemCoupons}
              dbBranches={dbBranches}
              omiseConfig={omiseConfig}
+             bnplSummary={bnplSummary}
              onConfirmOrder={async (orderData) => {
                 try {
                   console.log('Order submitted:', orderData);
@@ -3148,9 +3225,20 @@ export default function CustomerApp() {
                       const summaryTitle = cleanCart.length > 0
                           ? cleanCart.map(i => `${i.name || 'สินค้า'} x${i.qty || 1}`).join(', ')
                           : 'รายการสั่งซื้อออนไลน์';
-                      const finalAmt = Number(orderData.finalPrice || 0);
+                      const grandTotalAmt = Number(orderData.finalPrice || 0);
+                      const isCodOrder = orderData.paymentMethod === 'cod';
+                      const isStoreBnplOrder = orderData.paymentMethod === 'store_bnpl' && Boolean(orderData.bnplPlan);
+                      const codFeeAmt = isCodOrder ? Number(orderData.codFee || 0) : 0;
+                      const shippingFeeAmt = Number(orderData.shippingFee || 0);
+                      // ยอดขายสุทธิของคลินิก (ไม่รวมค่าส่งและค่าธรรมเนียม COD)
+                      const productSalesAmt = Math.max(
+                          0,
+                          Number(orderData.netProductPrice ?? (grandTotalAmt - codFeeAmt - shippingFeeAmt))
+                      );
                       const orderRef = doc(getAppCollection('orders'));
-                      const orderStatus = orderData.isPending ? 'รอชำระเงิน' : 'รอตรวจสอบ';
+                      const orderStatus = isCodOrder
+                          ? 'เตรียมจัดส่ง'
+                          : (orderData.isPending ? 'รอชำระเงิน' : 'รอตรวจสอบ');
                       batch.set(orderRef, {
                           orderNo: orderNo,
                           customerId: customerData?.id || null,
@@ -3162,13 +3250,24 @@ export default function CustomerApp() {
                           itemName: summaryTitle,
                           qty: String(cleanCart.reduce((sum, i) => sum + (Number(i.qty) || 1), 0)),
                           cartItems: cleanCart,
-                          price: String(finalAmt),
-                          totalPrice: finalAmt,
-                          originalPrice: String(orderData.baseTotal ?? finalAmt),
+                          price: String(productSalesAmt),
+                          totalPrice: productSalesAmt,
+                          grandTotal: grandTotalAmt,
+                          originalPrice: String(orderData.baseTotal ?? productSalesAmt),
                           discount: String(orderData.discountAmount || 0),
-                          paymentMethod: orderData.paymentMethod === 'cash' ? 'จ่ายหน้าคลินิก' : 'โอนเงิน',
+                          shippingFee: shippingFeeAmt,
+                          codFee: codFeeAmt,
+                          isCod: isCodOrder,
+                          isStoreBnpl: isStoreBnplOrder,
+                          bnplTerms: isStoreBnplOrder ? orderData.bnplPlan.terms : 0,
+                          codAmount: isCodOrder ? grandTotalAmt : 0,
+                          paymentMethod: isCodOrder
+                              ? 'เก็บเงินปลายทาง (COD)'
+                              : isStoreBnplOrder
+                                  ? `แบ่งจ่ายกับร้าน (${orderData.bnplPlan.terms} งวด)`
+                                  : (orderData.paymentMethod === 'cash' ? 'จ่ายหน้าคลินิก' : 'โอนเงิน'),
                           paymentGateway: orderData.paymentMethod,
-                          splitPayment: { cash: 0, transfer: 0, credit: 0, cod: 0 },
+                          splitPayment: { cash: 0, transfer: 0, credit: 0, cod: isCodOrder ? productSalesAmt : 0 },
                           slipImage: orderData.slipImage || '',
                           status: orderStatus,
                           source: 'LIFF',
@@ -3205,7 +3304,9 @@ export default function CustomerApp() {
                           "ประเภท": orderData.cart.some(i => i.type === 'product') ? "สั่งซื้อสินค้า" : "สั่งซื้อคอร์ส",
                           "สถานะ": orderStatus,
                           "สินค้า": mainItemName,
-                          "ยอดเงิน": String(orderData.finalPrice),
+                          "ยอดเงิน": String(productSalesAmt),
+                          "codFee": codFeeAmt,
+                          "codAmount": isCodOrder ? grandTotalAmt : 0,
                           "สาขา": normBranch,
                           "cartItems": cleanCart,
                           "slipImage": orderData.slipImage || '',
@@ -3213,6 +3314,40 @@ export default function CustomerApp() {
                           "shippingAddress": stdShippingStr,
                           ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {})
                       });
+
+                      // 2.5 Create store_installments contract when customer chooses Store BNPL
+                      if (isStoreBnplOrder && orderData.bnplPlan) {
+                          const plan = orderData.bnplPlan;
+                          const instRef = doc(getAppCollection('store_installments'));
+                          const instRows = (plan.schedule || []).map((s) => ({
+                              no: s.no,
+                              amount: Number(s.amount || 0),
+                              dueDate: s.dueDate,
+                              status: s.no === 1 ? 'pending_verify' : 'unpaid',
+                              slipImage: s.no === 1 ? (orderData.slipImage || '') : '',
+                              paidAt: null,
+                          }));
+                          batch.set(instRef, {
+                              orderNo,
+                              orderId: orderRef.id,
+                              customerId: customerData?.id || null,
+                              customerName: cName,
+                              customerPhone: cPhone,
+                              cleanPhone: custCleanPhone,
+                              lineUid: targetLineUid,
+                              branch: normBranch,
+                              itemsSummary: summaryTitle,
+                              totalAmount: Number(plan.total || productSalesAmt),
+                              paidAmount: 0,
+                              remainingAmount: Number(plan.total || productSalesAmt),
+                              termsCount: plan.terms,
+                              intervalDays: plan.intervalDays,
+                              status: 'pending_first',
+                              installments: instRows,
+                              createdAt: customDateObj.toISOString(),
+                              updatedAt: customDateObj.toISOString(),
+                          });
+                      }
 
                       await batch.commit();
 
@@ -3313,6 +3448,14 @@ export default function CustomerApp() {
             }}
           />
         )}
+
+        {/* --- 💳 MY STORE INSTALLMENTS MODAL --- */}
+        <MyInstallmentsModal
+          isOpen={showInstallmentsModal}
+          onClose={() => setShowInstallmentsModal(false)}
+          contracts={myInstallments}
+          bnplSummary={bnplSummary}
+        />
 
         {/* --- 🌟 SKIN AI MODALS 🌟 --- */}
         <SkinCheckModal

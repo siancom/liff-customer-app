@@ -42,6 +42,12 @@ export default function OrderSuccessModal({
 
     const getPaymentMethodLabel = (method) => {
         switch (method) {
+            case 'store_bnpl':
+                return 'แบ่งจ่ายตรงกับร้าน (ชำระงวดที่ 1 แล้ว)';
+            case 'cod':
+                return 'เก็บเงินปลายทาง (COD)';
+            case 'cash':
+                return 'ชำระเงินหน้าคลินิก';
             case 'credit':
                 return 'ชำระด้วยเครดิตคงเหลือ (สำเร็จทันที)';
             case 'promptpay':

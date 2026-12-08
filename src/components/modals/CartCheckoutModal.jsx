@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShoppingCart, MapPin, Trash2, Minus, Plus, CreditCard, Store, Banknote, QrCode, AlertCircle, Loader2, Tag, Percent, Ticket, Check, Copy, Search, Wallet, ChevronDown, CheckCircle2, ShoppingBag, Sparkles } from 'lucide-react';
+import { X, ShoppingCart, MapPin, Trash2, Minus, Plus, CreditCard, Store, Banknote, QrCode, AlertCircle, Loader2, Tag, Percent, Ticket, Check, Copy, Search, Wallet, ChevronDown, CheckCircle2, ShoppingBag, Sparkles, Truck } from 'lucide-react';
 import CouponSelectorModal from './CouponSelectorModal';
 import { MACHINE_TREATMENT_ADDONS } from '../../data/machineAddons';
 import { getBestCouponForCart, getBestCouponForItem } from '../../utils/couponUtils';
@@ -51,7 +51,8 @@ export default function CartCheckoutModal({
     onConfirmOrder,
     MOCK_COUPONS = [],
     dbBranches = [],
-    omiseConfig = {}
+    omiseConfig = {},
+    bnplSummary = { creditLimit: 0, usedCredit: 0, availableLimit: 0, hasOverdue: false, tierLabel: 'สมาชิกทั่วไป' }
 }) {
     // 🌟 ตั้งค่าให้โอนแอปธนาคาร (omise_mobile) ขึ้นก่อนและเป็นตัวเลือกแรก
     const [paymentMethod, setPaymentMethod] = useState(() => {
@@ -84,6 +85,7 @@ export default function CartCheckoutModal({
     const [orderNote, setOrderNote] = useState('');
     const [installmentBank, setInstallmentBank] = useState('');
     const [installmentTerm, setInstallmentTerm] = useState('');
+    const [bnplTerms, setBnplTerms] = useState(2);
     const [mobileBank, setMobileBank] = useState('mobile_banking_kbank');
 
     React.useEffect(() => {
@@ -164,6 +166,59 @@ export default function CartCheckoutModal({
     }
     const finalPrice = Math.max(0, baseTotal - discountAmount);
     const isCreditSufficient = totalCreditValue >= finalPrice && finalPrice > 0;
+    const hasPhysicalProductsInCart = cart.some(item => item.type === 'product');
+    const codMaxAmount = Number(omiseConfig?.codMaxAmount ?? 10000);
+    const isCodEligible =
+        omiseConfig?.enable_cod !== false &&
+        hasPhysicalProductsInCart &&
+        finalPrice > 0 &&
+        (codMaxAmount <= 0 || finalPrice <= codMaxAmount);
+    const calculatedCodFee = React.useMemo(() => {
+        if (finalPrice <= 0) return 0;
+        const feeType = omiseConfig?.codFeeType || 'fixed';
+        const feeVal = Math.max(0, Number(omiseConfig?.codFeeValue ?? 30));
+        if (feeType === 'percent') {
+            const minFee = Math.max(0, Number(omiseConfig?.codMinFee ?? 20));
+            return Math.max(minFee, Math.ceil((finalPrice * feeVal) / 100));
+        }
+        return feeVal;
+    }, [finalPrice, omiseConfig?.codFeeType, omiseConfig?.codFeeValue, omiseConfig?.codMinFee]);
+    const activeCodFee = paymentMethod === 'cod' && isCodEligible ? calculatedCodFee : 0;
+
+    // 💳 คำนวณแผนแบ่งจ่ายตรงกับร้าน (Store BNPL ตามวงเงินสมาชิก)
+    const bnplMinOrder = Number(omiseConfig?.bnplMinOrder ?? 500);
+    const bnplEnabled = omiseConfig?.enable_store_bnpl !== false && finalPrice >= bnplMinOrder && finalPrice > 0;
+    const bnplPlan = React.useMemo(() => {
+        const feePct = Math.max(0, Number(omiseConfig?.bnplFeePercent ?? 0));
+        const intervalDays = Math.max(7, Number(omiseConfig?.bnplIntervalDays ?? 30));
+        const terms = bnplTerms === 3 ? 3 : 2;
+        const bnplFee = Math.round((finalPrice * feePct) / 100);
+        const total = finalPrice + bnplFee;
+        const basePerTerm = Math.floor(total / terms);
+        const remainder = total - basePerTerm * terms;
+        const schedule = [];
+        const today = new Date();
+        for (let i = 0; i < terms; i++) {
+            const d = new Date(today.getTime() + i * intervalDays * 86400000);
+            const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            schedule.push({
+                no: i + 1,
+                amount: i === 0 ? basePerTerm + remainder : basePerTerm,
+                dueDate: iso,
+                dueLabel: i === 0 ? 'วันนี้ (งวดแรก)' : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }),
+            });
+        }
+        const firstAmount = schedule[0]?.amount || 0;
+        const financedAmount = Math.max(0, total - firstAmount);
+        const canUseBnpl =
+            bnplEnabled &&
+            !bnplSummary.hasOverdue &&
+            Number(bnplSummary.creditLimit || 0) > 0 &&
+            financedAmount <= Number(bnplSummary.availableLimit || 0);
+        return { terms, intervalDays, feePct, bnplFee, total, firstAmount, financedAmount, schedule, canUseBnpl };
+    }, [finalPrice, bnplTerms, bnplEnabled, omiseConfig?.bnplFeePercent, omiseConfig?.bnplIntervalDays, bnplSummary]);
+
+    const payableTotal = paymentMethod === 'store_bnpl' ? bnplPlan.firstAmount : (finalPrice + activeCodFee);
 
     // Available payment methods based on omiseConfig (ตั้งค่าแอปธนาคารขึ้นก่อน)
     const availablePaymentMethods = React.useMemo(() => {
@@ -178,11 +233,15 @@ export default function CartCheckoutModal({
         } else if (omiseConfig?.enable_promptpay !== false) {
             methods.push('promptpay');
         }
-        // 3. จ่ายหน้าคลินิก
+        // 3. เก็บเงินปลายทาง (COD / iShip) — สำหรับสินค้าจัดส่ง
+        if (isCodEligible) methods.push('cod');
+        // 3.5 แบ่งจ่ายตรงกับร้าน (Store BNPL ตามสถานะสมาชิก)
+        if (bnplEnabled) methods.push('store_bnpl');
+        // 4. จ่ายหน้าคลินิก
         if (omiseConfig?.enable_cash !== false) methods.push('cash');
-        // 4. หักวงเงินเครดิต
+        // 5. หักวงเงินเครดิต
         if (omiseConfig?.enable_credit !== false && isCreditSufficient) methods.push('credit');
-        // 5. บัตรเครดิต, ผ่อนชำระ, ShopeePay
+        // 6. บัตรเครดิต, ผ่อนชำระ, ShopeePay
         if (omiseConfig?.enabled && omiseConfig?.publicKey) {
             if (omiseConfig?.enable_omise_creditcard !== false) methods.push('omise');
             if (omiseConfig?.enable_omise_installment !== false && finalPrice >= (omiseConfig?.installmentMinAmount || 2000)) {
@@ -194,7 +253,7 @@ export default function CartCheckoutModal({
             methods.push('promptpay');
         }
         return methods;
-    }, [omiseConfig, isCreditSufficient, finalPrice]);
+    }, [omiseConfig, isCreditSufficient, isCodEligible, finalPrice]);
 
     React.useEffect(() => {
         if (availablePaymentMethods.length > 0 && !availablePaymentMethods.includes(paymentMethod)) {
@@ -228,6 +287,22 @@ export default function CartCheckoutModal({
             setErrorMsg('กรุณาแนบสลิปการโอนเงิน');
             return;
         }
+        if (finalPrice > 0 && paymentMethod === 'store_bnpl') {
+            if (!bnplPlan.canUseBnpl) {
+                if (bnplSummary.hasOverdue) {
+                    setErrorMsg('บัญชีของคุณมีงวดแบ่งจ่ายเกินกำหนด กรุณาชำระงวดที่ค้างก่อนทำรายการใหม่ค่ะ');
+                } else if (Number(bnplSummary.creditLimit || 0) <= 0) {
+                    setErrorMsg('สิทธิ์แบ่งจ่ายตรงกับร้านเปิดให้สมาชิกสะสมยอดและ VIP Member ค่ะ');
+                } else {
+                    setErrorMsg(`วงเงินแบ่งจ่ายคงเหลือไม่พอ (คงเหลือ ฿${Number(bnplSummary.availableLimit || 0).toLocaleString()} / ต้องใช้วงเงิน ฿${bnplPlan.financedAmount.toLocaleString()})`);
+                }
+                return;
+            }
+            if (!slipImage) {
+                setErrorMsg(`กรุณาแนบสลิปโอนชำระงวดแรก (฿${bnplPlan.firstAmount.toLocaleString()})`);
+                return;
+            }
+        }
 
         const processOrder = async (omiseToken = null, chargeId = null, isPending = false, authorizeUri = null, qrCodeUri = null) => {
             setIsSubmitting(true);
@@ -246,7 +321,10 @@ export default function CartCheckoutModal({
                 appliedCoupon,
                 baseTotal,
                 discountAmount,
-                finalPrice,
+                netProductPrice: finalPrice,
+                codFee: activeCodFee,
+                bnplPlan: paymentMethod === 'store_bnpl' ? bnplPlan : null,
+                finalPrice: paymentMethod === 'store_bnpl' ? bnplPlan.total : payableTotal,
                 orderNote,
                 selectedBranch,
                 omiseToken,
@@ -814,6 +892,22 @@ export default function CartCheckoutModal({
                                     )
                                     )}
 
+                                    {/* 2.5 เก็บเงินปลายทาง (COD / iShip) */}
+                                    {isCodEligible && (
+                                    <button type="button" onClick={() => setPaymentMethod('cod')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${paymentMethod === 'cod' ? 'bg-orange-50 border-orange-500 text-orange-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-orange-300'}`}>
+                                        <Truck size={20} className={paymentMethod === 'cod' ? 'text-orange-600' : 'text-gray-400'} />
+                                        <span className="text-[9px] font-bold text-center leading-tight">เก็บปลายทาง<br/>(COD{calculatedCodFee > 0 ? ` +฿${calculatedCodFee}` : ''})</span>
+                                    </button>
+                                    )}
+
+                                    {/* 2.6 แบ่งจ่ายตรงกับร้าน (Store BNPL ตามสถานะสมาชิก) */}
+                                    {bnplEnabled && (
+                                    <button type="button" onClick={() => setPaymentMethod('store_bnpl')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${paymentMethod === 'store_bnpl' ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-indigo-300'}`}>
+                                        <Wallet size={20} className={paymentMethod === 'store_bnpl' ? 'text-indigo-600' : 'text-gray-400'} />
+                                        <span className="text-[9px] font-bold text-center leading-tight">แบ่งจ่ายร้าน<br/>({bnplPlan.feePct === 0 ? '0%' : `${bnplPlan.feePct}%`})</span>
+                                    </button>
+                                    )}
+
                                     {/* 3. จ่ายหน้าคลินิก */}
                                     {omiseConfig?.enable_cash !== false && (
                                     <button type="button" onClick={() => setPaymentMethod('cash')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'cash' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}>
@@ -1021,6 +1115,117 @@ export default function CartCheckoutModal({
                                         )}
                                     </div>
                                 )}
+                                {/* กล่องรายละเอียดแบ่งจ่ายตรงกับร้าน (Store BNPL) */}
+                                {paymentMethod === 'store_bnpl' && bnplEnabled && (
+                                    <div className="mt-3 p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-3 animate-in fade-in">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <div className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
+                                                <Wallet size={15} className="text-indigo-600" /> แบ่งจ่ายตรงกับคลินิก ({bnplSummary.tierLabel})
+                                            </div>
+                                            <span className="px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-[10px] font-black text-indigo-700">
+                                                วงเงินคงเหลือ ฿{Number(bnplSummary.availableLimit || 0).toLocaleString()}
+                                            </span>
+                                        </div>
+
+                                        {bnplSummary.hasOverdue ? (
+                                            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">
+                                                ⚠️ บัญชีของคุณมีงวดแบ่งจ่ายเกินกำหนด กรุณาชำระงวดที่ค้างก่อนจึงจะใช้วงเงินเพิ่มได้ค่ะ
+                                            </div>
+                                        ) : Number(bnplSummary.creditLimit || 0) <= 0 ? (
+                                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
+                                                💡 สิทธิ์แบ่งจ่ายตรงกับร้านเปิดให้ <b>สมาชิกสะสมยอด (วงเงิน ฿{Number(omiseConfig?.bnplLimitAccum ?? 2000).toLocaleString()})</b> และ <b>VIP Member (วงเงิน ฿{Number(omiseConfig?.bnplLimitVip ?? 5000).toLocaleString()})</b> — สั่งซื้อสะสมยอดวันนี้เพื่อปลดล็อกสิทธิ์ได้เลยค่ะ!
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    {[2, 3].map((t) => (
+                                                        <button
+                                                            key={t}
+                                                            type="button"
+                                                            onClick={() => setBnplTerms(t)}
+                                                            className={`py-2 px-3 rounded-xl border text-xs font-black transition ${
+                                                                bnplTerms === t
+                                                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                                                                    : 'bg-white text-indigo-800 border-indigo-200'
+                                                            }`}
+                                                        >
+                                                            แบ่ง {t} งวด (ทุก {bnplPlan.intervalDays} วัน)
+                                                        </button>
+                                                    ))}
+                                                </div>
+
+                                                <div className="bg-white rounded-xl border border-indigo-100 p-2.5 space-y-1.5 text-[11px]">
+                                                    {bnplPlan.schedule.map((s) => (
+                                                        <div key={s.no} className="flex justify-between items-center">
+                                                            <span className="font-bold text-gray-700">
+                                                                งวดที่ {s.no} ({s.dueLabel})
+                                                            </span>
+                                                            <span className={`font-black ${s.no === 1 ? 'text-indigo-700' : 'text-gray-800'}`}>
+                                                                ฿{s.amount.toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                    <div className="pt-1.5 border-t border-indigo-50 flex justify-between text-[10px] text-gray-500">
+                                                        <span>ใช้วงเงินสมาชิก (งวดที่ 2{bnplPlan.terms === 3 ? '–3' : ''})</span>
+                                                        <span className={`font-black ${bnplPlan.canUseBnpl ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                            ฿{bnplPlan.financedAmount.toLocaleString()} / ฿{Number(bnplSummary.availableLimit || 0).toLocaleString()}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                {!bnplPlan.canUseBnpl ? (
+                                                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">
+                                                        วงเงินคงเหลือไม่พอสำหรับยอดผ่อนนี้ (ขาดอีก ฿{(bnplPlan.financedAmount - Number(bnplSummary.availableLimit || 0)).toLocaleString()})
+                                                    </div>
+                                                ) : (
+                                                    <div className="bg-white rounded-xl border border-dashed border-indigo-200 p-3 space-y-2">
+                                                        <div className="text-[11px] font-black text-indigo-900">
+                                                            โอนชำระงวดแรกวันนี้: ฿{bnplPlan.firstAmount.toLocaleString()}
+                                                        </div>
+                                                        <div className="text-[10px] text-gray-500">
+                                                            บจก. ไอริส เนเจอร์ส • 123-4-56789-0 (KBANK)
+                                                        </div>
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            onChange={e => {
+                                                                const file = e.target.files[0];
+                                                                if (file) {
+                                                                    const reader = new FileReader();
+                                                                    reader.onload = ev => setSlipImage(ev.target.result);
+                                                                    reader.readAsDataURL(file);
+                                                                }
+                                                            }}
+                                                            className="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 cursor-pointer"
+                                                        />
+                                                        {slipImage && (
+                                                            <div className="relative w-20 h-24 rounded-lg overflow-hidden border border-indigo-200">
+                                                                <img src={slipImage} alt="Slip" className="w-full h-full object-cover" />
+                                                                <button type="button" onClick={() => setSlipImage(null)} className="absolute top-1 right-1 bg-red-500 text-white p-0.5 rounded-full">
+                                                                    <X size={10} />
+                                                                </button>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+                                {/* กล่องรายละเอียดเก็บเงินปลายทาง (COD) */}
+                                {paymentMethod === 'cod' && isCodEligible && (
+                                    <div className="mt-3 p-3.5 rounded-2xl bg-orange-50/80 border border-orange-200 space-y-1.5">
+                                        <div className="text-xs font-black text-orange-900 flex items-center gap-1.5">
+                                            <Truck size={15} className="text-orange-600" /> ชำระเงินปลายทาง (COD) ผ่านขนส่ง
+                                        </div>
+                                        <p className="text-[11px] text-orange-800 leading-relaxed">
+                                            ไม่ต้องโอนเงินล่วงหน้า รอรับพัสดุและชำระเงินสด/โอนกับพนักงานขนส่งหน้าบ้านได้เลยค่ะ
+                                            {activeCodFee > 0 && (
+                                                <> (มีค่าธรรมเนียมบริการ COD <b>+฿{activeCodFee.toLocaleString()}</b>)</>
+                                            )}
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                             )}
                         </>
@@ -1052,16 +1257,31 @@ export default function CartCheckoutModal({
                                     <span className="text-xs font-black text-[#EE4D2D]">-฿{discountAmount.toLocaleString()}</span>
                                 </div>
                             )}
+                            {activeCodFee > 0 && (
+                                <div className="flex justify-between items-center text-orange-700 bg-orange-50 px-2.5 py-1.5 rounded-xl border border-orange-200">
+                                    <div className="flex items-center gap-1.5">
+                                        <Truck size={14} className="text-orange-600" />
+                                        <span className="text-[11px] font-black">ค่าธรรมเนียมเก็บเงินปลายทาง (COD)</span>
+                                    </div>
+                                    <span className="text-xs font-black">+฿{activeCodFee.toLocaleString()}</span>
+                                </div>
+                            )}
                             <div className="flex justify-between items-end pt-2 border-t border-gray-100">
                                 <div>
-                                    <span className="text-xs font-bold text-gray-500 block">ยอดชำระสุทธิ</span>
+                                    <span className="text-xs font-bold text-gray-500 block">
+                                        {paymentMethod === 'cod'
+                                            ? 'ยอดชำระปลายทางสุทธิ'
+                                            : paymentMethod === 'store_bnpl'
+                                                ? `ชำระงวดแรกวันนี้ (ผ่อน ${bnplPlan.terms} งวด)`
+                                                : 'ยอดชำระสุทธิ'}
+                                    </span>
                                     {discountAmount > 0 && (
                                         <span className="text-[10px] font-black text-emerald-600 flex items-center gap-0.5 mt-0.5">
                                             <Sparkles size={11} className="text-emerald-500" /> ประหยัดทันที ฿{discountAmount.toLocaleString()}
                                         </span>
                                     )}
                                 </div>
-                                <span className="text-2xl font-black text-[#EE4D2D] leading-none">฿{finalPrice.toLocaleString()}</span>
+                                <span className="text-2xl font-black text-[#EE4D2D] leading-none">฿{payableTotal.toLocaleString()}</span>
                             </div>
                         </div>
                         <button 

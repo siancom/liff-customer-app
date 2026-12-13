@@ -14,6 +14,7 @@ import {
   Leaf,
   ShieldAlert,
   Search,
+  Star,
 } from 'lucide-react';
 import {
   REVIEW_CATEGORIES,
@@ -22,6 +23,7 @@ import {
   mergeAndSortKnowledgeArticles,
   getReviewCategoryLabel,
   getArticleCategoryMeta,
+  isCreamReview,
   normalizeExternalUrl,
   hasInAppContent,
 } from '../../data/reviewsArticlesData';
@@ -44,8 +46,13 @@ export default function ReviewArticleModal({
   useEffect(() => {
     if (isOpen) {
       setSelected(initialSelectedItem || null);
-      setBrowseTab(initialBrowseTab || 'reviews');
-      setSelectedReviewCat('all');
+      if (initialBrowseTab === 'cream') {
+        setBrowseTab('reviews');
+        setSelectedReviewCat('cream');
+      } else {
+        setBrowseTab(initialBrowseTab || 'reviews');
+        setSelectedReviewCat('all');
+      }
       setSelectedArticleCat('all');
       setArticleSearch('');
     }
@@ -56,6 +63,7 @@ export default function ReviewArticleModal({
 
   const filteredReviews = useMemo(() => {
     if (selectedReviewCat === 'all') return reviews;
+    if (selectedReviewCat === 'cream') return reviews.filter((r) => isCreamReview(r));
     return reviews.filter((r) => r.category === selectedReviewCat);
   }, [reviews, selectedReviewCat]);
 
@@ -92,17 +100,19 @@ export default function ReviewArticleModal({
   if (selected?.item) {
     const { type, item } = selected;
     const isReview = type === 'review';
+    const isCream = isReview && isCreamReview(item);
     const beforeImg = item.beforePhoto || item.beforeImage || '';
     const afterImg = item.afterPhoto || item.afterImage || '';
     const coverImg = item.coverImage || item.image || '';
     const hasBeforeAfter = Boolean(beforeImg || afterImg);
     const extUrl = normalizeExternalUrl(item);
+    const rating = item.rating ? Math.min(5, Math.max(1, Number(item.rating))) : 0;
 
     const catMeta = isReview ? null : getArticleCategoryMeta(item.category);
     const readTimeText =
       item.readTime || (item.readMinutes ? `อ่านประมาณ ${item.readMinutes} นาที` : 'อ่านประมาณ 4 นาที');
     const title = isReview
-      ? item.headline || item.title || item.courseName || 'รีวิวผลลัพธ์การดูแลผิวหน้า'
+      ? item.headline || item.title || item.productName || item.courseName || (isCream ? 'รีวิวผลิตภัณฑ์ไอริส' : 'รีวิวผลลัพธ์การดูแลผิวหน้า')
       : item.title;
     const branchText = item.branch
       ? `สาขา${String(item.branch).replace(/^สาขา/, '')}`
@@ -229,19 +239,32 @@ export default function ReviewArticleModal({
 
               {/* Meta Row */}
               {isReview ? (
-                <div className="bg-amber-50/70 border border-amber-100 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div className={`border rounded-2xl p-3.5 flex items-center justify-between gap-3 ${isCream ? 'bg-rose-50/70 border-rose-100' : 'bg-amber-50/70 border-amber-100'}`}>
                   <div className="min-w-0">
-                    {item.courseName && (
-                      <p className="text-xs font-black text-teal-800 truncate">{item.courseName}</p>
+                    {(item.productName || item.courseName) && (
+                      <p className={`text-xs font-black truncate ${isCream ? 'text-rose-700' : 'text-teal-800'}`}>
+                        {item.productName || item.courseName}
+                      </p>
                     )}
                     <p className="text-[11px] text-gray-600 flex items-center gap-1 mt-0.5">
-                      <MapPin size={11} className="text-amber-600 shrink-0" />
-                      <span>{branchText}</span>
+                      <MapPin size={11} className={`${isCream ? 'text-rose-500' : 'text-amber-600'} shrink-0`} />
+                      <span>{item.source === 'customer_order' ? `${item.customerName || 'ลูกค้า'} • ผู้ซื้อสินค้าจริง` : branchText}</span>
                     </p>
                   </div>
-                  <span className="text-[10px] font-bold bg-white text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full shrink-0">
-                    เคสรีวิวจริง
-                  </span>
+                  {rating > 0 ? (
+                    <div className="flex flex-col items-end shrink-0">
+                      <div className="flex items-center gap-0.5">
+                        {Array.from({ length: rating }).map((_, i) => (
+                          <Star key={i} size={12} className="fill-amber-400 text-amber-400" />
+                        ))}
+                      </div>
+                      <span className="text-[9px] text-gray-500 font-bold mt-0.5">{rating.toFixed(1)} / 5.0</span>
+                    </div>
+                  ) : (
+                    <span className="text-[10px] font-bold bg-white text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full shrink-0">
+                      {isCream ? 'รีวิวครีมจริง' : 'เคสรีวิวจริง'}
+                    </span>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2 border-b border-gray-100 pb-3">
@@ -386,12 +409,12 @@ export default function ReviewArticleModal({
                 type="button"
                 onClick={() => {
                   onClose();
-                  onGoToShop(item.ctaShopTab || (isReview ? 'courses' : 'products'));
+                  onGoToShop(item.ctaShopTab || (isCream ? 'products' : isReview ? 'courses' : 'products'));
                 }}
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:opacity-95 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-md shadow-teal-500/20 active:scale-[0.98] transition-all cursor-pointer"
               >
                 <span>
-                  {item.ctaLabel || (isReview ? 'ดูคอร์สที่เกี่ยวข้องในร้านค้า' : 'เลือกชมผลิตภัณฑ์ & คอร์ส')}
+                  {item.ctaLabel || (isCream ? 'ดูครีม / ผลิตภัณฑ์ในร้านค้า' : isReview ? 'ดูคอร์สที่เกี่ยวข้องในร้านค้า' : 'เลือกชมผลิตภัณฑ์ & คอร์ส')}
                 </span>
                 <ArrowRight size={14} />
               </button>

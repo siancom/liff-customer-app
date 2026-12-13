@@ -41,6 +41,7 @@ import MemberCardViewModal from './components/modals/MemberCardViewModal';
 import AddressModal from './components/modals/AddressModal';
 import ReviewArticleSection from './components/ReviewArticleSection';
 import ReviewArticleModal from './components/modals/ReviewArticleModal';
+import WriteCreamReviewModal from './components/modals/WriteCreamReviewModal';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
 import {
@@ -388,6 +389,7 @@ export default function CustomerApp() {
     selectedItem: null,
     browseTab: 'reviews',
   });
+  const [reviewingOrder, setReviewingOrder] = useState(null);
   const [toast, setToast] = useState(null);
   const [dbBranches, setDbBranches] = useState([]);
   const [isHelpCenterOpen, setIsHelpCenterOpen] = useState(false);
@@ -2691,6 +2693,8 @@ export default function CustomerApp() {
                 setActiveNav={setActiveNav}
                 setShowQR={setShowQR}
                 setSelectedCourseDetail={setSelectedCourseDetail}
+                dbCustomerReviews={dbCustomerReviews}
+                onOpenCreamReview={(od) => setReviewingOrder(od)}
                 handleBuyAgain={(itemName) => {
                     const product = buyAgainItems.find(p => {
                         const pName = p.name.toLowerCase();
@@ -4641,6 +4645,15 @@ export default function CustomerApp() {
             setActiveNav('shop');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
+        />
+
+        {/* --- WRITE CREAM REVIEW MODAL (จากหน้าคำสั่งซื้อ) --- */}
+        <WriteCreamReviewModal
+          isOpen={Boolean(reviewingOrder)}
+          onClose={() => setReviewingOrder(null)}
+          order={reviewingOrder}
+          customerData={customerData}
+          showToast={showToast}
         />
 
         {/* --- PROMPTPAY QR MODAL --- */}

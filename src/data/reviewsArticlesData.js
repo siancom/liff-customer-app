@@ -4,6 +4,7 @@ export { ARTICLE_CATEGORIES, STARTER_ARTICLES };
 
 export const REVIEW_CATEGORIES = [
   { id: 'all', label: 'ทั้งหมด' },
+  { id: 'cream', label: 'รีวิวครีม / สินค้า' },
   { id: 'acne', label: 'สิว / รอยสิว' },
   { id: 'melasma', label: 'ฝ้า / กระ' },
   { id: 'brightening', label: 'หน้าใส / บำรุงผิว' },
@@ -12,7 +13,13 @@ export const REVIEW_CATEGORIES = [
   { id: 'other', label: 'อื่นๆ' },
 ];
 
+export function isCreamReview(item) {
+  if (!item) return false;
+  return item.category === 'cream' || item.category === 'product' || item.reviewType === 'cream';
+}
+
 export function getReviewCategoryLabel(catId) {
+  if (catId === 'product') return 'รีวิวครีม / สินค้า';
   return REVIEW_CATEGORIES.find((c) => c.id === catId)?.label || 'ดูแลผิวหน้า';
 }
 
@@ -37,17 +44,20 @@ export function getTimestampSortKey(item) {
 
 /**
  * กรองและเรียงรีวิวจาก collection `skin_reviews` ของฝั่งแอดมิน (ตรงกับ PublicReviewsPage.jsx)
+ * รองรับทั้งรีวิวผิวหน้า (Before/After) และรีวิวครีม/สินค้า (รวมรีวิวจากลูกค้า)
  */
 export function filterAndSortSkinReviews(dbReviews = []) {
   return (dbReviews || [])
-    .filter(
-      (r) =>
-        r &&
-        r.isActive !== false &&
-        r.consentGranted !== false &&
-        (r.status === 'published' || r.status === 'ready') &&
-        (r.beforePhoto || r.afterPhoto || r.beforeImage || r.afterImage || r.image || r.coverImage)
-    )
+    .filter((r) => {
+      if (!r || r.isActive === false || r.consentGranted === false) return false;
+      const isPublishedOrReady = r.status === 'published' || r.status === 'ready';
+      if (!isPublishedOrReady) return false;
+      const hasPhoto = Boolean(
+        r.beforePhoto || r.afterPhoto || r.beforeImage || r.afterImage || r.image || r.coverImage
+      );
+      const hasCreamText = isCreamReview(r) && Boolean(String(r.notes || r.headline || '').trim());
+      return hasPhoto || hasCreamText;
+    })
     .sort((a, b) => getTimestampSortKey(b).localeCompare(getTimestampSortKey(a)));
 }
 
@@ -80,7 +90,7 @@ export function hasInAppContent(item) {
   const body = String(item.content || item.body || item.notes || '').trim();
   const hasSections = Array.isArray(item.sections) && item.sections.length > 0;
   const hasPhotos = Boolean(
-    item.beforePhoto || item.afterPhoto || item.beforeImage || item.afterImage
+    item.beforePhoto || item.afterPhoto || item.beforeImage || item.afterImage || item.image || item.coverImage
   );
   return body.length > 0 || hasSections || hasPhotos;
 }

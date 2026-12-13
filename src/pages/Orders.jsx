@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ReceiptText, CreditCard, Clock, Truck, Search, X, Wallet, Package, CheckCircle2, XCircle, ClipboardList, Ticket } from 'lucide-react';
+import { ReceiptText, CreditCard, Clock, Truck, Search, X, Wallet, Package, CheckCircle2, XCircle, ClipboardList, Ticket, Star } from 'lucide-react';
 import { getFuzzyKey, parseThaiDate } from '../utils/helpers';
 
 export default function Orders({
@@ -16,7 +16,9 @@ export default function Orders({
   setActiveNav,
   setShowQR,
   setSelectedCourseDetail,
-  onGoToCourse
+  onGoToCourse,
+  onOpenCreamReview,
+  dbCustomerReviews = []
 }) {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -396,8 +398,8 @@ export default function Orders({
                     </div>
                  )}
 
-                 {/* 🌟 ACTIONS: ปุ่มไปยังคอร์สของฉัน และ ปุ่มซื้อซ้ำ 🌟 */}
-                 <div className="mt-3 pt-2.5 border-t border-gray-50 flex items-center justify-end gap-2 pl-2">
+                 {/* 🌟 ACTIONS: ปุ่มไปยังคอร์สของฉัน, ปุ่มรีวิวสินค้า และ ปุ่มซื้อซ้ำ 🌟 */}
+                 <div className="mt-3 pt-2.5 border-t border-gray-50 flex items-center justify-end gap-2 pl-2 flex-wrap">
                     {od.itemType !== 'product' && (
                        <button 
                          type="button"
@@ -407,6 +409,28 @@ export default function Orders({
                          <Ticket size={13} /> ไปยังคอร์สของฉัน
                        </button>
                     )}
+
+                    {od.itemType === 'product' && (od.isDelivered || isPaid || status.includes('สำเร็จ') || status.includes('เรียบร้อย') || status.includes('จัดส่งแล้ว') || status.includes('ได้รับ')) && onOpenCreamReview && (() => {
+                       const alreadyReviewed = (dbCustomerReviews || []).some(
+                         (r) => r && r.orderNo && String(r.orderNo) === String(od.orderNo)
+                       );
+                       if (alreadyReviewed) {
+                         return (
+                           <span className="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black rounded-xl flex items-center gap-1">
+                             <CheckCircle2 size={12} /> รีวิวแล้ว
+                           </span>
+                         );
+                       }
+                       return (
+                         <button
+                           type="button"
+                           onClick={(e) => { e.stopPropagation(); onOpenCreamReview(od); }}
+                           className="px-3 py-1.5 bg-gradient-to-r from-rose-500 to-amber-500 hover:opacity-95 text-white text-[11px] font-black rounded-xl shadow-sm transition-all active:scale-95 flex items-center gap-1 cursor-pointer"
+                         >
+                           <Star size={12} className="fill-amber-200 text-amber-200" /> รีวิวสินค้า
+                         </button>
+                       );
+                    })()}
 
                     {(isPaid || status.includes('สำเร็จ') || status.includes('เรียบร้อย') || status.includes('จัดส่งแล้ว') || status.includes('ได้รับ')) && handleBuyAgain && (
                        <button 

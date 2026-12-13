@@ -107,6 +107,7 @@ export function getLiffDeepLinkParams() {
   const openBooking = getParam('openBooking') === 'true' || getParam('booking') === 'true';
   const branch = getParam('branch') || '';
   const date = getParam('date') || '';
+  const productId = getParam('productId') || getParam('product') || '';
   const paymentSuccess = getParam('paymentSuccess') === '1' || getParam('orderSuccess') === '1' || getParam('status') === 'success';
 
   const isBooking = 
@@ -195,15 +196,51 @@ export function getLiffDeepLinkParams() {
     paymentSuccess,
     branch,
     date,
+    productId,
     page,
     tab,
   };
 }
 
+const BOOT_CACHE_KEY = 'iris_liff_customer_cache_v1';
+
+function readBootCustomerCache() {
+  try {
+    const raw = localStorage.getItem(BOOT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.customerData || !Array.isArray(parsed.customerData.courses)) return null;
+    // หมดอายุแคชใน 7 วัน
+    if (Date.now() - Number(parsed.cachedAt || 0) > 7 * 24 * 60 * 60 * 1000) return null;
+    return parsed.customerData;
+  } catch {
+    return null;
+  }
+}
+
+function saveBootCustomerCache(data) {
+  if (!data || !data.id) return;
+  try {
+    const compact = {
+      ...data,
+      courses: Array.isArray(data.courses) ? data.courses.slice(0, 40) : [],
+      history: Array.isArray(data.history) ? data.history.slice(0, 60) : [],
+      orders: Array.isArray(data.orders) ? data.orders.slice(0, 30) : [],
+    };
+    localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({ customerData: compact, cachedAt: Date.now() }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export default function CustomerApp() {
-  const [appState, setAppState] = useState('loading'); // loading, login, dashboard
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [customerData, setCustomerData] = useState(null);
+  const initialCachedCustomer = useMemo(() => readBootCustomerCache(), []);
+  const [appState, setAppState] = useState(() => (initialCachedCustomer ? 'dashboard' : 'loading')); // loading, login, dashboard
+  const [phoneNumber, setPhoneNumber] = useState(() => initialCachedCustomer?.cleanPhone || '');
+  const [customerData, setCustomerData] = useState(() => initialCachedCustomer || null);
+  const [isBgSyncing, setIsBgSyncing] = useState(true);
+  const initialSyncDoneRef = useRef(false);
+  const deepLinkProductHandledRef = useRef(false);
   
   // 🌟 ตัวแปรสำหรับเก็บข้อมูลจาก LINE LIFF
   const [lineProfile, setLineProfile] = useState(null);
@@ -811,14 +848,20 @@ export default function CustomerApp() {
         return pastNames.some(name => pName.includes(name) || name.includes(pName));
     });
 
-    return matchedRaw.map(p => ({
-        ...p,
-        name: String(getFuzzyKey(p, ["ชื่อสินค้า", "col_2", "ชื่อ", "name"]) || p.name).trim(),
-        // 🌟 ลำดับ field ตรงกับแอดมิน (ราคาขายเต็ม → ราคา → col_6) — col_5 คือหน่วยนับ ไม่ใช่ราคา
-        price: parseNumber(getFuzzyKey(p, ["ราคาขายเต็ม", "ราคา", "col_6"])),
-        image: getFuzzyKey(p, ["รูปภาพ", "รูป", "image", "img", "col_13"]) || p.image,
-        type: 'product'
-    }));
+    return matchedRaw.map(p => {
+        const rawPrice = parseNumber(getFuzzyKey(p, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]));
+        const memberPrice = computeFinalPrice(p, true, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]);
+        const isUsingMemberPrice = Boolean(customerData?.isApproved && memberPrice > 0 && memberPrice < rawPrice);
+        return {
+            ...p,
+            name: String(getFuzzyKey(p, ["ชื่อสินค้า", "col_2", "ชื่อ", "name"]) || p.name).trim(),
+            price: isUsingMemberPrice ? memberPrice : rawPrice,
+            originalPrice: isUsingMemberPrice ? rawPrice : (p.originalPrice || 0),
+            isUsingMemberPrice,
+            image: getFuzzyKey(p, ["รูปภาพ", "รูป", "image", "img", "col_13"]) || p.image,
+            type: 'product'
+        };
+    });
   }, [customerData, dbProducts]);
 
   const allShopMasterCourses = useMemo(() => {
@@ -1121,11 +1164,64 @@ export default function CustomerApp() {
   }, [user]);
 
 
-  // 🌟 ตรวจสอบการเชื่อมต่อกับระบบ: รอจนกว่าจะดึงข้อมูล LINE Profile และ Firestore customers เสร็จสมบูรณ์
+  // 🔗 เปิดหน้ารายละเอียดสินค้า/คอร์สอัตโนมัติเมื่อเข้าผ่านลิงก์แชร์ (?page=shop&productId=...)
   useEffect(() => {
-     // ทำงานเฉพาะตอนที่กำลังโหลดหรือรอตรวจสอบ (loading หรือ auto_login)
-     if (appState !== 'loading' && appState !== 'auto_login') return;
+    if (deepLinkProductHandledRef.current || appState !== 'dashboard') return;
+    const { productId } = getLiffDeepLinkParams();
+    if (!productId) return;
+
+    const targetId = String(productId).trim();
+    const matchedProd = (dbProducts || []).find(p => String(p.id) === targetId);
+    if (matchedProd) {
+      deepLinkProductHandledRef.current = true;
+      const rawPrice = parseNumber(getFuzzyKey(matchedProd, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]));
+      const memberPrice = computeFinalPrice(matchedProd, true, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]);
+      const isUsingMemberPrice = Boolean(customerData?.isApproved && memberPrice > 0 && memberPrice < rawPrice);
+      const imgRaw = getFuzzyKey(matchedProd, ["รูปภาพ", "รูป", "image", "img", "col_13"]) || matchedProd.image || '';
+      const images = typeof imgRaw === 'string' && imgRaw.length > 5
+        ? imgRaw.split(/[\n, ]+/).map(s => s.trim()).filter(s => s.startsWith('http'))
+        : [];
+      setActiveNav('shop');
+      setShopTab('products');
+      setSelectedProduct({
+        ...matchedProd,
+        id: matchedProd.id,
+        name: String(getFuzzyKey(matchedProd, ["ชื่อสินค้า", "col_2", "ชื่อ", "name"]) || matchedProd.name || '').trim(),
+        price: isUsingMemberPrice ? memberPrice : rawPrice,
+        originalPrice: isUsingMemberPrice ? rawPrice : (matchedProd.originalPrice || 0),
+        isUsingMemberPrice,
+        image: images[0] || '',
+        images,
+        desc: String(getFuzzyKey(matchedProd, ["รายละเอียดสินค้า", "รายละเอียด", "รายละเอียดสินค้า (ถ้ามี)", "description", "details"]) || matchedProd.description || '').trim(),
+        type: 'product'
+      });
+      return;
+    }
+
+    const matchedCourse = (allShopMasterCourses || []).find(c => String(c.id) === targetId);
+    if (matchedCourse) {
+      deepLinkProductHandledRef.current = true;
+      const rawPrice = parseNumber(getFuzzyKey(matchedCourse, ["ราคา", "ราคาขาย", "col_6", "col_5"]) || matchedCourse.price || 0);
+      setActiveNav('shop');
+      setShopTab('courses');
+      setSelectedProduct({
+        ...matchedCourse,
+        id: matchedCourse.id,
+        name: String(getFuzzyKey(matchedCourse, ["ชื่อคอส", "col_4", "name"]) || matchedCourse.name || '').trim(),
+        price: rawPrice,
+        type: 'course'
+      });
+    }
+  }, [appState, dbProducts, allShopMasterCourses, customerData?.isApproved]);
+
+  // 🌟 ตรวจสอบการเชื่อมต่อกับระบบ: ซิงค์เบื้องหลังแบบไม่บล็อกหน้าจอ (Instant Open + Stale-While-Revalidate)
+  useEffect(() => {
+     const needsResolve = appState === 'loading' || appState === 'auto_login' || (isBgSyncing && !initialSyncDoneRef.current);
+     if (!needsResolve) return;
      if (!lineProfile || !isCustomersLoaded) return;
+
+     initialSyncDoneRef.current = true;
+     setIsBgSyncing(false);
 
      // 1. ตรวจสอบว่าบัญชี LINE UID นี้ผูกกับลูกค้าในระบบไว้แล้วหรือยัง
      const linkedCustomer = lineProfile.userId && lineProfile.userId !== 'mock_user'
@@ -1145,7 +1241,7 @@ export default function CustomerApp() {
      const targetCustomer = linkedCustomer || phoneMatchedCustomer;
 
      if (targetCustomer) {
-         // 🌟 ลูกค้าเชื่อมต่อกับระบบแล้ว -> เข้าสู่หน้าแดชบอร์ดทันที ไม่แสดงหน้าล็อกอิน!
+         // 🌟 ลูกค้าเชื่อมต่อกับระบบแล้ว -> อัปเดตข้อมูลล่าสุดและเข้าแดชบอร์ดทันที
          const cleanPhone = getFuzzyKey(targetCustomer, "เบอร์โทร") || savedPhone;
          setPhoneNumber(cleanPhone);
          if (lineProfile.userId) {
@@ -1162,38 +1258,46 @@ export default function CustomerApp() {
          }
 
          const builtData = buildCustomerData(targetCustomer, cleanPhone, dbHistories, dbCourses, dbOrders);
-         setCustomerData({
+         const fullData = {
              ...builtData,
              lineDisplayName: lineProfile?.displayName,
              lineProfilePic: lineProfile?.pictureUrl
-         });
+         };
+         setCustomerData(fullData);
+         saveBootCustomerCache(fullData);
          setAppState('dashboard');
 
-         const deepLink = getLiffDeepLinkParams();
-         if (deepLink.isBooking) {
-             setActiveNav('booking');
-             setIsBookingModalOpen(true);
-         } else if (deepLink.isOrders) {
-             setActiveNav('orders');
-             if (deepLink.paymentSuccess) {
-                 showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
+         // ถ้าลูกค้ากำลังเปิดหน้าต่างจองคิวค้างไว้อยู่แล้ว ให้คงอยู่หน้าจองคิวต่อไม่ขัดจังหวะ
+         if (!isBookingModalOpen) {
+             const deepLink = getLiffDeepLinkParams();
+             if (deepLink.isBooking) {
+                 setActiveNav('booking');
+                 setIsBookingModalOpen(true);
+             } else if (deepLink.isOrders) {
+                 setActiveNav('orders');
+                 if (deepLink.paymentSuccess) {
+                     showToast('ชำระเงินสำเร็จแล้ว ขอบคุณที่ใช้บริการค่ะ! ✨');
+                 }
+             } else {
+                 setActiveNav(deepLink.targetNav || 'home');
              }
-         } else {
-             setActiveNav(deepLink.targetNav || 'home');
-         }
-         if (deepLink.isMemberCard) {
-             setIsMemberCardModalOpen(true);
-         }
-         if (deepLink.isSkinCheck) {
-             setShowSkinCheck(true);
+             if (deepLink.isMemberCard) {
+                 setIsMemberCardModalOpen(true);
+             }
+             if (deepLink.isSkinCheck) {
+                 setShowSkinCheck(true);
+             }
          }
      } else {
-         // 🌟 แน่ใจ 100% ว่าเป็นลูกค้าใหม่หรือยังไม่เคยเชื่อมต่อกับระบบ -> ค่อยแสดงหน้า Login/ยืนยันเบอร์
+         // 🌟 แน่ใจ 100% ว่าเป็นลูกค้าใหม่หรือยังไม่เคยเชื่อมต่อกับระบบ -> ล้างแคชเก่าและสลับไปหน้า Login (โดยยังคง BookingModal ไว้ถ้าลูกค้ากำลังจองอยู่)
+         try { localStorage.removeItem(BOOT_CACHE_KEY); } catch(e) {}
+         setCustomerData(null);
          setAppState('login');
-         // แสดงป๊อปอัพแนะนำให้ลูกค้าที่เคยซื้อคอร์สทรีทเม้นท์เชื่อมต่อระบบ
-         setShowCoursePromptModal(true);
+         if (!isBookingModalOpen) {
+             setShowCoursePromptModal(true);
+         }
      }
-  }, [appState, isCustomersLoaded, lineProfile, dbCustomersRaw, phoneNumber, dbHistories, dbCourses, dbOrders]);
+  }, [appState, isBgSyncing, isCustomersLoaded, lineProfile, dbCustomersRaw, phoneNumber, dbHistories, dbCourses, dbOrders, isBookingModalOpen]);
 
 
   // 3. ฟังก์ชันตรวจสอบเบอร์โทรศัพท์ และส่ง OTP
@@ -1638,17 +1742,77 @@ export default function CustomerApp() {
   };
 
 
-  // --- SCREEN 1: LOADING ---
+  // --- SCREEN 1: INSTANT BOOKING SHELL (เปิดหน้าจองคิวทันทีระหว่างเชื่อมต่อฐานข้อมูล ลดการรอคอย) ---
   if (appState === 'loading' || appState === 'auto_login') {
     return (
-      <div className="bg-gradient-to-br from-teal-600 via-emerald-600 to-teal-800 min-h-screen flex flex-col items-center justify-center font-sans relative overflow-hidden">
-        <div className="absolute top-0 left-0 w-64 h-64 bg-white/10 rounded-full -ml-20 -mt-20 blur-3xl"></div>
-        <div className="w-24 h-24 bg-white/20 backdrop-blur-md rounded-[32px] border border-white/30 flex items-center justify-center mb-6 shadow-2xl animate-pulse">
-           <Sparkles size={48} className="text-white" />
+      <div className="bg-gray-50 min-h-screen flex justify-center font-sans">
+        <div className="w-full max-w-md bg-gray-50 min-h-screen shadow-2xl flex flex-col relative overflow-hidden">
+          {/* แถบสถานะกำลังซิงค์ข้อมูลด้านบน (ไม่บล็อกการใช้งาน) */}
+          <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 text-white px-4 py-2.5 flex items-center justify-between gap-2 shadow-sm shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Loader2 size={14} className="animate-spin text-teal-100 shrink-0" />
+              <span className="text-[11px] font-bold truncate">กำลังเชื่อมต่อข้อมูลสมาชิก... (เริ่มดูคิว/จองได้ทันที)</span>
+            </div>
+            <span className="text-[10px] font-black bg-white/20 px-2 py-0.5 rounded-full shrink-0">IrisCare</span>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-4 py-5 pb-12">
+            <Booking
+              openBookingModal={openBookingModal}
+              myBookings={[]}
+              setGeneratedTicket={setGeneratedTicket}
+              setBookingStep={setBookingStep}
+              setBookingCourse={setBookingCourse}
+              setIsBookingModalOpen={setIsBookingModalOpen}
+              setShowCancelConfirm={setShowCancelConfirm}
+              setBookingError={setBookingError}
+              activeCourses={[]}
+              customerData={null}
+              handleCollectCoupon={handleCollectCoupon}
+              MOCK_COUPONS={systemCoupons}
+              onNavigateToCategory={() => openBookingModal()}
+            />
+          </div>
+
+          <BookingModal
+            isBookingModalOpen={isBookingModalOpen}
+            closeBookingModal={() => setIsBookingModalOpen(false)}
+            bookingStep={bookingStep}
+            bookingCourse={bookingCourse}
+            bookingForm={bookingForm}
+            customerData={customerData}
+            setBookingForm={setBookingForm}
+            handleBookingSubmit={handleBookingSubmit}
+            handleRescheduleSubmit={handleRescheduleSubmit}
+            bookingError={bookingError}
+            availableBranches={getAvailableBranches()}
+            bookingDateList={bookingDateList}
+            formatShortDate={formatShortDate}
+            getLocalDateString={getLocalDateString}
+            storeHolidays={storeHolidays}
+            timeSlots={timeSlots}
+            bookedTimeRanges={bookedTimeRanges}
+            timeToMins={timeToMins}
+            isSubmittingBooking={isSubmittingBooking}
+            generatedTicket={generatedTicket}
+            setGeneratedTicket={setGeneratedTicket}
+            setBookingStep={setBookingStep}
+            setBookingCourse={setBookingCourse}
+            setIsBookingModalOpen={setIsBookingModalOpen}
+            setShowCancelConfirm={setShowCancelConfirm}
+            setBookingError={setBookingError}
+            showCancelConfirm={showCancelConfirm}
+            isActionLoading={isActionLoading}
+            handleCancelBooking={handleCancelBooking}
+            openReschedule={openReschedule}
+            bookingConfig={bookingConfig}
+            dbCustomersRaw={dbCustomersRaw}
+            allFutureBookings={allFutureBookings}
+            onRequireMemberOtp={handleRequireMemberOtp}
+            onOpenRegistration={() => setIsVipRegistrationOpen(true)}
+            onOpenLogin={() => { setIsBookingModalOpen(false); setAppState('login'); }}
+          />
         </div>
-        <h1 className="text-white text-3xl font-black tracking-widest mb-2">IrisCare</h1>
-        <p className="text-teal-100 text-sm tracking-widest uppercase mb-10 font-bold">เชื่อมต่อกับฐานข้อมูล...</p>
-        <Loader2 size={32} className="text-white animate-spin" />
       </div>
     );
   }
@@ -2140,6 +2304,12 @@ export default function CustomerApp() {
   return (
     <div className="bg-gray-100 min-h-screen flex justify-center font-sans">
       <div className="w-full max-w-md bg-slate-50 min-h-screen shadow-2xl relative flex flex-col overflow-hidden pb-20">
+        {isBgSyncing && (
+          <div className="bg-teal-600/95 text-white px-4 py-1.5 flex items-center justify-center gap-1.5 text-[10px] font-bold shrink-0 animate-in fade-in">
+            <Loader2 size={11} className="animate-spin shrink-0" />
+            <span>กำลังอัปเดตข้อมูลล่าสุด...</span>
+          </div>
+        )}
         
         {/* HEADER */}
         {activeNav === 'profile' && (
@@ -2161,6 +2331,7 @@ export default function CustomerApp() {
              </div>
               <button onClick={() => { 
                 if (lineProfile?.userId) localStorage.removeItem(`liff_phone_${lineProfile.userId}`);
+                try { localStorage.removeItem(BOOT_CACHE_KEY); } catch(e) {}
                 setAppState('login'); 
                 setPhoneNumber(''); 
                 setCustomerData(null);
@@ -2886,6 +3057,35 @@ export default function CustomerApp() {
              updateCartQty={adjustCartQty}
              removeFromCart={removeFromCart}
              addToCart={handleAddToCart}
+             recommendedProducts={(dbProducts || [])
+               .filter(p => {
+                 const name = String(getFuzzyKey(p, ["ชื่อสินค้า", "col_2", "ชื่อ", "name"]) || '').trim();
+                 const code = String(getFuzzyKey(p, ["รหัส", "col_1", "sku"]) || '').trim().toUpperCase();
+                 const status = String(getFuzzyKey(p, ["สถานะ", "status", "การใช้งาน"]) || '').trim();
+                 if (!name || p.isStoreUseOnly) return false;
+                 if (status === 'ร่าง' || status === 'draft' || status === 'ปิดใช้งาน' || status === 'ปิด' || status === 'ไม่แสดง' || status === 'ซ่อน') return false;
+                 if (code.startsWith('F-') || code.startsWith('MACH-')) return false;
+                 const rawPrice = parseNumber(getFuzzyKey(p, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]));
+                 return rawPrice > 0;
+               })
+               .slice(0, 14)
+               .map(p => {
+                 const rawPrice = parseNumber(getFuzzyKey(p, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]));
+                 const memberPrice = computeFinalPrice(p, true, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]);
+                 const isUsingMemberPrice = Boolean(customerData?.isApproved && memberPrice > 0 && memberPrice < rawPrice);
+                 const imgRaw = getFuzzyKey(p, ["รูปภาพ", "รูป", "image", "img", "col_13"]) || p.image || '';
+                 const image = typeof imgRaw === 'string' && imgRaw.startsWith('http') ? imgRaw.split(/[\n, ]+/)[0] : '';
+                 return {
+                   ...p,
+                   id: p.id,
+                   name: String(getFuzzyKey(p, ["ชื่อสินค้า", "col_2", "ชื่อ", "name"]) || p.name).trim(),
+                   price: isUsingMemberPrice ? memberPrice : rawPrice,
+                   originalPrice: isUsingMemberPrice ? rawPrice : 0,
+                   isUsingMemberPrice,
+                   image,
+                   type: 'product'
+                 };
+               })}
              totals={calculateCartTotals()}
              customerData={customerData}
              lineProfile={lineProfile}

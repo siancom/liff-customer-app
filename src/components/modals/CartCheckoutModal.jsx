@@ -45,6 +45,7 @@ export default function CartCheckoutModal({
     updateCartQty,
     removeFromCart,
     addToCart,
+    recommendedProducts = [],
     totals,
     customerData,
     lineProfile,
@@ -80,6 +81,7 @@ export default function CartCheckoutModal({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
     const [appliedCoupon, setAppliedCoupon] = useState(null);
+    const [couponDismissed, setCouponDismissed] = useState(false);
     const [showCouponSelector, setShowCouponSelector] = useState(false);
     const [slipImage, setSlipImage] = useState(null);
     const [orderNote, setOrderNote] = useState('');
@@ -106,17 +108,66 @@ export default function CartCheckoutModal({
         }
     }, [customerData, lineProfile]);
 
-    // 🌟 เลือกรหัสส่วนลดที่คุ้มที่สุดให้อัตโนมัติ (เหมือน Shopee)
+    // รีเซ็ตสถานะการปิดคูปองเมื่อเปิดหน้าตะกร้าใหม่หรือเปลี่ยนรายการสินค้า
     React.useEffect(() => {
-        if (isOpen && cart.length > 0 && !appliedCoupon) {
-            const best = getBestCouponForCart(cart, MOCK_COUPONS);
-            if (best && best.bestCoupon) {
-                setAppliedCoupon(best.bestCoupon);
-            }
+        if (!isOpen) {
+            setCouponDismissed(false);
         }
-    }, [isOpen, cart, MOCK_COUPONS, appliedCoupon]);
+    }, [isOpen]);
+
+    // 🌟 ใส่คูปองที่คุ้มที่สุดให้อัตโนมัติ (รวมคูปองส่งฟรี เก็บปลายทาง ขั้นต่ำ 300) ลูกค้าไม่ต้องกดเอง
+    React.useEffect(() => {
+        if (!isOpen || cart.length === 0) return;
+        const subtotalNow = totals?.subtotal || 0;
+        const hasProducts = cart.some(item => item.type === 'product');
+
+        // หากคูปองที่ใช้อยู่เป็น free_shipping_cod แต่ยอดลดลงต่ำกว่าขั้นต่ำ ให้ถอดออกอัตโนมัติ
+        if (appliedCoupon?.type === 'free_shipping_cod') {
+            const minReq = Number(appliedCoupon.minSpend || 0);
+            if (!hasProducts || subtotalNow < minReq) {
+                setAppliedCoupon(null);
+            }
+            return;
+        }
+
+        if (appliedCoupon || couponDismissed) return;
+
+        const best = getBestCouponForCart(cart, MOCK_COUPONS);
+        const freeCodCoupon = hasProducts
+            ? (MOCK_COUPONS || []).find(
+                c =>
+                    c &&
+                    c.type === 'free_shipping_cod' &&
+                    c.isActive !== false &&
+                    !c.isUsed &&
+                    !c.isPersonal &&
+                    !c.isBatch &&
+                    subtotalNow >= Number(c.minSpend || 0)
+            )
+            : null;
+
+        if (best && best.bestCoupon && best.discountAmount > 0) {
+            setAppliedCoupon(best.bestCoupon);
+        } else if (freeCodCoupon) {
+            setAppliedCoupon(freeCodCoupon);
+        }
+    }, [isOpen, cart, totals?.subtotal, MOCK_COUPONS, appliedCoupon, couponDismissed]);
 
     const baseTotal = totals?.subtotal || 0;
+    const memberSavings = React.useMemo(() => {
+        const toNum = (v) => (typeof v === 'number' ? v : v ? Number(String(v).replace(/[^0-9.-]+/g, '')) || 0 : 0);
+        return (cart || []).reduce((sum, item) => {
+            const qty = Number(item.qty || 1);
+            const p = Number(item.price || 0);
+            const orig = Number(item.originalPrice || 0);
+            const fallbackRetail = toNum(item['ราคาขายเต็ม'] || item['ราคาปกติ'] || item.col_6 || 0);
+            const compareOrig = orig > p ? orig : (customerData?.isApproved && fallbackRetail > p ? fallbackRetail : 0);
+            if ((item.isUsingMemberPrice || customerData?.isApproved) && compareOrig > p) {
+                return sum + (compareOrig - p) * qty;
+            }
+            return sum;
+        }, 0);
+    }, [cart, customerData?.isApproved]);
     let discountAmount = 0;
     if (appliedCoupon) {
         if (appliedCoupon.type === 'percent') {
@@ -160,6 +211,8 @@ export default function CartCheckoutModal({
                     discountAmount = 0;
                 }
             }
+        } else if (appliedCoupon.type === 'free_shipping_cod') {
+            discountAmount = 0;
         } else {
             discountAmount = Number(appliedCoupon.value) || 0;
         }
@@ -183,7 +236,11 @@ export default function CartCheckoutModal({
         }
         return feeVal;
     }, [finalPrice, omiseConfig?.codFeeType, omiseConfig?.codFeeValue, omiseConfig?.codMinFee]);
-    const activeCodFee = paymentMethod === 'cod' && isCodEligible ? calculatedCodFee : 0;
+    const isFreeCodCouponActive =
+        appliedCoupon?.type === 'free_shipping_cod' &&
+        hasPhysicalProductsInCart &&
+        baseTotal >= Number(appliedCoupon?.minSpend || 0);
+    const activeCodFee = paymentMethod === 'cod' && isCodEligible ? (isFreeCodCouponActive ? 0 : calculatedCodFee) : 0;
 
     // 💳 คำนวณแผนแบ่งจ่ายตรงกับร้าน (Store BNPL ตามวงเงินสมาชิก)
     const bnplMinOrder = Number(omiseConfig?.bnplMinOrder ?? 500);
@@ -567,6 +624,106 @@ export default function CartCheckoutModal({
                         </div>
                     ) : (
                         <>
+                            {/* 📍 ที่อยู่จัดส่งสินค้า + สาขา (ยุบกระชับสุดเมื่อกรอกครบแล้ว) */}
+                            {hasPhysicalProducts && !isEditingAddress ? (
+                                <div className="bg-white rounded-2xl px-3 py-2.5 shadow-sm border border-gray-100">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-1.5 flex-wrap text-xs font-black text-gray-900 leading-tight">
+                                                <MapPin size={13} className="text-teal-600 shrink-0" />
+                                                <span className="truncate">{deliveryInfo.name}</span>
+                                                <span className="text-[11px] font-mono text-teal-700">{deliveryInfo.phone}</span>
+                                            </div>
+                                            <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-1 pl-[18px]">
+                                                {formatStandardAddress(deliveryInfo, { includeRecipient: false })}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                            {availableBranches.length > 1 ? (
+                                                <select
+                                                    value={selectedBranch}
+                                                    onChange={e => setSelectedBranch(e.target.value)}
+                                                    className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-lg px-1.5 py-1 outline-none"
+                                                >
+                                                    {availableBranches.map(b => <option key={b} value={b}>{b}</option>)}
+                                                </select>
+                                            ) : (
+                                                <span className="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-lg px-2 py-1">
+                                                    {selectedBranch}
+                                                </span>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => setIsEditingAddress(true)}
+                                                className="text-[10px] text-gray-600 font-bold bg-gray-100 hover:bg-gray-200 px-2 py-1 rounded-lg transition-colors"
+                                            >
+                                                แก้ไข
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-3">
+                                    {hasPhysicalProducts && (
+                                        <div>
+                                            <div className="flex justify-between items-center mb-2.5">
+                                                <h3 className="text-xs font-black text-gray-800 flex items-center">
+                                                    <MapPin size={16} className="mr-1.5 text-teal-600"/> ที่อยู่จัดส่งสินค้า
+                                                </h3>
+                                            </div>
+                                            <div className="space-y-3">
+                                                <StandardAddressForm
+                                                    value={deliveryInfo}
+                                                    onChange={(next) => {
+                                                        setDeliveryInfo(next);
+                                                        if (errorMsg) setErrorMsg('');
+                                                    }}
+                                                    showRecipient={true}
+                                                    showSmartPaste={true}
+                                                    showPreview={true}
+                                                    required={true}
+                                                    compact={true}
+                                                    accentColor="teal"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const check = validateStandardAddress(deliveryInfo, { requireRecipient: true });
+                                                        if (!check.isValid) {
+                                                            setErrorMsg(check.errorMessage);
+                                                            return;
+                                                        }
+                                                        setErrorMsg('');
+                                                        setIsEditingAddress(false);
+                                                    }}
+                                                    className="w-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-black py-2.5 rounded-xl transition-all shadow-sm active:scale-[0.98]"
+                                                >
+                                                    ยืนยันที่อยู่จัดส่ง
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div className={hasPhysicalProducts ? 'pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap' : 'flex items-center justify-between gap-2 flex-wrap'}>
+                                        <span className="text-[11px] font-black text-gray-700 flex items-center shrink-0">
+                                            <Store size={14} className="mr-1.5 text-teal-600"/> สาขา:
+                                        </span>
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            {availableBranches.map(branch => (
+                                                <button 
+                                                    key={branch}
+                                                    type="button" 
+                                                    onClick={() => setSelectedBranch(branch)}
+                                                    className={`px-3 py-1 rounded-xl border font-bold text-[11px] transition-all ${selectedBranch === branch ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-2xs' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}
+                                                >
+                                                    {branch}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Cart Items */}
                             <div className="space-y-3">
                                 {cart.map(item => {
@@ -616,8 +773,132 @@ export default function CartCheckoutModal({
                                 })}
                             </div>
 
-                            {/* 🌟 แถบแนะนำบริการเสริมพิเศษ / ลงเครื่องรายครั้ง (Add-on Upsell in Cart) 🌟 */}
-                            {addToCart && (
+                            {/* 🎟️ คูปองส่วนลด (ล่างรายการสินค้าทันที) */}
+                            <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
+                                <h3 className="text-xs font-black text-gray-800 flex items-center mb-3">
+                                    <Tag size={16} className="mr-1.5 text-rose-500"/> โค้ดส่วนลด / คูปอง CRM
+                                </h3>
+                                {appliedCoupon ? (
+                                    <div className="bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-200/90 p-3.5 rounded-2xl flex justify-between items-center shadow-xs">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-10 h-10 bg-gradient-to-tr from-[#EE4D2D] to-rose-500 text-white rounded-xl flex items-center justify-center shrink-0 shadow-xs">
+                                                <Ticket size={20} />
+                                            </div>
+                                            <div>
+                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                    <span className="text-xs font-black text-rose-600">{appliedCoupon.code}</span>
+                                                    <span className="text-[9px] font-bold bg-[#EE4D2D]/10 text-[#EE4D2D] px-1.5 py-0.5 rounded border border-[#EE4D2D]/20">
+                                                        ลดอัตโนมัติ 🔥
+                                                    </span>
+                                                </div>
+                                                <p className="text-[10px] text-gray-600 font-medium line-clamp-1">{appliedCoupon.desc || appliedCoupon.name}</p>
+                                                {discountAmount > 0 && (
+                                                    <p className="text-[10px] font-black text-emerald-600 mt-0.5">
+                                                        ประหยัดทันที ฿{discountAmount.toLocaleString()}
+                                                    </p>
+                                                )}
+                                                {appliedCoupon.type === 'free_shipping_cod' && (
+                                                    <p className={`text-[10px] font-black mt-0.5 ${isFreeCodCouponActive ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                                        {isFreeCodCouponActive
+                                                            ? `🚚 ส่งฟรี + ฟรีค่าเก็บปลายทาง COD${calculatedCodFee > 0 ? ` (ประหยัด ฿${calculatedCodFee})` : ''}`
+                                                            : `สั่งซื้อเพิ่มอีก ฿${Math.max(0, Number(appliedCoupon.minSpend || 300) - baseTotal).toLocaleString()} เพื่อรับสิทธิ์ส่งฟรี COD`}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-end gap-1.5 shrink-0 ml-2">
+                                            <button 
+                                                type="button" 
+                                                onClick={() => setShowCouponSelector(true)} 
+                                                className="text-[10px] text-rose-600 font-bold bg-white px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 shadow-2xs active:scale-95 transition-all"
+                                            >
+                                                เปลี่ยนโค้ด
+                                            </button>
+                                            <button 
+                                                type="button" 
+                                                onClick={() => { setAppliedCoupon(null); setCouponDismissed(true); }} 
+                                                className="text-[9px] text-gray-400 hover:text-red-500 transition-colors"
+                                            >
+                                                ไม่ใช้โค้ด
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <button 
+                                        type="button"
+                                        onClick={() => setShowCouponSelector(true)}
+                                        className="w-full flex items-center justify-between bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 transition-colors group"
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <Percent size={18} className="text-gray-400 group-hover:text-rose-500 transition-colors" />
+                                            <span className="text-xs font-bold text-gray-600 group-hover:text-gray-800">เลือกหรือกรอกโค้ดส่วนลด</span>
+                                        </div>
+                                        <span className="text-[10px] text-rose-500 font-bold bg-rose-50 px-2 py-1 rounded-md">คุ้มกว่า!</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* 🌟 แถบแนะนำสินค้าซื้อคู่กัน (เมื่อซื้อสินค้า) หรือ บริการเสริมลงเครื่อง (เมื่อซื้อคอร์ส) 🌟 */}
+                            {addToCart && hasPhysicalProducts && !cart.some(item => item.type === 'course' || item.type === 'service' || item.isCourse) ? (
+                                (() => {
+                                    const upsellProducts = (recommendedProducts || []).filter(p => !cart.some(c => c.id === p.id)).slice(0, 10);
+                                    if (upsellProducts.length === 0) return null;
+                                    const needForFreeCod = Math.max(0, 300 - baseTotal);
+                                    return (
+                                        <div className="bg-gradient-to-br from-emerald-50/70 via-teal-50/40 to-cyan-50/50 rounded-2xl p-3.5 shadow-sm border border-teal-100">
+                                            <div className="flex items-center justify-between mb-1.5 gap-2">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <Sparkles size={15} className="text-teal-600 shrink-0" />
+                                                    <h3 className="text-xs font-black text-slate-800 truncate">
+                                                        สินค้าแนะนำซื้อคู่กัน
+                                                    </h3>
+                                                </div>
+                                                {needForFreeCod > 0 ? (
+                                                    <span className="text-[10px] text-emerald-700 font-black bg-white px-2 py-0.5 rounded-full border border-emerald-200 shadow-2xs shrink-0">
+                                                        อีก ฿{needForFreeCod.toLocaleString()} ส่งฟรี COD!
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-[10px] text-teal-700 font-bold bg-white px-2 py-0.5 rounded-full border border-teal-200 shadow-2xs shrink-0">
+                                                        ส่งฟรี COD แล้ว ✓
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex gap-2.5 overflow-x-auto pb-1 hide-scrollbar -mx-1 px-1">
+                                                {upsellProducts.map(prod => (
+                                                    <div
+                                                        key={prod.id}
+                                                        className="w-32 shrink-0 bg-white rounded-xl p-2 border border-teal-100/80 shadow-2xs flex flex-col justify-between"
+                                                    >
+                                                        <div>
+                                                            <div className="w-full aspect-square rounded-lg overflow-hidden bg-slate-50 mb-1.5 border border-slate-100 flex items-center justify-center">
+                                                                {prod.image ? (
+                                                                    <img src={prod.image} alt={prod.name} className="w-full h-full object-contain p-1 mix-blend-multiply" />
+                                                                ) : (
+                                                                    <ShoppingBag size={20} className="text-slate-300" />
+                                                                )}
+                                                            </div>
+                                                            <h4 className="text-[11px] font-bold text-slate-800 line-clamp-2 leading-tight min-h-[28px]">{prod.name}</h4>
+                                                            <div className="flex items-baseline gap-1 mt-1">
+                                                                <span className="text-xs font-black text-[#EE4D2D]">฿{Number(prod.price || 0).toLocaleString()}</span>
+                                                                {prod.isUsingMemberPrice && prod.originalPrice > prod.price && (
+                                                                    <span className="text-[9px] text-gray-400 line-through">฿{Number(prod.originalPrice).toLocaleString()}</span>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => addToCart(prod)}
+                                                            className="mt-2 w-full py-1.5 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 bg-teal-600 hover:bg-teal-700 text-white shadow-xs active:scale-95 transition-all"
+                                                        >
+                                                            <Plus size={11} strokeWidth={3} /> เพิ่ม
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    );
+                                })()
+                            ) : addToCart && (
                                 <div className="bg-gradient-to-br from-pink-50/70 via-rose-50/40 to-purple-50/50 rounded-2xl p-3.5 shadow-sm border border-pink-100">
                                     <div className="flex items-center justify-between mb-1.5">
                                         <div className="flex items-center gap-1.5">
@@ -702,145 +983,6 @@ export default function CartCheckoutModal({
                                 </div>
                             )}
 
-                            {/* Delivery Info for Products (Standardized Shipping Form) */}
-                            {hasPhysicalProducts && (
-                                <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-                                    <div className="flex justify-between items-center mb-3">
-                                        <h3 className="text-xs font-black text-gray-800 flex items-center">
-                                            <MapPin size={16} className="mr-1.5 text-teal-600"/> ที่อยู่จัดส่งสินค้า
-                                        </h3>
-                                        {!isEditingAddress && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsEditingAddress(true)}
-                                                className="text-[10px] text-teal-700 font-bold bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200 hover:bg-teal-100 transition-colors"
-                                            >
-                                                แก้ไขที่อยู่
-                                            </button>
-                                        )}
-                                    </div>
-                                    
-                                    {isEditingAddress ? (
-                                        <div className="space-y-3">
-                                            <StandardAddressForm
-                                                value={deliveryInfo}
-                                                onChange={(next) => {
-                                                    setDeliveryInfo(next);
-                                                    if (errorMsg) setErrorMsg('');
-                                                }}
-                                                showRecipient={true}
-                                                showSmartPaste={true}
-                                                showPreview={true}
-                                                required={true}
-                                                compact={true}
-                                                accentColor="teal"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const check = validateStandardAddress(deliveryInfo, { requireRecipient: true });
-                                                    if (!check.isValid) {
-                                                        setErrorMsg(check.errorMessage);
-                                                        return;
-                                                    }
-                                                    setErrorMsg('');
-                                                    setIsEditingAddress(false);
-                                                }}
-                                                className="w-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-black py-2.5 rounded-xl transition-all shadow-sm active:scale-[0.98]"
-                                            >
-                                                ยืนยันที่อยู่จัดส่ง
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <div className="bg-teal-50/40 p-3.5 rounded-xl border border-teal-100 text-xs text-gray-700 relative overflow-hidden">
-                                            <div className="absolute left-0 top-0 w-1 h-full bg-teal-500"></div>
-                                            <div className="flex items-center justify-between font-black text-gray-900 pb-1.5 mb-1.5 border-b border-teal-100/80">
-                                                <span>{deliveryInfo.name}</span>
-                                                <span className="font-mono text-teal-700">{deliveryInfo.phone}</span>
-                                            </div>
-                                            <p className="leading-relaxed text-gray-600">
-                                                {formatStandardAddress(deliveryInfo, { includeRecipient: false })}
-                                            </p>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Coupon Section (Shopee Style Auto-Discount) */}
-                            <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-                                <h3 className="text-xs font-black text-gray-800 flex items-center mb-3">
-                                    <Tag size={16} className="mr-1.5 text-rose-500"/> โค้ดส่วนลด / คูปอง CRM
-                                </h3>
-                                {appliedCoupon ? (
-                                    <div className="bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-200/90 p-3.5 rounded-2xl flex justify-between items-center shadow-xs">
-                                        <div className="flex items-center gap-2.5">
-                                            <div className="w-10 h-10 bg-gradient-to-tr from-[#EE4D2D] to-rose-500 text-white rounded-xl flex items-center justify-center shrink-0 shadow-xs">
-                                                <Ticket size={20} />
-                                            </div>
-                                            <div>
-                                                <div className="flex items-center gap-1.5 flex-wrap">
-                                                    <span className="text-xs font-black text-rose-600">{appliedCoupon.code}</span>
-                                                    <span className="text-[9px] font-bold bg-[#EE4D2D]/10 text-[#EE4D2D] px-1.5 py-0.5 rounded border border-[#EE4D2D]/20">
-                                                        ลดอัตโนมัติ 🔥
-                                                    </span>
-                                                </div>
-                                                <p className="text-[10px] text-gray-600 font-medium line-clamp-1">{appliedCoupon.desc || appliedCoupon.name}</p>
-                                                {discountAmount > 0 && (
-                                                    <p className="text-[10px] font-black text-emerald-600 mt-0.5">
-                                                        ประหยัดทันที ฿{discountAmount.toLocaleString()}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        </div>
-                                        <div className="flex flex-col items-end gap-1.5 shrink-0 ml-2">
-                                            <button 
-                                                type="button" 
-                                                onClick={() => setShowCouponSelector(true)} 
-                                                className="text-[10px] text-rose-600 font-bold bg-white px-2.5 py-1 rounded-lg border border-rose-200 hover:bg-rose-50 shadow-2xs active:scale-95 transition-all"
-                                            >
-                                                เปลี่ยนโค้ด
-                                            </button>
-                                            <button 
-                                                type="button" 
-                                                onClick={() => setAppliedCoupon(null)} 
-                                                className="text-[9px] text-gray-400 hover:text-red-500 transition-colors"
-                                            >
-                                                ไม่ใช้โค้ด
-                                            </button>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <button 
-                                        type="button"
-                                        onClick={() => setShowCouponSelector(true)}
-                                        className="w-full flex items-center justify-between bg-gray-50 hover:bg-gray-100 border border-gray-200 rounded-xl px-4 py-3 transition-colors group"
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <Percent size={18} className="text-gray-400 group-hover:text-rose-500 transition-colors" />
-                                            <span className="text-xs font-bold text-gray-600 group-hover:text-gray-800">เลือกหรือกรอกโค้ดส่วนลด</span>
-                                        </div>
-                                        <span className="text-[10px] text-rose-500 font-bold bg-rose-50 px-2 py-1 rounded-md">คุ้มกว่า!</span>
-                                    </button>
-                                )}
-                            </div>
-
-                            {/* Branch Selection */}
-                            <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
-                                <h3 className="text-xs font-black text-gray-800 flex items-center mb-3"><Store size={16} className="mr-1.5 text-teal-600"/> สาขาที่รับบริการ/รับสินค้า</h3>
-                                <div className="grid grid-cols-2 gap-3">
-                                    {availableBranches.map(branch => (
-                                        <button 
-                                            key={branch}
-                                            type="button" 
-                                            onClick={() => setSelectedBranch(branch)}
-                                            className={`p-3 rounded-xl border font-bold text-xs transition-all ${selectedBranch === branch ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm' : 'border-gray-200 text-gray-500 hover:border-teal-300'}`}
-                                        >
-                                            {branch}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
                             {/* Order Note */}
                             <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
                                 <h3 className="text-xs font-black text-gray-800 mb-2">หมายเหตุถึงร้านค้า (ตัวเลือก)</h3>
@@ -896,7 +1038,12 @@ export default function CartCheckoutModal({
                                     {isCodEligible && (
                                     <button type="button" onClick={() => setPaymentMethod('cod')} className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all ${paymentMethod === 'cod' ? 'bg-orange-50 border-orange-500 text-orange-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-orange-300'}`}>
                                         <Truck size={20} className={paymentMethod === 'cod' ? 'text-orange-600' : 'text-gray-400'} />
-                                        <span className="text-[9px] font-bold text-center leading-tight">เก็บปลายทาง<br/>(COD{calculatedCodFee > 0 ? ` +฿${calculatedCodFee}` : ''})</span>
+                                        <span className="text-[9px] font-bold text-center leading-tight">
+                                            เก็บปลายทาง<br/>
+                                            {isFreeCodCouponActive
+                                                ? <span className="text-emerald-600 font-black">(ฟรี COD!)</span>
+                                                : `(COD${calculatedCodFee > 0 ? ` +฿${calculatedCodFee}` : ''})`}
+                                        </span>
                                     </button>
                                     )}
 
@@ -1248,6 +1395,15 @@ export default function CartCheckoutModal({
                                     ฿{baseTotal.toLocaleString()}
                                 </span>
                             </div>
+                            {memberSavings > 0 && (
+                                <div className="flex justify-between items-center text-amber-900 bg-gradient-to-r from-amber-50 to-yellow-50 px-2.5 py-1.5 rounded-xl border border-amber-200/90">
+                                    <div className="flex items-center gap-1.5">
+                                        <Sparkles size={14} className="text-amber-500 shrink-0" />
+                                        <span className="text-[11px] font-black">ได้รับสิทธิ์ส่วนลดสมาชิก VIP แล้ว</span>
+                                    </div>
+                                    <span className="text-xs font-black text-emerald-600">ประหยัด ฿{memberSavings.toLocaleString()}</span>
+                                </div>
+                            )}
                             {discountAmount > 0 && (
                                 <div className="flex justify-between items-center text-[#EE4D2D] bg-[#EE4D2D]/5 px-2.5 py-1.5 rounded-xl border border-[#EE4D2D]/20">
                                     <div className="flex items-center gap-1.5">
@@ -1255,6 +1411,18 @@ export default function CartCheckoutModal({
                                         <span className="text-[11px] font-black text-[#EE4D2D]">โค้ดลดอัตโนมัติ ({appliedCoupon?.code})</span>
                                     </div>
                                     <span className="text-xs font-black text-[#EE4D2D]">-฿{discountAmount.toLocaleString()}</span>
+                                </div>
+                            )}
+                            {isFreeCodCouponActive && paymentMethod === 'cod' && (
+                                <div className="flex justify-between items-center text-emerald-800 bg-emerald-50 px-2.5 py-1.5 rounded-xl border border-emerald-200">
+                                    <div className="flex items-center gap-1.5">
+                                        <Truck size={14} className="text-emerald-600" />
+                                        <span className="text-[11px] font-black">ใช้โค้ดส่งฟรี COD ({appliedCoupon?.code})</span>
+                                    </div>
+                                    <span className="text-xs font-black text-emerald-700">
+                                        {calculatedCodFee > 0 && <span className="line-through text-gray-400 mr-1 font-normal">฿{calculatedCodFee}</span>}
+                                        ฟรี ฿0
+                                    </span>
                                 </div>
                             )}
                             {activeCodFee > 0 && (
@@ -1275,9 +1443,9 @@ export default function CartCheckoutModal({
                                                 ? `ชำระงวดแรกวันนี้ (ผ่อน ${bnplPlan.terms} งวด)`
                                                 : 'ยอดชำระสุทธิ'}
                                     </span>
-                                    {discountAmount > 0 && (
+                                    {(discountAmount + memberSavings + (isFreeCodCouponActive && paymentMethod === 'cod' ? calculatedCodFee : 0)) > 0 && (
                                         <span className="text-[10px] font-black text-emerald-600 flex items-center gap-0.5 mt-0.5">
-                                            <Sparkles size={11} className="text-emerald-500" /> ประหยัดทันที ฿{discountAmount.toLocaleString()}
+                                            <Sparkles size={11} className="text-emerald-500" /> ประหยัดรวม ฿{(discountAmount + memberSavings + (isFreeCodCouponActive && paymentMethod === 'cod' ? calculatedCodFee : 0)).toLocaleString()}
                                         </span>
                                     )}
                                 </div>
@@ -1287,12 +1455,22 @@ export default function CartCheckoutModal({
                         <button 
                             onClick={handleSubmit} 
                             disabled={isSubmitting}
-                            className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-70 disabled:scale-100 text-white font-black text-sm py-4 rounded-2xl shadow-lg shadow-teal-500/30 active:scale-[0.98] transition-all flex items-center justify-center space-x-2"
+                            className="w-full bg-gradient-to-r from-[#FF6B2B] via-[#EE4D2D] to-[#E5391B] hover:from-[#FF5719] hover:to-[#D93215] disabled:opacity-70 disabled:scale-100 text-white font-black text-sm py-4 rounded-2xl shadow-lg shadow-orange-500/30 active:scale-[0.98] transition-all flex items-center justify-center space-x-2"
                         >
                             {isSubmitting ? (
                                 <><Loader2 size={18} className="animate-spin" /> <span>กำลังดำเนินการ...</span></>
+                            ) : finalPrice === 0 ? (
+                                <span>ยืนยันรับสิทธิ์ทันที (ฟรี)</span>
+                            ) : appliedCoupon && (discountAmount > 0 || isFreeCodCouponActive) ? (
+                                <><Ticket size={17} className="shrink-0" /> <span>{memberSavings > 0 ? 'ซื้อโดยใช้โค้ด (ราคาสมาชิก)' : 'ซื้อโดยใช้โค้ด'}</span></>
+                            ) : memberSavings > 0 ? (
+                                <><Sparkles size={17} className="shrink-0 text-yellow-200" /> <span>สั่งซื้อราคาสมาชิก</span></>
+                            ) : paymentMethod === 'store_bnpl' ? (
+                                <><Wallet size={17} className="shrink-0" /> <span>ยืนยันแบ่งจ่ายร้าน ({bnplPlan.terms} งวด)</span></>
+                            ) : paymentMethod === 'cod' ? (
+                                <><Truck size={17} className="shrink-0" /> <span>สั่งซื้อเก็บเงินปลายทาง (COD)</span></>
                             ) : (
-                                <span>{finalPrice === 0 ? 'ยืนยันรับสิทธิ์ทันที (ฟรี)' : 'ยืนยันการสั่งซื้อ'}</span>
+                                <span>ยืนยันการสั่งซื้อ</span>
                             )}
                         </button>
                     </div>
@@ -1308,6 +1486,18 @@ export default function CartCheckoutModal({
                     const cleanCode = String(code || '').trim().toUpperCase();
                     const found = (MOCK_COUPONS || []).find(c => String(c.code || '').trim().toUpperCase() === cleanCode);
                     if (found) {
+                        const minSpendReq = Number(found.minSpend || 0);
+                        if (minSpendReq > 0 && baseTotal < minSpendReq) {
+                            alert(`คูปอง ${found.code} ใช้ได้เมื่อยอดสั่งซื้อขั้นต่ำ ฿${minSpendReq.toLocaleString()} (ยอดปัจจุบัน ฿${baseTotal.toLocaleString()})`);
+                            return;
+                        }
+                        if (found.type === 'free_shipping_cod') {
+                            if (!hasPhysicalProductsInCart) {
+                                alert('คูปองส่งฟรี เก็บปลายทาง ใช้ได้กับรายการสินค้าจัดส่งเท่านั้น');
+                                return;
+                            }
+                            if (isCodEligible) setPaymentMethod('cod');
+                        }
                         if (found.type === 'course_percent' || found.type === 'course_fixed') {
                             const scope = found.scope || (found.targetCategory ? 'category' : (found.posItemName === 'ทุกคอร์ส' || !found.posItemName ? 'all_courses' : 'specific'));
                             if (scope === 'specific') {
@@ -1340,6 +1530,7 @@ export default function CartCheckoutModal({
                             }
                         }
                         setAppliedCoupon(found);
+                        setCouponDismissed(false);
                         setShowCouponSelector(false);
                         setErrorMsg('');
                     } else {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, HeartPulse, ShoppingBag, Loader2, Minus, Plus, ShoppingCart, FileText, CreditCard, Hourglass, Sparkles, Check, Zap, Flame, Ticket } from 'lucide-react';
+import { X, HeartPulse, ShoppingBag, Loader2, Minus, Plus, ShoppingCart, FileText, CreditCard, Hourglass, Sparkles, Check, Zap, Flame, Ticket, Share2 } from 'lucide-react';
 import { ProductImage } from '../ui/ProductImage';
 import { MACHINE_TREATMENT_ADDONS } from '../../data/machineAddons';
 import { getBestCouponForItem } from '../../utils/couponUtils';
@@ -24,15 +24,308 @@ export default function ProductDetailModal({
     const [selectedAddonQuantities, setSelectedAddonQuantities] = useState({});
     const [selectedProgramLetter, setSelectedProgramLetter] = useState('A');
     const [selectedProgramTierIndex, setSelectedProgramTierIndex] = useState(0);
+    const [shareCopied, setShareCopied] = useState(false);
+    const [showShareSheet, setShowShareSheet] = useState(false);
 
     useEffect(() => {
         setSelectedPromoIndex(0);
         setSelectedAddonQuantities({});
         setSelectedProgramLetter('A');
         setSelectedProgramTierIndex(0);
+        setShareCopied(false);
+        setShowShareSheet(false);
     }, [selectedProduct?.id]);
 
     if (!selectedProduct || isCartOpen) return null;
+
+    const getShareMeta = () => {
+        const displayName = String(
+            selectedProduct.name || selectedProduct["ชื่อสินค้า"] || selectedProduct["ชื่อคอส"] || selectedProduct.col_2 || selectedProduct.col_4 || 'สินค้า Iris Clinic'
+        ).trim();
+        const priceNum = Number(selectedProduct.price || 0);
+        const origNum = Number(selectedProduct.originalPrice || 0);
+        const descText = String(selectedProduct.desc || selectedProduct.description || '').replace(/<[^>]+>/g, '').trim().slice(0, 90);
+        const rawImg = (Array.isArray(selectedProduct.images) && selectedProduct.images[0]) || selectedProduct.image || '';
+        const heroImgUrl = typeof rawImg === 'string' && rawImg.startsWith('https://')
+            ? rawImg
+            : 'https://iris-clinic-app.web.app/help/shopping-guide-steps.jpg';
+        const liffUrl = `https://liff.line.me/1657901378-jqDBnplK?page=shop&productId=${encodeURIComponent(String(selectedProduct.id || ''))}`;
+        const shareUrl = `https://iris-clinic-app.web.app/p/${encodeURIComponent(String(selectedProduct.id || ''))}`;
+        const shareText = priceNum > 0
+            ? `${displayName} (฿${priceNum.toLocaleString()}) — สั่งซื้อของแท้จาก Iris Clinic`
+            : `${displayName} — Iris Clinic`;
+        return { displayName, priceNum, origNum, descText, rawImg, heroImgUrl, shareUrl, liffUrl, shareText };
+    };
+
+    const handleCopyShareLink = async () => {
+        const { shareUrl } = getShareMeta();
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(shareUrl);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = shareUrl;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            setShareCopied(true);
+            setShowShareSheet(false);
+            setTimeout(() => setShareCopied(false), 2500);
+        } catch (err) {
+            console.warn('Copy share link failed:', err);
+        }
+    };
+
+    const handleShareToLineFlex = async () => {
+        const { displayName, priceNum, origNum, descText, heroImgUrl, liffUrl: shareUrl, shareText } = getShareMeta();
+        setShowShareSheet(false);
+        try {
+            if (
+                typeof window !== 'undefined' &&
+                window.liff &&
+                typeof window.liff.isLoggedIn === 'function' &&
+                window.liff.isLoggedIn() &&
+                typeof window.liff.isApiAvailable === 'function' &&
+                window.liff.isApiAvailable('shareTargetPicker')
+            ) {
+                const priceRowContents = [
+                    {
+                        type: 'text',
+                        text: priceNum > 0 ? `฿${priceNum.toLocaleString()}` : 'ดูราคาในแอป',
+                        weight: 'bold',
+                        size: 'xl',
+                        color: '#EE4D2D',
+                        flex: 0
+                    }
+                ];
+                if (origNum > priceNum && priceNum > 0) {
+                    priceRowContents.push({
+                        type: 'text',
+                        text: `฿${origNum.toLocaleString()}`,
+                        size: 'sm',
+                        color: '#94A3B8',
+                        decoration: 'line-through',
+                        margin: 'sm',
+                        gravity: 'bottom',
+                        flex: 0
+                    });
+                }
+
+                const bodyContents = [
+                    {
+                        type: 'text',
+                        text: selectedProduct.type === 'course' ? 'IRIS CLINIC • คอร์สดูแลผิว' : 'IRIS CLINIC • ของแท้ 100%',
+                        size: 'xxs',
+                        weight: 'bold',
+                        color: '#0D9488'
+                    },
+                    {
+                        type: 'text',
+                        text: displayName,
+                        weight: 'bold',
+                        size: 'md',
+                        color: '#1E293B',
+                        wrap: true,
+                        maxLines: 2,
+                        margin: 'xs'
+                    },
+                    {
+                        type: 'box',
+                        layout: 'baseline',
+                        margin: 'sm',
+                        contents: priceRowContents
+                    }
+                ];
+
+                if (descText) {
+                    bodyContents.push({
+                        type: 'text',
+                        text: descText,
+                        size: 'xs',
+                        color: '#64748B',
+                        wrap: true,
+                        maxLines: 2,
+                        margin: 'sm'
+                    });
+                }
+
+                if (selectedProduct.type === 'product' && priceNum >= 300) {
+                    bodyContents.push({
+                        type: 'text',
+                        text: '🚚 ส่งฟรี + ฟรีค่าเก็บเงินปลายทาง (COD)',
+                        size: 'xxs',
+                        weight: 'bold',
+                        color: '#059669',
+                        margin: 'sm'
+                    });
+                }
+
+                const flexBubble = {
+                    type: 'bubble',
+                    size: 'kilo',
+                    hero: {
+                        type: 'image',
+                        url: heroImgUrl,
+                        size: 'full',
+                        aspectRatio: '1:1',
+                        aspectMode: 'cover',
+                        action: { type: 'uri', uri: shareUrl }
+                    },
+                    body: {
+                        type: 'box',
+                        layout: 'vertical',
+                        spacing: 'xs',
+                        paddingAll: '14px',
+                        contents: bodyContents
+                    },
+                    footer: {
+                        type: 'box',
+                        layout: 'vertical',
+                        paddingAll: '12px',
+                        paddingTop: '0px',
+                        contents: [
+                            {
+                                type: 'button',
+                                style: 'primary',
+                                color: '#EE4D2D',
+                                height: 'sm',
+                                action: {
+                                    type: 'uri',
+                                    label: 'ดูรายละเอียด / สั่งซื้อเลย',
+                                    uri: shareUrl
+                                }
+                            }
+                        ]
+                    }
+                };
+
+                const res = await window.liff.shareTargetPicker([
+                    {
+                        type: 'flex',
+                        altText: shareText.slice(0, 390),
+                        contents: flexBubble
+                    }
+                ]);
+                if (res) {
+                    setShareCopied(true);
+                    setTimeout(() => setShareCopied(false), 2500);
+                }
+                return;
+            }
+        } catch (liffErr) {
+            console.warn('LIFF shareTargetPicker error:', liffErr);
+        }
+        // หากไม่ได้เปิดผ่าน LINE ให้เปิดแชร์ของเครื่องหรือคัดลอกลิงก์แทน
+        await handleShareNativeOtherApps();
+    };
+
+    const handleShareNativeOtherApps = async () => {
+        const { displayName, rawImg, shareUrl, shareText } = getShareMeta();
+        setShowShareSheet(false);
+        if (typeof navigator !== 'undefined' && navigator.share) {
+            try {
+                if (rawImg && rawImg.startsWith('https://') && navigator.canShare) {
+                    try {
+                        const resp = await fetch(rawImg);
+                        if (resp.ok) {
+                            const blob = await resp.blob();
+                            const ext = (blob.type || '').includes('png') ? 'png' : 'jpg';
+                            const imgFile = new File([blob], `iris-product.${ext}`, { type: blob.type || 'image/jpeg' });
+                            if (navigator.canShare({ files: [imgFile] })) {
+                                await navigator.share({ title: displayName, text: shareText, url: shareUrl, files: [imgFile] });
+                                return;
+                            }
+                        }
+                    } catch {
+                        // CORS or fetch failed, fall back to text+url share
+                    }
+                }
+                await navigator.share({ title: displayName, text: shareText, url: shareUrl });
+                return;
+            } catch (err) {
+                if (err?.name === 'AbortError') return;
+            }
+        }
+        await handleCopyShareLink();
+    };
+
+    const handleShareProduct = () => {
+        setShowShareSheet(true);
+    };
+
+    const renderShareSheet = () => {
+        if (!showShareSheet) return null;
+        return (
+            <div
+                className="fixed inset-0 z-[130] bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 animate-in fade-in duration-150"
+                onClick={() => setShowShareSheet(false)}
+            >
+                <div
+                    className="w-full max-w-sm bg-white rounded-3xl p-4 shadow-2xl border border-slate-100 space-y-2.5 animate-in slide-in-from-bottom-4"
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <div className="flex items-center justify-between pb-1">
+                        <span className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                            <Share2 size={16} className="text-teal-600" /> เลือกช่องทางการแชร์
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => setShowShareSheet(false)}
+                            className="w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200"
+                        >
+                            <X size={15} />
+                        </button>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleShareToLineFlex}
+                        className="w-full p-3 rounded-2xl bg-[#06C755]/10 hover:bg-[#06C755]/15 border border-[#06C755]/30 flex items-center gap-3 text-left transition-all active:scale-[0.98]"
+                    >
+                        <div className="w-10 h-10 rounded-xl bg-[#06C755] text-white flex items-center justify-center font-black text-xs shrink-0 shadow-xs">
+                            LINE
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black text-slate-900">แชร์เข้าแชท LINE (การ์ดรูปสินค้า)</div>
+                            <div className="text-[10px] text-slate-500">ส่งเป็นภาพ + ราคา + ปุ่มกดสั่งซื้อ ไม่มีลิงก์ยาวๆ</div>
+                        </div>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleShareNativeOtherApps}
+                        className="w-full p-3 rounded-2xl bg-blue-50/70 hover:bg-blue-50 border border-blue-200/80 flex items-center gap-3 text-left transition-all active:scale-[0.98]"
+                    >
+                        <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <Share2 size={18} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black text-slate-900">แชร์ไปแอปอื่น (FB / Messenger / IG ฯลฯ)</div>
+                            <div className="text-[10px] text-slate-500">เปิดหน้าต่างแชร์ของมือถือพร้อมแนบรูปสินค้า</div>
+                        </div>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleCopyShareLink}
+                        className="w-full p-3 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center gap-3 text-left transition-all active:scale-[0.98]"
+                    >
+                        <div className="w-10 h-10 rounded-xl bg-slate-700 text-white flex items-center justify-center shrink-0 shadow-xs">
+                            <FileText size={18} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black text-slate-900">คัดลอกลิงก์สินค้า</div>
+                            <div className="text-[10px] text-slate-500">คัดลอกไปวางในโพสต์ แชท หรือโน้ตได้ทันที</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        );
+    };
 
     if (selectedProduct.type === 'course') {
         const hasPrograms = Array.isArray(selectedProduct.programs) && selectedProduct.programs.length > 0;
@@ -146,7 +439,17 @@ export default function ProductDetailModal({
                             <FileText size={20} className="mr-2" /> 
                             รายละเอียดคอร์ส
                         </div>
-                        <button onClick={() => setSelectedProduct(null)} className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-colors"><X size={16} /></button>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={handleShareProduct}
+                                className={`h-8 px-2.5 rounded-full flex items-center justify-center gap-1 text-[11px] font-bold transition-all active:scale-95 ${shareCopied ? 'bg-emerald-500 text-white' : 'bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200'}`}
+                                title="แชร์ลิงก์คอร์สนี้"
+                            >
+                                {shareCopied ? <><Check size={13} strokeWidth={3} /> <span>คัดลอกแล้ว</span></> : <><Share2 size={13} /> <span>แชร์</span></>}
+                            </button>
+                            <button onClick={() => setSelectedProduct(null)} className="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-colors"><X size={16} /></button>
+                        </div>
                     </div>
                     
                     {/* 🌟 แสดงรูปภาพคอร์สโปรโมชั่นแนวตั้ง (Vertical Course Image) - ยกเว้น All-in-One A-J เพื่อให้เปิดมาเห็นตัวเลือกทันที 🌟 */}
@@ -687,6 +990,7 @@ export default function ProductDetailModal({
                         </button>
                     </div>
                 </div>
+                {renderShareSheet()}
             </div>
         );
     }
@@ -696,7 +1000,17 @@ export default function ProductDetailModal({
     return (
         <div className="fixed inset-0 bg-gray-900/80 backdrop-blur-md z-[100] flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-6 animate-in fade-in duration-200">
            <div className="bg-gray-50 w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-[32px] sm:rounded-[32px] shadow-2xl relative flex flex-col">
-               <button onClick={() => setSelectedProduct(null)} className="absolute top-4 right-4 w-8 h-8 bg-white/50 backdrop-blur rounded-full flex items-center justify-center text-gray-600 hover:bg-white/80 transition-colors z-20 shadow-sm"><X size={18} /></button>
+               <div className="absolute top-4 right-4 flex items-center gap-2 z-20">
+                   <button
+                       type="button"
+                       onClick={handleShareProduct}
+                       className={`h-8 px-2.5 backdrop-blur rounded-full flex items-center justify-center gap-1 text-[11px] font-bold transition-all shadow-sm active:scale-95 ${shareCopied ? 'bg-emerald-500 text-white' : 'bg-white/85 text-teal-700 hover:bg-white border border-teal-100'}`}
+                       title="แชร์ลิงก์สินค้านี้"
+                   >
+                       {shareCopied ? <><Check size={13} strokeWidth={3} /> <span>คัดลอกลิงก์แล้ว</span></> : <><Share2 size={13} /> <span>แชร์</span></>}
+                   </button>
+                   <button onClick={() => setSelectedProduct(null)} className="w-8 h-8 bg-white/80 backdrop-blur rounded-full flex items-center justify-center text-gray-600 hover:bg-white transition-colors shadow-sm"><X size={18} /></button>
+               </div>
                
                <div className="w-full aspect-square bg-white relative shrink-0">
                    {selectedProduct.images && selectedProduct.images.length > 1 ? (
@@ -872,12 +1186,45 @@ export default function ProductDetailModal({
                        </div>
                    )}
 
-                   <div className="grid grid-cols-2 gap-3 mt-6">
-                       <button onClick={() => { if(handleModalAddToCart()) setSelectedProduct(null); }} className="py-3.5 bg-teal-50 text-teal-600 rounded-xl font-bold text-xs hover:bg-teal-100 transition-colors border border-teal-100 flex items-center justify-center"><ShoppingCart size={16} className="mr-1.5"/> เพิ่มลงตะกร้า</button>
-                       <button onClick={handleModalBuyNow} className="py-3.5 bg-[#EE4D2D] text-white rounded-xl font-bold text-xs hover:bg-[#d64124] transition-colors shadow-md shadow-red-500/20">ซื้อเลย</button>
-                   </div>
+                   {(() => {
+                       const itemAutoDiscount = getBestCouponForItem(selectedProduct, MOCK_COUPONS);
+                       const itemPriceNum = Number(selectedProduct.price || 0);
+                       const hasFreeCodPromo =
+                           selectedProduct.type === 'product' &&
+                           itemPriceNum > 0 &&
+                           (MOCK_COUPONS || []).some(
+                               c =>
+                                   c &&
+                                   c.type === 'free_shipping_cod' &&
+                                   c.isActive !== false &&
+                                   !c.isUsed &&
+                                   !c.isPersonal &&
+                                   !c.isBatch &&
+                                   itemPriceNum >= Number(c.minSpend || 0)
+                           );
+                       const isMemberDiscounted = Boolean(
+                           selectedProduct.isUsingMemberPrice &&
+                           Number(selectedProduct.originalPrice || 0) > itemPriceNum
+                       );
+                       const hasPromoCode = Boolean(itemAutoDiscount || hasFreeCodPromo);
+                       return (
+                           <div className="grid grid-cols-2 gap-3 mt-6">
+                               <button onClick={() => { if(handleModalAddToCart()) setSelectedProduct(null); }} className="py-3.5 bg-teal-50 text-teal-600 rounded-xl font-bold text-xs hover:bg-teal-100 transition-colors border border-teal-100 flex items-center justify-center"><ShoppingCart size={16} className="mr-1.5"/> เพิ่มลงตะกร้า</button>
+                               <button onClick={handleModalBuyNow} className="py-3.5 px-2 bg-gradient-to-r from-[#FF6B2B] via-[#EE4D2D] to-[#E5391B] hover:from-[#FF5719] hover:to-[#D93215] text-white rounded-xl font-black text-xs transition-all shadow-md shadow-orange-500/25 active:scale-[0.98] flex items-center justify-center gap-1">
+                                   {hasPromoCode ? (
+                                       <><Ticket size={14} className="shrink-0" /> <span>{isMemberDiscounted ? 'ซื้อใช้โค้ด (สมาชิก)' : 'ซื้อโดยใช้โค้ด'}</span></>
+                                   ) : isMemberDiscounted ? (
+                                       <><Sparkles size={14} className="shrink-0 text-yellow-200" /> <span>สั่งซื้อราคาสมาชิก</span></>
+                                   ) : (
+                                       <span>ซื้อเลย</span>
+                                   )}
+                               </button>
+                           </div>
+                       );
+                   })()}
                </div>
            </div>
+           {renderShareSheet()}
         </div>
     );
 }

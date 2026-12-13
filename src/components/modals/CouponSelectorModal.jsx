@@ -78,6 +78,11 @@ export default function CouponSelectorModal({
                                         <div className="flex-1 min-w-0 pr-2">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <p className="font-black text-rose-600 text-sm">{cInfo.code}</p>
+                                                {cInfo.type === 'free_shipping_cod' && (
+                                                    <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded border border-emerald-200">
+                                                        🚚 ส่งฟรี COD{Number(cInfo.minSpend || 0) > 0 ? ` ขั้นต่ำ ฿${Number(cInfo.minSpend).toLocaleString()}` : ''}
+                                                    </span>
+                                                )}
                                                 {cInfo.type === 'percent' && (
                                                     <span className="text-[10px] font-bold bg-rose-50 text-rose-600 px-1.5 py-0.2 rounded border border-rose-100">
                                                         ลด {cInfo.value}% ทั้งบิล
@@ -130,6 +135,11 @@ export default function CouponSelectorModal({
                                         <div className="flex-1 min-w-0 pr-2">
                                             <div className="flex flex-wrap items-center gap-1.5">
                                                 <p className="font-black text-amber-700 text-sm">{cInfo.code}</p>
+                                                {cInfo.type === 'free_shipping_cod' && (
+                                                    <span className="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded border border-emerald-200">
+                                                        🚚 ส่งฟรี COD{Number(cInfo.minSpend || 0) > 0 ? ` ขั้นต่ำ ฿${Number(cInfo.minSpend).toLocaleString()}` : ''}
+                                                    </span>
+                                                )}
                                                 {cInfo.type === 'percent' && (
                                                     <span className="text-[10px] font-black bg-amber-200/80 text-amber-900 px-1.5 py-0.2 rounded">
                                                         ลด {cInfo.value}% ทั้งบิล

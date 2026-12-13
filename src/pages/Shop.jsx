@@ -902,7 +902,7 @@ const Shop = ({
             {/* THAIMART BANNER */}
             <div className="px-1">
                 <a 
-                    href="https://thaimart.com/sellers/%E0%B8%A8%E0%B8%B9%E0%B8%99%E0%B8%A2%E0%B9%8C%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B8%87%E0%B8%B2%E0%B8%A1%E0%B9%84%E0%B8%AD%E0%B8%A3%E0%B8%B4%E0%B8%AA%E0%B9%80%E0%B8%81%E0%B8%B2%E0%B8%B0%E0%B8%AA%E0%B8%A1%E0%B8%B8%E0%B8%A2-zM0AEw" 
+                    href="https://thaimart.com/s/ไอริสเกาะสมุยออนไลน์" 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="flex items-center justify-between rounded-[22px] p-4 shadow-sm border border-rose-200 active:scale-[0.99] transition-all duration-300"
@@ -943,6 +943,39 @@ const Shop = ({
                     </div>
                 </a>
             </div>
+
+            {/* 🚚 แบนเนอร์ ส่งฟรี • เก็บเงินปลายทาง (COD) */}
+            {shopTab === 'products' && (
+                <div className="mb-3.5 relative overflow-hidden rounded-[22px] bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-3.5 text-white shadow-lg shadow-emerald-600/20 border border-emerald-400/30">
+                    <div className="absolute -right-4 -top-6 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none" />
+                    <div className="absolute right-3 bottom-1 opacity-15 pointer-events-none">
+                        <Truck size={64} strokeWidth={1.6} />
+                    </div>
+                    <div className="relative z-10 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-inner">
+                                <Truck size={22} className="text-yellow-300 drop-shadow-sm" />
+                            </div>
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                                    <span className="bg-yellow-300 text-emerald-950 font-black text-[9px] px-2 py-0.5 rounded-full shadow-xs">
+                                        ส่งฟรีเมื่อเกิน ฿300
+                                    </span>
+                                    <span className="bg-white/20 text-white font-black text-[9px] px-2 py-0.5 rounded-full border border-white/25">
+                                        COD เก็บปลายทางได้
+                                    </span>
+                                </div>
+                                <h3 className="font-black text-sm leading-tight text-white drop-shadow-xs">
+                                    ส่งฟรีเมื่อสั่งเกิน ฿300 • เก็บเงินปลายทางได้
+                                </h3>
+                                <p className="text-[10px] text-emerald-50/95 font-medium mt-0.5 leading-snug">
+                                    ของแท้ 100% ส่งตรงจากคลินิก • สะสมแต้ม & รับส่วนลดสมาชิก VIP ทันที
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* 🌟 การ์ดโปรแกรมทรีทเม้นท์ผิวหน้า 10 โปรแกรม (A - J) All-in-One 🌟 */}
             {shopTab === 'courses' && (activeCourseCategory === 'all' || activeCourseCategory === 'facial') && (
@@ -1078,23 +1111,29 @@ const Shop = ({
                 <div className="flex gap-3 overflow-x-auto hide-scrollbar pb-3 snap-x px-1">
                     {(MOCK_COUPONS || []).filter(c => !c.code?.includes('LUCKY') && !c.isPersonal && !c.isBatch && c.isActive !== false).map((coupon, i) => {
                     const isCollected = customerData?.collectedCoupons?.includes(coupon.code);
+                    const isFreeCod = coupon.type === 'free_shipping_cod';
                     return (
-                    <div key={i} className="snap-center shrink-0 w-64 bg-gradient-to-r from-rose-400 to-orange-400 rounded-2xl p-[2px] shadow-sm relative overflow-hidden group">
+                    <div key={i} className={`snap-center shrink-0 w-64 rounded-2xl p-[2px] shadow-sm relative overflow-hidden group ${isFreeCod ? 'bg-gradient-to-r from-emerald-500 to-teal-500' : 'bg-gradient-to-r from-rose-400 to-orange-400'}`}>
                         <div className="absolute top-1/2 -left-2 -translate-y-1/2 w-4 h-4 bg-gray-100 rounded-full z-10"></div>
                         <div className="absolute top-1/2 -right-2 -translate-y-1/2 w-4 h-4 bg-gray-100 rounded-full z-10"></div>
                         
                         <div className="bg-white rounded-[14px] flex h-full">
                             <div className="flex-1 p-3 border-r-2 border-dashed border-gray-200 flex flex-col justify-center pl-4">
-                                <p className="font-black text-rose-500 text-xl leading-none mb-1">
-                                {coupon.type === 'percent' ? `${coupon.value}%` : `฿${coupon.value}`}
+                                <p className={`font-black leading-none mb-1 ${isFreeCod ? 'text-emerald-600 text-base flex items-center gap-1' : 'text-rose-500 text-xl'}`}>
+                                {isFreeCod ? <><Truck size={15} className="shrink-0" /> ส่งฟรี COD</> : coupon.type === 'percent' ? `${coupon.value}%` : `฿${coupon.value}`}
                                 </p>
                                 <p className="text-[10px] text-gray-500 font-medium leading-tight">{coupon.desc}</p>
+                                {Number(coupon.minSpend || 0) > 0 && (
+                                    <span className="mt-1 inline-block w-fit text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        ขั้นต่ำ ฿{Number(coupon.minSpend).toLocaleString()}
+                                    </span>
+                                )}
                             </div>
-                            <div className="w-20 bg-rose-50/50 flex flex-col justify-center items-center rounded-r-[14px]">
+                            <div className={`w-20 flex flex-col justify-center items-center rounded-r-[14px] ${isFreeCod ? 'bg-emerald-50/60' : 'bg-rose-50/50'}`}>
                                 <button 
                                 onClick={() => handleCollectCoupon(coupon.code)}
                                 disabled={isCollected}
-                                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold shadow-sm transition-all ${isCollected ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-rose-500 text-white hover:bg-rose-600 active:scale-95'}`}
+                                className={`px-3 py-1.5 rounded-lg text-[10px] font-bold shadow-sm transition-all ${isCollected ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : isFreeCod ? 'bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95' : 'bg-rose-500 text-white hover:bg-rose-600 active:scale-95'}`}
                                 >
                                 {isCollected ? 'เก็บแล้ว' : 'เก็บคูปอง'}
                                 </button>
@@ -1297,17 +1336,20 @@ const Shop = ({
                             
                             return (
                                 <div key={idx} onClick={() => setSelectedProduct(item)} className="bg-white border border-slate-100 rounded-2xl shadow-sm overflow-hidden flex flex-col relative transition-transform hover:-translate-y-1 hover:shadow-md cursor-pointer pb-2">
-                                    {/* Tags */}
-                                    <div className="absolute top-2 right-2 flex flex-col gap-1 z-20">
-                                        {item.isUsingMemberPrice && (
-                                            <span className="bg-teal-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-sm border border-white/50">ราคาสมาชิก</span>
-                                        )}
-                                        {item.canDiscount && item.isMemberDiscount && !item.isUsingMemberPrice && (
-                                            <span className="bg-teal-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-sm border border-white/50">MEMBER</span>
-                                        )}
-                                    </div>
+                                    {/* 🏷️ ป้ายเปอร์เซ็นต์ส่วนลดติดมุมขวาบน (ตัวสีขาว พื้นส้ม) */}
+                                    {item.isUsingMemberPrice && (() => {
+                                        const memberPct = item.originalPrice > item.price && item.originalPrice > 0
+                                            ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
+                                            : 0;
+                                        if (memberPct <= 0) return null;
+                                        return (
+                                            <span className="absolute top-0 right-0 z-20 rounded-bl-xl px-2 py-1 bg-gradient-to-br from-[#FF6B2B] via-[#EE4D2D] to-[#D9381E] text-white text-[10px] font-black leading-none tracking-tight shadow-sm">
+                                                -{memberPct}%
+                                            </span>
+                                        );
+                                    })()}
 
-                                    <div className="relative aspect-[4/3] bg-slate-50/50 p-2 border-b border-slate-50 overflow-hidden">
+                                    <div className="relative aspect-[4/3] bg-slate-50/50 px-2 pt-2 pb-6 border-b border-slate-50 overflow-hidden">
                                         {item.image ? (
                                             <img 
                                                 src={item.image} 
@@ -1334,6 +1376,23 @@ const Shop = ({
                                                 </div>
                                             );
                                         })()}
+
+                                        {/* 🚚 แถบ ส่งฟรี (เฉพาะสินค้าราคาเกิน 300) + เก็บปลายทาง กระชับครึ่งแถบมุมล่างซ้าย */}
+                                        <div className="absolute bottom-0 left-0 h-[18px] inline-flex items-stretch rounded-tr-lg select-none z-10 overflow-hidden bg-gradient-to-r from-[#ffca28] to-[#ffa000] shadow-xs">
+                                            {Number(item.price) > 300 && (
+                                                <div
+                                                    className="bg-gradient-to-r from-[#00bfa5] to-[#00a896] text-white flex items-center gap-0.5 pl-1.5 pr-2.5 h-full"
+                                                    style={{ clipPath: 'polygon(0 0, 100% 0, 88% 100%, 0 100%)' }}
+                                                >
+                                                    <Truck size={10} strokeWidth={2.6} className="text-white shrink-0" />
+                                                    <span className="text-[8.5px] font-black tracking-tight text-white leading-none whitespace-nowrap">ส่งฟรี</span>
+                                                </div>
+                                            )}
+                                            <div className="flex items-center gap-0.5 px-1.5 text-[#5c2600]">
+                                                {Number(item.price) <= 300 && <Truck size={10} strokeWidth={2.5} className="text-[#5c2600] shrink-0" />}
+                                                <span className="text-[8.5px] font-black tracking-tight leading-none whitespace-nowrap">เก็บปลายทาง</span>
+                                            </div>
+                                        </div>
                                     </div>
                                     
                                     <div className="p-3 flex flex-col flex-1 relative pr-12 pb-1">
@@ -1345,7 +1404,7 @@ const Shop = ({
                                             if (autoDiscount) {
                                                 return (
                                                     <div className="flex flex-col mt-1 text-left">
-                                                        <div className="flex items-baseline gap-1 flex-wrap">
+                                                        <div className="flex items-center gap-1 flex-wrap">
                                                             <span className="text-[#EE4D2D] font-black text-[10px]">฿</span>
                                                             <span className="text-[#EE4D2D] font-black text-base sm:text-lg leading-none">
                                                                 {autoDiscount.discountedPrice.toLocaleString()}
@@ -1367,7 +1426,7 @@ const Shop = ({
                                                 );
                                             }
                                             return (
-                                                <div className="flex items-baseline gap-0.5 mt-1 text-left flex-wrap">
+                                                <div className="flex items-center gap-0.5 mt-1 text-left flex-wrap">
                                                     <span className="text-[#EE4D2D] font-black text-[10px]">฿</span>
                                                     <span className="text-[#EE4D2D] font-black text-base leading-none">{(Number(item.price)||0).toLocaleString()}</span>
                                                     {item.originalPrice > item.price && item.originalPrice > 0 && (
@@ -1381,9 +1440,6 @@ const Shop = ({
                                             <span className="bg-amber-50 text-amber-700 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-200">
                                                 <Star size={8} className="fill-amber-400 text-amber-500" /> +{Math.floor((Number(item.price) || 0) / 100)} แต้ม
                                             </span>
-                                            <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-[#EE4D2D]/20 shadow-sm">
-                                                <ShoppingBag size={8} className="text-[#EE4D2D]" /> ผ่อน SPayLater ฿{Math.ceil((Number(item.price) || 0) / 3).toLocaleString()}/ด.
-                                            </span>
                                         </div>
 
                                         <div className="absolute bottom-1.5 right-1.5 flex flex-col gap-1.5 items-end">
@@ -1393,7 +1449,7 @@ const Shop = ({
                                             >
                                                 <div className="absolute inset-0 bg-white/20 animate-pulse pointer-events-none"></div>
                                                 <Sparkles size={10} className="relative z-10 animate-pulse" /> 
-                                                <span className="relative z-10 drop-shadow-sm">เจอที่อื่นถูกกว่า?</span>
+                                                <span className="relative z-10 drop-shadow-sm">ถูกชัวร์</span>
                                             </button>
                                             <button 
                                                 onClick={(e) => { e.stopPropagation(); handleAddToCart(item); }} 

@@ -42,9 +42,29 @@ export function getTimestampSortKey(item) {
   return String(val);
 }
 
+export function getReviewTimelineStats(item) {
+  const entries = Array.isArray(item?.timelineEntries)
+    ? item.timelineEntries.filter(
+        (s) => s && ((Array.isArray(s.photos) && s.photos.length > 0) || s.note || s.stageLabel)
+      )
+    : [];
+  const timelinePhotos = entries.reduce(
+    (sum, s) => sum + (Array.isArray(s.photos) ? s.photos.filter(Boolean).length : 0),
+    0
+  );
+  const extraPhotos =
+    (item?.beforePhoto || item?.beforeImage ? 1 : 0) +
+    (item?.afterPhoto || item?.afterImage ? 1 : 0);
+  return {
+    entries,
+    stepCount: entries.length,
+    photoCount: timelinePhotos > 0 ? timelinePhotos : extraPhotos,
+  };
+}
+
 /**
  * กรองและเรียงรีวิวจาก collection `skin_reviews` ของฝั่งแอดมิน (ตรงกับ PublicReviewsPage.jsx)
- * รองรับทั้งรีวิวผิวหน้า (Before/After) และรีวิวครีม/สินค้า (รวมรีวิวจากลูกค้า)
+ * รองรับทั้งรีวิวผิวหน้า (Before/After), ไทม์ไลน์หลายรูป และรีวิวครีม/สินค้า (รวมรีวิวจากลูกค้า)
  */
 export function filterAndSortSkinReviews(dbReviews = []) {
   return (dbReviews || [])
@@ -52,11 +72,12 @@ export function filterAndSortSkinReviews(dbReviews = []) {
       if (!r || r.isActive === false || r.consentGranted === false) return false;
       const isPublishedOrReady = r.status === 'published' || r.status === 'ready';
       if (!isPublishedOrReady) return false;
-      const hasPhoto = Boolean(
-        r.beforePhoto || r.afterPhoto || r.beforeImage || r.afterImage || r.image || r.coverImage
-      );
+      const { stepCount, photoCount } = getReviewTimelineStats(r);
+      const hasPhoto =
+        photoCount > 0 ||
+        Boolean(r.beforePhoto || r.afterPhoto || r.beforeImage || r.afterImage || r.image || r.coverImage);
       const hasCreamText = isCreamReview(r) && Boolean(String(r.notes || r.headline || '').trim());
-      return hasPhoto || hasCreamText;
+      return hasPhoto || stepCount > 0 || hasCreamText;
     })
     .sort((a, b) => getTimestampSortKey(b).localeCompare(getTimestampSortKey(a)));
 }
@@ -89,8 +110,9 @@ export function hasInAppContent(item) {
   if (!item) return false;
   const body = String(item.content || item.body || item.notes || '').trim();
   const hasSections = Array.isArray(item.sections) && item.sections.length > 0;
+  const hasTimeline = Array.isArray(item.timelineEntries) && item.timelineEntries.length > 0;
   const hasPhotos = Boolean(
     item.beforePhoto || item.afterPhoto || item.beforeImage || item.afterImage || item.image || item.coverImage
   );
-  return body.length > 0 || hasSections || hasPhotos;
+  return body.length > 0 || hasSections || hasTimeline || hasPhotos;
 }

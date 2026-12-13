@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Star, Camera, Loader2, CheckCircle2, Sparkles, Upload } from 'lucide-react';
+import { X, Star, Camera, Loader2, CheckCircle2, Sparkles, Upload, Plus, Trash2, Clock } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import { addDoc } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -30,6 +30,7 @@ export default function WriteCreamReviewModal({
   const [notes, setNotes] = useState('');
   const [beforePhoto, setBeforePhoto] = useState('');
   const [afterPhoto, setAfterPhoto] = useState('');
+  const [timelineEntries, setTimelineEntries] = useState([]);
   const [uploadingSlot, setUploadingSlot] = useState('');
   const [consentGranted, setConsentGranted] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,6 +44,7 @@ export default function WriteCreamReviewModal({
       setNotes('');
       setBeforePhoto('');
       setAfterPhoto('');
+      setTimelineEntries([]);
       setUploadingSlot('');
       setConsentGranted(true);
       setIsSubmitting(false);
@@ -78,6 +80,57 @@ export default function WriteCreamReviewModal({
     }
   };
 
+  const addTimelineStep = () => {
+    setTimelineEntries((prev) => {
+      const nextNum = prev.length + 1;
+      return [
+        ...prev,
+        {
+          id: `cust_step_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          stageLabel: nextNum === 1 ? 'ก่อนเริ่มใช้' : `หลังใช้สัปดาห์ที่ ${nextNum}`,
+          date: '',
+          note: '',
+          photos: [],
+        },
+      ];
+    });
+  };
+
+  const handleUploadTimelinePhotos = async (e, stepIdx) => {
+    const files = Array.from(e.target.files || []).slice(0, 6);
+    if (!files.length) return;
+    setUploadingSlot(`tl_${stepIdx}`);
+    try {
+      const urls = [];
+      for (const file of files) {
+        const compressed = await imageCompression(file, {
+          maxSizeMB: 0.6,
+          maxWidthOrHeight: 1200,
+          useWebWorker: true,
+        });
+        const fileRef = storageRef(
+          storage,
+          `skin_reviews/customer_tl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`
+        );
+        await uploadBytes(fileRef, compressed, { contentType: 'image/jpeg' });
+        urls.push(await getDownloadURL(fileRef));
+      }
+      if (urls.length > 0) {
+        setTimelineEntries((prev) =>
+          prev.map((step, i) =>
+            i === stepIdx ? { ...step, photos: [...(step.photos || []), ...urls] } : step
+          )
+        );
+      }
+    } catch (err) {
+      console.error('Timeline photo upload error:', err);
+      showToast?.('อัปโหลดรูปไทม์ไลน์ไม่สำเร็จ กรุณาลองใหม่', 'error');
+    } finally {
+      setUploadingSlot('');
+      e.target.value = '';
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!notes.trim()) {
@@ -95,6 +148,20 @@ export default function WriteCreamReviewModal({
         ? rawCustomerName.split(/\s+/)[0]
         : 'ลูกค้า Iris Clinic';
 
+      const cleanedTimeline = (timelineEntries || [])
+        .map((s, idx) => ({
+          id: s.id || `step_${idx + 1}`,
+          stageLabel: String(s.stageLabel || '').trim() || `ช่วงที่ ${idx + 1}`,
+          date: String(s.date || '').trim(),
+          note: String(s.note || '').trim(),
+          photos: Array.isArray(s.photos) ? s.photos.filter(Boolean) : [],
+        }))
+        .filter((s) => s.photos.length > 0 || s.note || s.date);
+      const allTlPhotos = cleanedTimeline.flatMap((s) => s.photos);
+      const resolvedBefore = beforePhoto || allTlPhotos[0] || '';
+      const resolvedAfter =
+        afterPhoto || (allTlPhotos.length > 1 ? allTlPhotos[allTlPhotos.length - 1] : '');
+
       await addDoc(getAppCollection('skin_reviews'), {
         category: 'cream',
         reviewType: 'cream',
@@ -109,9 +176,10 @@ export default function WriteCreamReviewModal({
         headline: headline.trim() || `รีวิวการใช้ ${prodName}`,
         notes: notes.trim(),
         rating: Number(rating) || 5,
-        sessionLabel: usageDuration.trim() || `รีวิว ${rating} ดาว`,
-        beforePhoto: beforePhoto || '',
-        afterPhoto: afterPhoto || '',
+        sessionLabel: usageDuration.trim() || (cleanedTimeline.length > 0 ? `ไทม์ไลน์ ${cleanedTimeline.length} ช่วงเวลา` : `รีวิว ${rating} ดาว`),
+        beforePhoto: resolvedBefore,
+        afterPhoto: resolvedAfter,
+        timelineEntries: cleanedTimeline,
         consentGranted: Boolean(consentGranted),
         status: 'ready',
         createdBy: 'ลูกค้า (ผ่านแอป LIFF)',
@@ -298,6 +366,121 @@ export default function WriteCreamReviewModal({
                 </label>
               ))}
             </div>
+          </div>
+
+          {/* Optional Detailed Timeline (Multiple Photos per Stage) */}
+          <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-black text-indigo-900 flex items-center gap-1">
+                  <Clock size={12} className="text-indigo-600" />
+                  <span>เพิ่มไทม์ไลน์ &amp; รูปหลายช่วงเวลา (ไม่บังคับ)</span>
+                </p>
+                <p className="text-[9px] text-indigo-600/80">
+                  เช่น ก่อนใช้ → สัปดาห์ที่ 2 → 1 เดือน แนบได้หลายรูปต่อช่วง
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addTimelineStep}
+                className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <Plus size={11} /> เพิ่มช่วงเวลา
+              </button>
+            </div>
+
+            {timelineEntries.length > 0 && (
+              <div className="space-y-2">
+                {timelineEntries.map((step, sIdx) => (
+                  <div key={step.id} className="bg-white rounded-xl border border-indigo-100 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">
+                        ช่วงที่ {sIdx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTimelineEntries((prev) => prev.filter((_, i) => i !== sIdx))}
+                        className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={step.stageLabel}
+                        onChange={(e) =>
+                          setTimelineEntries((prev) =>
+                            prev.map((s, i) => (i === sIdx ? { ...s, stageLabel: e.target.value } : s))
+                          )
+                        }
+                        placeholder="เช่น สัปดาห์ที่ 2"
+                        className="px-2.5 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-[11px] font-bold"
+                      />
+                      <input
+                        type="text"
+                        value={step.date}
+                        onChange={(e) =>
+                          setTimelineEntries((prev) =>
+                            prev.map((s, i) => (i === sIdx ? { ...s, date: e.target.value } : s))
+                          )
+                        }
+                        placeholder="วันที่ (ไม่บังคับ)"
+                        className="px-2.5 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-[11px]"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={step.note}
+                      onChange={(e) =>
+                        setTimelineEntries((prev) =>
+                          prev.map((s, i) => (i === sIdx ? { ...s, note: e.target.value } : s))
+                        )
+                      }
+                      placeholder="อธิบายผลลัพธ์ในช่วงเวลานี้..."
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-[11px]"
+                    />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(step.photos || []).map((u, pIdx) => (
+                        <div key={pIdx} className="relative w-14 h-14 rounded-lg overflow-hidden border border-gray-200">
+                          <img src={u} alt="" className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTimelineEntries((prev) =>
+                                prev.map((s, i) =>
+                                  i === sIdx ? { ...s, photos: s.photos.filter((_, pi) => pi !== pIdx) } : s
+                                )
+                              )
+                            }
+                            className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X size={9} />
+                          </button>
+                        </div>
+                      ))}
+                      <label className="w-14 h-14 rounded-lg border-2 border-dashed border-indigo-300 bg-indigo-50/50 flex flex-col items-center justify-center text-indigo-600 cursor-pointer">
+                        {uploadingSlot === `tl_${sIdx}` ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <>
+                            <Plus size={14} />
+                            <span className="text-[8px] font-bold">เพิ่มรูป</span>
+                          </>
+                        )}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => handleUploadTimelinePhotos(e, sIdx)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Consent */}

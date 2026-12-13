@@ -16,6 +16,7 @@ import {
   mergeAndSortKnowledgeArticles,
   getReviewCategoryLabel,
   getArticleCategoryMeta,
+  getReviewTimelineStats,
   isCreamReview,
   normalizeExternalUrl,
   hasInAppContent,
@@ -71,6 +72,7 @@ export default function ReviewArticleSection({
     const title = rev.headline || rev.title || rev.productName || rev.courseName || (isCream ? 'รีวิวผลิตภัณฑ์ไอริส' : 'รีวิวผลลัพธ์การดูแลผิวหน้า');
     const productOrCourse = rev.productName || rev.courseName || '';
     const rating = rev.rating ? Math.min(5, Math.max(1, Number(rev.rating))) : 0;
+    const tlStats = getReviewTimelineStats(rev);
     const branchText = rev.branch
       ? `สาขา${String(rev.branch).replace(/^สาขา/, '')}`
       : rev.source === 'customer_order'
@@ -150,6 +152,14 @@ export default function ReviewArticleSection({
               <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-2">
                 {rev.notes || rev.summary}
               </p>
+            )}
+            {tlStats.stepCount > 0 && (
+              <div className="mt-1.5 inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 border border-indigo-100 text-[9px] font-black px-2 py-0.5 rounded-full">
+                <Clock size={9} />
+                <span>
+                  ไทม์ไลน์ {tlStats.stepCount} ช่วงเวลา{tlStats.photoCount > 0 ? ` • ${tlStats.photoCount} รูป` : ''}
+                </span>
+              </div>
             )}
           </div>
 

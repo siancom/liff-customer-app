@@ -11,6 +11,7 @@ import {
   Sparkles,
   Camera,
   ChevronRight,
+  ChevronLeft,
   Leaf,
   ShieldAlert,
   Search,
@@ -23,6 +24,7 @@ import {
   mergeAndSortKnowledgeArticles,
   getReviewCategoryLabel,
   getArticleCategoryMeta,
+  getReviewTimelineStats,
   isCreamReview,
   normalizeExternalUrl,
   hasInAppContent,
@@ -42,6 +44,7 @@ export default function ReviewArticleModal({
   const [selectedReviewCat, setSelectedReviewCat] = useState('all');
   const [selectedArticleCat, setSelectedArticleCat] = useState('all');
   const [articleSearch, setArticleSearch] = useState('');
+  const [lightboxState, setLightboxState] = useState(null); // { photos: [{ url, caption }], index: 0 }
 
   useEffect(() => {
     if (isOpen) {
@@ -55,6 +58,7 @@ export default function ReviewArticleModal({
       }
       setSelectedArticleCat('all');
       setArticleSearch('');
+      setLightboxState(null);
     }
   }, [isOpen, initialSelectedItem, initialBrowseTab]);
 
@@ -123,6 +127,35 @@ export default function ReviewArticleModal({
       .filter(Boolean);
     const herbsHighlight = Array.isArray(item.herbsHighlight) ? item.herbsHighlight : [];
     const tags = Array.isArray(item.tags) ? item.tags : [];
+    const tlStats = isReview ? getReviewTimelineStats(item) : { entries: [], stepCount: 0, photoCount: 0 };
+
+    // รวมรูปทั้งหมดในเคสนี้เพื่อกดซูมเลื่อนดูได้ทุกภาพใน Lightbox
+    const allGalleryPhotos = (() => {
+      if (!isReview) return [];
+      const arr = [];
+      const seen = new Set();
+      const pushUnique = (url, caption) => {
+        if (!url || seen.has(url)) return;
+        seen.add(url);
+        arr.push({ url, caption });
+      };
+      if (beforeImg) pushUnique(beforeImg, `BEFORE${item.beforeDate ? ` (${item.beforeDate})` : ''}`);
+      if (afterImg) pushUnique(afterImg, `AFTER${item.afterDate ? ` (${item.afterDate})` : ''}`);
+      tlStats.entries.forEach((step, sIdx) => {
+        (step.photos || []).forEach((u) =>
+          pushUnique(u, `${step.stageLabel || `ช่วงที่ ${sIdx + 1}`}${step.date ? ` • ${step.date}` : ''}`)
+        );
+      });
+      return arr;
+    })();
+
+    const openPhotoLightbox = (url) => {
+      const idx = allGalleryPhotos.findIndex((p) => p.url === url);
+      setLightboxState({
+        photos: allGalleryPhotos.length > 0 ? allGalleryPhotos : [{ url, caption: title }],
+        index: idx >= 0 ? idx : 0,
+      });
+    };
 
     return (
       <div
@@ -167,7 +200,10 @@ export default function ReviewArticleModal({
             {isReview && hasBeforeAfter ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 bg-stone-100 p-2">
                 {beforeImg && (
-                  <div className="relative rounded-2xl overflow-hidden bg-white">
+                  <div
+                    onClick={() => openPhotoLightbox(beforeImg)}
+                    className="relative rounded-2xl overflow-hidden bg-white cursor-zoom-in"
+                  >
                     <img
                       src={beforeImg}
                       alt="Before"
@@ -179,7 +215,10 @@ export default function ReviewArticleModal({
                   </div>
                 )}
                 {afterImg && (
-                  <div className="relative rounded-2xl overflow-hidden bg-white">
+                  <div
+                    onClick={() => openPhotoLightbox(afterImg)}
+                    className="relative rounded-2xl overflow-hidden bg-white cursor-zoom-in"
+                  >
                     <img
                       src={afterImg}
                       alt="After"
@@ -382,6 +421,84 @@ export default function ReviewArticleModal({
                 </div>
               )}
 
+              {/* Review Progress Timeline (Multi-Photo & Milestones) */}
+              {isReview && tlStats.entries.length > 0 && (
+                <div className="space-y-3 pt-1">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-black text-gray-900 flex items-center gap-1.5">
+                      <Clock size={14} className="text-indigo-600" />
+                      <span>ไทม์ไลน์พัฒนาการ ({tlStats.stepCount} ช่วงเวลา)</span>
+                    </h3>
+                    <span className="text-[10px] font-bold text-gray-400">
+                      แตะที่รูปเพื่อขยายดูเต็มจอ
+                    </span>
+                  </div>
+
+                  <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-gradient-to-b before:from-indigo-400 before:via-teal-400 before:to-emerald-500">
+                    {tlStats.entries.map((step, sIdx) => {
+                      const stepPhotos = Array.isArray(step.photos) ? step.photos.filter(Boolean) : [];
+                      return (
+                        <div key={step.id || sIdx} className="relative">
+                          {/* Milestone Dot */}
+                          <span className="absolute -left-5 top-1 w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-black flex items-center justify-center ring-4 ring-white shadow-xs">
+                            {sIdx + 1}
+                          </span>
+
+                          <div className="bg-gray-50/90 border border-gray-100 rounded-2xl p-3.5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <span className="text-xs font-black text-gray-900">
+                                {step.stageLabel || `ช่วงที่ ${sIdx + 1}`}
+                              </span>
+                              {step.date && (
+                                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full">
+                                  {step.date}
+                                </span>
+                              )}
+                            </div>
+
+                            {step.note && (
+                              <p className="text-[11px] text-gray-600 leading-relaxed whitespace-pre-line">
+                                {step.note}
+                              </p>
+                            )}
+
+                            {stepPhotos.length > 0 && (
+                              <div
+                                className={`grid gap-1.5 pt-0.5 ${
+                                  stepPhotos.length === 1
+                                    ? 'grid-cols-1'
+                                    : stepPhotos.length === 2
+                                    ? 'grid-cols-2'
+                                    : 'grid-cols-3'
+                                }`}
+                              >
+                                {stepPhotos.map((u, pIdx) => (
+                                  <button
+                                    key={pIdx}
+                                    type="button"
+                                    onClick={() => openPhotoLightbox(u)}
+                                    className={`relative rounded-xl overflow-hidden bg-white border border-gray-200/70 cursor-zoom-in active:scale-95 transition-transform ${
+                                      stepPhotos.length === 1 ? 'aspect-[16/10]' : 'aspect-square'
+                                    }`}
+                                  >
+                                    <img
+                                      src={u}
+                                      alt={step.stageLabel || `รูปที่ ${pIdx + 1}`}
+                                      className="w-full h-full object-cover"
+                                      loading="lazy"
+                                    />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Review Disclaimer */}
               {isReview && (
                 <p className="text-[10px] text-gray-400 leading-relaxed pt-1">
@@ -421,6 +538,74 @@ export default function ReviewArticleModal({
             )}
           </div>
         </div>
+
+        {/* Fullscreen Photo Lightbox */}
+        {lightboxState && lightboxState.photos?.[lightboxState.index] && (
+          <div
+            className="fixed inset-0 z-[300] bg-black/95 flex flex-col items-center justify-center p-4 animate-in fade-in duration-150"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxState(null);
+            }}
+          >
+            <div className="w-full max-w-lg flex items-center justify-between text-white mb-3 px-1">
+              <div className="min-w-0">
+                <p className="text-xs font-black truncate">
+                  {lightboxState.photos[lightboxState.index].caption || title}
+                </p>
+                <p className="text-[10px] text-white/60">
+                  รูปที่ {lightboxState.index + 1} / {lightboxState.photos.length}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxState(null)}
+                className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div
+              className="relative w-full max-w-lg flex items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={lightboxState.photos[lightboxState.index].url}
+                alt=""
+                className="max-h-[75vh] w-auto max-w-full rounded-2xl object-contain shadow-2xl"
+              />
+              {lightboxState.photos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxState((prev) => ({
+                        ...prev,
+                        index: (prev.index - 1 + prev.photos.length) % prev.photos.length,
+                      }))
+                    }
+                    className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLightboxState((prev) => ({
+                        ...prev,
+                        index: (prev.index + 1) % prev.photos.length,
+                      }))
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight size={20} />
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   }

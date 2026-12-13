@@ -1128,13 +1128,13 @@ export default function CustomerApp() {
       setDbMarketingPromotions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     }, (err) => console.error("Marketing promotions fetch error:", err));
 
-    const unsubCustomerReviews = onSnapshot(getAppCollection('customer_reviews'), (snapshot) => {
+    const unsubCustomerReviews = onSnapshot(getAppCollection('skin_reviews'), (snapshot) => {
       setDbCustomerReviews(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    }, (err) => console.error("Customer reviews fetch error:", err));
+    }, (err) => console.error("Skin reviews fetch error:", err));
 
-    const unsubArticles = onSnapshot(getAppCollection('articles'), (snapshot) => {
+    const unsubArticles = onSnapshot(getAppCollection('knowledge_articles'), (snapshot) => {
       setDbArticles(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    }, (err) => console.error("Articles fetch error:", err));
+    }, (err) => console.error("Knowledge articles fetch error:", err));
 
     // 2.7 ดึงข้อมูลคำสั่งซื้อเพื่อดูสถานะการจัดส่ง
     const unsubOrders = onSnapshot(getAppCollection('orders'), (snapshot) => {

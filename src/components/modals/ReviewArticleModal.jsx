@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
-  Star,
   BookOpen,
   ExternalLink,
   Clock,
@@ -10,26 +9,22 @@ import {
   ArrowRight,
   ArrowLeft,
   Sparkles,
-  MessageSquareHeart,
+  Camera,
   ChevronRight,
-  Quote,
+  Leaf,
+  ShieldAlert,
+  Search,
 } from 'lucide-react';
 import {
-  DEFAULT_CUSTOMER_REVIEWS,
-  DEFAULT_ARTICLES,
+  REVIEW_CATEGORIES,
+  ARTICLE_CATEGORIES,
+  filterAndSortSkinReviews,
+  mergeAndSortKnowledgeArticles,
+  getReviewCategoryLabel,
+  getArticleCategoryMeta,
   normalizeExternalUrl,
   hasInAppContent,
 } from '../../data/reviewsArticlesData';
-
-const sortItems = (list) =>
-  [...list].sort((a, b) => {
-    const orderA = Number(a.order ?? a.sortOrder ?? 999);
-    const orderB = Number(b.order ?? b.sortOrder ?? 999);
-    if (orderA !== orderB) return orderA - orderB;
-    const timeA = a.createdAt?.seconds || new Date(a.createdAt || 0).getTime() || 0;
-    const timeB = b.createdAt?.seconds || new Date(b.createdAt || 0).getTime() || 0;
-    return timeB - timeA;
-  });
 
 export default function ReviewArticleModal({
   isOpen,
@@ -42,23 +37,45 @@ export default function ReviewArticleModal({
 }) {
   const [selected, setSelected] = useState(initialSelectedItem);
   const [browseTab, setBrowseTab] = useState(initialBrowseTab || 'reviews');
+  const [selectedReviewCat, setSelectedReviewCat] = useState('all');
+  const [selectedArticleCat, setSelectedArticleCat] = useState('all');
+  const [articleSearch, setArticleSearch] = useState('');
 
   useEffect(() => {
     if (isOpen) {
       setSelected(initialSelectedItem || null);
       setBrowseTab(initialBrowseTab || 'reviews');
+      setSelectedReviewCat('all');
+      setSelectedArticleCat('all');
+      setArticleSearch('');
     }
   }, [isOpen, initialSelectedItem, initialBrowseTab]);
 
-  const reviews = useMemo(() => {
-    const activeFromDb = (dbReviews || []).filter((r) => r && r.isActive !== false);
-    return sortItems(activeFromDb.length > 0 ? activeFromDb : DEFAULT_CUSTOMER_REVIEWS);
-  }, [dbReviews]);
+  const reviews = useMemo(() => filterAndSortSkinReviews(dbReviews), [dbReviews]);
+  const articles = useMemo(() => mergeAndSortKnowledgeArticles(dbArticles), [dbArticles]);
 
-  const articles = useMemo(() => {
-    const activeFromDb = (dbArticles || []).filter((a) => a && a.isActive !== false);
-    return sortItems(activeFromDb.length > 0 ? activeFromDb : DEFAULT_ARTICLES);
-  }, [dbArticles]);
+  const filteredReviews = useMemo(() => {
+    if (selectedReviewCat === 'all') return reviews;
+    return reviews.filter((r) => r.category === selectedReviewCat);
+  }, [reviews, selectedReviewCat]);
+
+  const filteredArticles = useMemo(() => {
+    const q = articleSearch.trim().toLowerCase();
+    return articles.filter((art) => {
+      if (selectedArticleCat !== 'all' && art.category !== selectedArticleCat) return false;
+      if (!q) return true;
+      const hay = [
+        art.title,
+        art.subtitle,
+        ...(Array.isArray(art.tags) ? art.tags : []),
+        ...(Array.isArray(art.herbsHighlight) ? art.herbsHighlight : []),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [articles, selectedArticleCat, articleSearch]);
 
   if (!isOpen) return null;
 
@@ -71,23 +88,31 @@ export default function ReviewArticleModal({
     setSelected({ type, item });
   };
 
-  // --- DETAIL VIEW (ARTICLE OR REVIEW) ---
+  // --- DETAIL VIEW (REVIEW OR ARTICLE) ---
   if (selected?.item) {
     const { type, item } = selected;
     const isReview = type === 'review';
-    const coverImg = item.image || item.coverImage || '';
-    const hasBeforeAfter = Boolean(item.beforeImage && item.afterImage);
+    const beforeImg = item.beforePhoto || item.beforeImage || '';
+    const afterImg = item.afterPhoto || item.afterImage || '';
+    const coverImg = item.coverImage || item.image || '';
+    const hasBeforeAfter = Boolean(beforeImg || afterImg);
     const extUrl = normalizeExternalUrl(item);
-    const rating = Math.min(5, Math.max(1, Number(item.rating || 5)));
-    const accent =
-      item.accent ||
-      (isReview
-        ? 'from-amber-500 via-orange-500 to-rose-500'
-        : 'from-teal-600 via-emerald-600 to-cyan-700');
-    const paragraphs = String(item.content || item.body || '')
+
+    const catMeta = isReview ? null : getArticleCategoryMeta(item.category);
+    const readTimeText =
+      item.readTime || (item.readMinutes ? `อ่านประมาณ ${item.readMinutes} นาที` : 'อ่านประมาณ 4 นาที');
+    const title = isReview
+      ? item.headline || item.title || item.courseName || 'รีวิวผลลัพธ์การดูแลผิวหน้า'
+      : item.title;
+    const branchText = item.branch
+      ? `สาขา${String(item.branch).replace(/^สาขา/, '')}`
+      : 'Iris Clinic';
+    const paragraphs = String(item.content || item.body || item.notes || '')
       .split(/\n+/)
       .map((p) => p.trim())
       .filter(Boolean);
+    const herbsHighlight = Array.isArray(item.herbsHighlight) ? item.herbsHighlight : [];
+    const tags = Array.isArray(item.tags) ? item.tags : [];
 
     return (
       <div
@@ -103,12 +128,8 @@ export default function ReviewArticleModal({
             <button
               type="button"
               onClick={() => {
-                if (initialSelectedItem) {
-                  setBrowseTab(isReview ? 'reviews' : 'articles');
-                  setSelected(null);
-                } else {
-                  setSelected(null);
-                }
+                setBrowseTab(isReview ? 'reviews' : 'articles');
+                setSelected(null);
               }}
               className="flex items-center gap-1 text-xs font-bold text-gray-600 hover:text-gray-900 px-2 py-1 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
             >
@@ -117,7 +138,7 @@ export default function ReviewArticleModal({
             </button>
 
             <span className="text-xs font-black text-gray-800">
-              {isReview ? 'รีวิวจากลูกค้าจริง' : 'บทความดูแลผิว'}
+              {isReview ? 'รีวิวผิวหน้าจริง' : 'คลังบทความ Iris Clinic'}
             </span>
 
             <button
@@ -133,184 +154,216 @@ export default function ReviewArticleModal({
           {/* Scrollable Body */}
           <div className="overflow-y-auto flex-1">
             {/* Hero Visual */}
-            {hasBeforeAfter ? (
-              <div className="grid grid-cols-2 gap-1 bg-gray-100 p-2">
-                <div className="relative rounded-2xl overflow-hidden aspect-[4/3] bg-white">
-                  <img src={item.beforeImage} alt="Before" className="w-full h-full object-cover" />
-                  <span className="absolute bottom-2 left-2 bg-black/70 text-white text-[10px] font-black px-2 py-0.5 rounded-lg">
-                    Before
-                  </span>
-                </div>
-                <div className="relative rounded-2xl overflow-hidden aspect-[4/3] bg-white">
-                  <img src={item.afterImage} alt="After" className="w-full h-full object-cover" />
-                  <span className="absolute bottom-2 right-2 bg-teal-600 text-white text-[10px] font-black px-2 py-0.5 rounded-lg">
-                    After
-                  </span>
-                </div>
+            {isReview && hasBeforeAfter ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 bg-stone-100 p-2">
+                {beforeImg && (
+                  <div className="relative rounded-2xl overflow-hidden bg-white">
+                    <img
+                      src={beforeImg}
+                      alt="Before"
+                      className="w-full max-h-64 object-cover"
+                    />
+                    <span className="absolute bottom-2.5 left-2.5 bg-black/70 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full tracking-wider">
+                      BEFORE
+                    </span>
+                  </div>
+                )}
+                {afterImg && (
+                  <div className="relative rounded-2xl overflow-hidden bg-white">
+                    <img
+                      src={afterImg}
+                      alt="After"
+                      className="w-full max-h-64 object-cover"
+                    />
+                    <span className="absolute bottom-2.5 right-2.5 bg-teal-600/90 text-white text-[10px] font-black px-2.5 py-0.5 rounded-full tracking-wider">
+                      AFTER
+                    </span>
+                  </div>
+                )}
               </div>
             ) : coverImg ? (
               <div className="relative h-52 w-full bg-slate-100 overflow-hidden">
-                <img src={coverImg} alt={item.title} className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                <img src={coverImg} alt={title} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
               </div>
             ) : (
-              <div className={`bg-gradient-to-br ${accent} p-5 text-white relative overflow-hidden`}>
-                <div className="absolute right-0 top-0 w-36 h-36 bg-white/15 rounded-full -mr-10 -mt-10 blur-2xl pointer-events-none" />
-                {isReview ? (
-                  <Quote size={56} className="absolute right-4 bottom-2 text-white/15 pointer-events-none" />
-                ) : (
-                  <BookOpen size={56} className="absolute right-4 bottom-2 text-white/15 pointer-events-none" />
-                )}
-                <div className="relative z-10 flex items-center gap-2 mb-2.5">
-                  <span className="bg-white/20 backdrop-blur-md text-white text-[10px] font-black px-2.5 py-0.5 rounded-full border border-white/25">
-                    {item.category || item.badge || item.tag || (isReview ? 'รีวิวจริง' : 'บทความ')}
-                  </span>
-                  {item.readTime && (
-                    <span className="text-[10px] text-white/90 font-bold flex items-center gap-1">
-                      <Clock size={11} /> {item.readTime}
-                    </span>
-                  )}
-                </div>
-                <h2 className="relative z-10 text-lg font-black leading-snug drop-shadow-xs">
-                  {item.title}
-                </h2>
+              <div className="bg-gradient-to-br from-teal-600 via-emerald-600 to-cyan-700 p-5 text-white relative overflow-hidden">
+                <Leaf size={56} className="absolute right-4 bottom-2 text-white/15 pointer-events-none" />
+                <h2 className="relative z-10 text-lg font-black leading-snug">{title}</h2>
               </div>
             )}
 
             {/* Content Area */}
             <div className="p-5 space-y-4">
-              {/* Title when image hero was used */}
-              {(coverImg || hasBeforeAfter) && (
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                    <span
-                      className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
-                        isReview
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-teal-50 text-teal-700 border border-teal-200'
-                      }`}
-                    >
-                      {item.category || item.badge || item.tag || (isReview ? 'รีวิวลูกค้า' : 'บทความดูแลผิว')}
-                    </span>
-                    {item.readTime && (
-                      <span className="text-[10px] text-gray-400 font-bold flex items-center gap-1">
-                        <Clock size={11} /> {item.readTime}
+              {/* Badges + Title */}
+              <div>
+                <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                  {isReview ? (
+                    <>
+                      <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                        {getReviewCategoryLabel(item.category)}
                       </span>
-                    )}
-                  </div>
-                  <h2 className="text-lg font-black text-gray-900 leading-snug">{item.title}</h2>
+                      {item.sessionLabel && (
+                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                          {item.sessionLabel}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 inline-flex items-center gap-1">
+                        <span>{catMeta?.emoji}</span>
+                        <span>{catMeta?.label}</span>
+                      </span>
+                      <span className="text-[10px] text-gray-500 font-bold flex items-center gap-1">
+                        <Clock size={11} /> {readTimeText}
+                      </span>
+                    </>
+                  )}
                 </div>
-              )}
 
-              {/* Review Meta Box */}
+                {(coverImg || (isReview && hasBeforeAfter)) && (
+                  <h2 className="text-lg font-black text-gray-900 leading-snug">{title}</h2>
+                )}
+              </div>
+
+              {/* Meta Row */}
               {isReview ? (
                 <div className="bg-amber-50/70 border border-amber-100 rounded-2xl p-3.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-black text-gray-900 truncate">
-                      {item.customerName || item.author || 'ลูกค้า Iris Clinic'}
+                    {item.courseName && (
+                      <p className="text-xs font-black text-teal-800 truncate">{item.courseName}</p>
+                    )}
+                    <p className="text-[11px] text-gray-600 flex items-center gap-1 mt-0.5">
+                      <MapPin size={11} className="text-amber-600 shrink-0" />
+                      <span>{branchText}</span>
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-gray-500 mt-0.5">
-                      {item.branch && (
-                        <span className="flex items-center gap-0.5">
-                          <MapPin size={10} className="text-amber-600" /> {item.branch}
-                        </span>
-                      )}
-                      {(item.courseName || item.treatment) && (
-                        <span className="font-bold text-amber-700">
-                          • {item.courseName || item.treatment}
-                        </span>
-                      )}
-                    </div>
                   </div>
-                  <div className="flex flex-col items-end shrink-0">
-                    <div className="flex items-center gap-0.5">
-                      {Array.from({ length: rating }).map((_, i) => (
-                        <Star key={i} size={12} className="fill-amber-400 text-amber-400" />
-                      ))}
-                    </div>
-                    <span className="text-[9px] text-gray-400 font-bold mt-0.5">
-                      {item.dateText || 'ผู้ใช้บริการจริง'}
+                  <span className="text-[10px] font-bold bg-white text-amber-700 border border-amber-200 px-2.5 py-1 rounded-full shrink-0">
+                    เคสรีวิวจริง
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-2 border-b border-gray-100 pb-3">
+                  {item.subtitle && (
+                    <p className="text-xs text-gray-600 leading-relaxed font-medium">
+                      {item.subtitle}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
+                    <Sparkles size={13} className="text-amber-500" />
+                    <span className="font-bold text-gray-700">
+                      เรียบเรียงโดย {item.authorName || item.author || 'ทีมผู้เชี่ยวชาญ Iris Clinic'}
                     </span>
                   </div>
                 </div>
-              ) : (
-                <div className="flex items-center justify-between text-[11px] text-gray-500 border-b border-gray-100 pb-3">
-                  <span className="font-bold text-gray-700 flex items-center gap-1.5">
-                    <Sparkles size={13} className="text-teal-500" />
-                    {item.author || 'ทีมผู้เชี่ยวชาญ Iris Clinic'}
-                  </span>
-                  {item.dateText && <span className="text-[10px] text-gray-400">{item.dateText}</span>}
+              )}
+
+              {/* Herbs / Active Ingredients Highlight (from knowledge_articles) */}
+              {!isReview && herbsHighlight.length > 0 && (
+                <div className="bg-gradient-to-br from-emerald-50/90 to-teal-50/70 border border-emerald-200/70 rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center gap-1.5 text-emerald-800 font-black text-xs">
+                    <Leaf size={14} className="text-emerald-600 shrink-0" />
+                    <span>สารสกัดสมุนไพร &amp; จุดเด่นในบทความนี้</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {herbsHighlight.map((herb, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2.5 py-1 rounded-full bg-white/90 border border-emerald-200 text-emerald-900 text-[10px] font-bold"
+                      >
+                        🌿 {herb}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Summary Lead */}
-              {(item.summary || item.quote || item.excerpt) && (
-                <p
-                  className={`text-xs leading-relaxed font-semibold ${
-                    isReview
-                      ? 'text-gray-700 bg-gray-50 border-l-4 border-amber-400 px-3.5 py-2.5 rounded-r-xl italic'
-                      : 'text-gray-600'
-                  }`}
-                >
-                  {isReview
-                    ? `“${item.summary || item.quote || item.excerpt}”`
-                    : item.summary || item.excerpt}
-                </p>
-              )}
-
-              {/* Paragraphs */}
+              {/* Paragraphs / Review Notes */}
               {paragraphs.length > 0 && (
-                <div className="space-y-2.5 text-xs text-gray-700 leading-relaxed">
+                <div className="space-y-2.5 text-xs text-gray-700 leading-relaxed whitespace-pre-line">
                   {paragraphs.map((p, idx) => (
                     <p key={idx}>{p}</p>
                   ))}
                 </div>
               )}
 
-              {/* Structured Article Sections */}
+              {/* Structured Article Sections (matching PublicArticlePage.jsx) */}
               {Array.isArray(item.sections) && item.sections.length > 0 && (
                 <div className="space-y-3.5">
                   {item.sections.map((sec, idx) => (
                     <div
                       key={idx}
-                      className="bg-gray-50/80 border border-gray-100 rounded-2xl p-3.5 space-y-1.5"
+                      className="bg-gray-50/80 border border-gray-100 rounded-2xl p-4 space-y-2"
                     >
                       {sec.heading && (
-                        <h3 className="text-xs font-black text-gray-900">{sec.heading}</h3>
+                        <h3 className="text-xs font-black text-gray-900 flex items-start gap-2 leading-snug">
+                          <span className="w-1 h-4 rounded-full bg-gradient-to-b from-teal-500 to-emerald-500 shrink-0 mt-0.5" />
+                          <span>{sec.heading}</span>
+                        </h3>
                       )}
-                      {sec.text && (
-                        <p className="text-xs text-gray-600 leading-relaxed">{sec.text}</p>
+                      {(sec.body || sec.text) && (
+                        <p className="text-xs text-gray-700 leading-relaxed whitespace-pre-line">
+                          {sec.body || sec.text}
+                        </p>
                       )}
                       {Array.isArray(sec.bullets) && sec.bullets.length > 0 && (
-                        <ul className="space-y-1 pt-0.5">
+                        <ul className="space-y-1.5 pt-0.5">
                           {sec.bullets.map((b, bIdx) => (
                             <li
                               key={bIdx}
-                              className="text-xs text-gray-600 flex items-start gap-2 leading-relaxed"
+                              className="text-xs text-gray-700 flex items-start gap-2 leading-relaxed"
                             >
-                              <CheckCircle2 size={13} className="text-teal-500 shrink-0 mt-0.5" />
+                              <CheckCircle2 size={13} className="text-teal-600 shrink-0 mt-0.5" />
                               <span>{b}</span>
                             </li>
                           ))}
                         </ul>
+                      )}
+                      {sec.tip && (
+                        <div className="mt-2 p-3 rounded-xl bg-[#FAF6EE] border border-amber-200/80 flex items-start gap-2">
+                          <Sparkles size={13} className="text-amber-600 shrink-0 mt-0.5" />
+                          <p className="text-[11px] text-amber-950 leading-relaxed">
+                            <span className="font-black text-amber-800">เคล็ดลับจากคลินิก: </span>
+                            {sec.tip}
+                          </p>
+                        </div>
                       )}
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Review Highlights */}
-              {Array.isArray(item.highlights) && item.highlights.length > 0 && (
+              {/* Caution / Medical Note */}
+              {!isReview && item.caution && (
+                <div className="rounded-2xl bg-stone-100/90 border border-stone-200 p-3.5 flex items-start gap-2.5">
+                  <ShieldAlert size={16} className="text-stone-500 shrink-0 mt-0.5" />
+                  <p className="text-[11px] text-stone-600 leading-relaxed">
+                    <strong className="text-stone-800">ข้อควรระวังและคำแนะนำ: </strong>
+                    {item.caution}
+                  </p>
+                </div>
+              )}
+
+              {/* Tags */}
+              {!isReview && tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {item.highlights.map((h, idx) => (
+                  {tags.map((t, idx) => (
                     <span
                       key={idx}
-                      className="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-full flex items-center gap-1"
+                      className="px-2.5 py-0.5 rounded-lg bg-gray-100 text-gray-600 text-[10px] font-bold"
                     >
-                      <CheckCircle2 size={11} /> {h}
+                      #{t}
                     </span>
                   ))}
                 </div>
+              )}
+
+              {/* Review Disclaimer */}
+              {isReview && (
+                <p className="text-[10px] text-gray-400 leading-relaxed pt-1">
+                  *ผลลัพธ์ขึ้นอยู่กับสภาพผิวของแต่ละบุคคล
+                </p>
               )}
             </div>
           </div>
@@ -337,7 +390,9 @@ export default function ReviewArticleModal({
                 }}
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:opacity-95 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-md shadow-teal-500/20 active:scale-[0.98] transition-all cursor-pointer"
               >
-                <span>{item.ctaLabel || (isReview ? 'ดูคอร์สที่เกี่ยวข้องในร้านค้า' : 'เลือกชมผลิตภัณฑ์ & คอร์ส')}</span>
+                <span>
+                  {item.ctaLabel || (isReview ? 'ดูคอร์สที่เกี่ยวข้องในร้านค้า' : 'เลือกชมผลิตภัณฑ์ & คอร์ส')}
+                </span>
                 <ArrowRight size={14} />
               </button>
             )}
@@ -348,7 +403,7 @@ export default function ReviewArticleModal({
   }
 
   // --- BROWSE ALL VIEW ---
-  const list = browseTab === 'reviews' ? reviews : articles;
+  const list = browseTab === 'reviews' ? filteredReviews : filteredArticles;
 
   return (
     <div
@@ -360,12 +415,12 @@ export default function ReviewArticleModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-white px-5 pt-4 pb-3 border-b border-gray-100 shrink-0">
-          <div className="flex items-center justify-between mb-3">
+        <div className="bg-white px-5 pt-4 pb-3 border-b border-gray-100 shrink-0 space-y-3">
+          <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-black text-gray-900">รีวิว & บทความน่ารู้</h3>
+              <h3 className="text-base font-black text-gray-900">คลังรีวิว &amp; บทความ</h3>
               <p className="text-[10px] text-gray-400 font-medium">
-                รวมรีวิวจากลูกค้าจริงและเคล็ดลับดูแลผิวจาก Iris Clinic
+                ดึงข้อมูลจริงจากคลังรีวิวผิวหน้าและคลังบทความ Iris Clinic
               </p>
             </div>
             <button
@@ -389,7 +444,7 @@ export default function ReviewArticleModal({
                   : 'text-gray-500 hover:text-gray-700'
               }`}
             >
-              <MessageSquareHeart size={14} />
+              <Camera size={14} />
               <span>รีวิวลูกค้า ({reviews.length})</span>
             </button>
             <button
@@ -405,102 +460,166 @@ export default function ReviewArticleModal({
               <span>บทความ ({articles.length})</span>
             </button>
           </div>
+
+          {/* Search for Articles */}
+          {browseTab === 'articles' && (
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={articleSearch}
+                onChange={(e) => setArticleSearch(e.target.value)}
+                placeholder="ค้นหาบทความ เช่น ทานาคา, ฝ้า, สิว, โครงสร้างผิว..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-gray-100 text-xs text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              />
+            </div>
+          )}
+
+          {/* Category Filter Chips */}
+          <div className="flex overflow-x-auto gap-1.5 pb-0.5 scrollbar-hide">
+            {browseTab === 'reviews'
+              ? REVIEW_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedReviewCat(cat.id)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                      selectedReviewCat === cat.id
+                        ? 'bg-amber-500 text-white shadow-xs'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))
+              : ARTICLE_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedArticleCat(cat.id)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 ${
+                      selectedArticleCat === cat.id
+                        ? 'bg-teal-600 text-white shadow-xs'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    <span>{cat.emoji}</span>
+                    <span>{cat.label}</span>
+                  </button>
+                ))}
+          </div>
         </div>
 
         {/* List */}
         <div className="overflow-y-auto p-4 space-y-3 flex-1">
-          {list.map((item) => {
-            const isReview = browseTab === 'reviews';
-            const coverImg = item.image || item.coverImage || item.afterImage || '';
-            const extUrl = normalizeExternalUrl(item);
-            const isDirectExternal = Boolean(extUrl && !hasInAppContent(item));
-            const rating = Math.min(5, Math.max(1, Number(item.rating || 5)));
+          {list.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 text-center border border-gray-100">
+              <p className="text-xs font-bold text-gray-600">
+                {browseTab === 'reviews' ? 'ยังไม่มีรีวิวในหมวดหมู่นี้' : 'ไม่พบบทความที่ค้นหา'}
+              </p>
+            </div>
+          ) : (
+            list.map((item) => {
+              const isReview = browseTab === 'reviews';
+              const beforeImg = item.beforePhoto || item.beforeImage || '';
+              const afterImg = item.afterPhoto || item.afterImage || '';
+              const coverImg = item.coverImage || item.image || afterImg || beforeImg || '';
+              const extUrl = normalizeExternalUrl(item);
+              const isDirectExternal = Boolean(extUrl && !hasInAppContent(item));
+              const catMeta = isReview ? null : getArticleCategoryMeta(item.category);
+              const title = isReview
+                ? item.headline || item.title || item.courseName || 'รีวิวผลลัพธ์การดูแลผิวหน้า'
+                : item.title;
+              const readTimeText =
+                item.readTime || (item.readMinutes ? `อ่าน ${item.readMinutes} นาที` : 'อ่าน 4 นาที');
 
-            return (
-              <div
-                key={item.id}
-                onClick={() => handleOpenItem(isReview ? 'review' : 'article', item)}
-                className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-2xs hover:shadow-md transition-all cursor-pointer active:scale-[0.98] flex gap-3 items-start"
-              >
-                {/* Thumbnail */}
-                <div className="w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-slate-100 relative">
-                  {coverImg ? (
-                    <img src={coverImg} alt={item.title} className="w-full h-full object-cover" loading="lazy" />
-                  ) : (
-                    <div
-                      className={`w-full h-full bg-gradient-to-br ${
-                        item.accent ||
-                        (isReview
-                          ? 'from-amber-500 to-rose-500'
-                          : 'from-teal-500 to-emerald-600')
-                      } flex items-center justify-center text-white`}
-                    >
-                      {isReview ? <Quote size={24} className="opacity-80" /> : <BookOpen size={24} className="opacity-80" />}
-                    </div>
-                  )}
-                </div>
-
-                {/* Text */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span
-                      className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
-                        isReview
-                          ? 'bg-amber-50 text-amber-700'
-                          : 'bg-teal-50 text-teal-700'
-                      }`}
-                    >
-                      {item.category || item.badge || item.tag || (isReview ? 'รีวิวจริง' : 'บทความ')}
-                    </span>
-                    {isReview ? (
-                      <span className="flex items-center gap-0.5 text-[10px] font-black text-amber-500">
-                        <Star size={10} className="fill-amber-400 text-amber-400" /> {rating.toFixed(1)}
-                      </span>
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => handleOpenItem(isReview ? 'review' : 'article', item)}
+                  className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-2xs hover:shadow-md transition-all cursor-pointer active:scale-[0.98] flex gap-3 items-start"
+                >
+                  {/* Thumbnail */}
+                  <div className="w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-stone-100 relative">
+                    {isReview && beforeImg && afterImg ? (
+                      <div className="w-full h-full grid grid-cols-2">
+                        <img src={beforeImg} alt="Before" className="w-full h-full object-cover border-r border-white" loading="lazy" />
+                        <img src={afterImg} alt="After" className="w-full h-full object-cover" loading="lazy" />
+                      </div>
+                    ) : coverImg ? (
+                      <img src={coverImg} alt={title} className="w-full h-full object-cover" loading="lazy" />
                     ) : (
-                      item.readTime && (
-                        <span className="text-[9px] text-gray-400 font-bold flex items-center gap-0.5">
-                          <Clock size={9} /> {item.readTime}
-                        </span>
-                      )
+                      <div className="w-full h-full bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center text-white">
+                        {isReview ? <Camera size={22} /> : <Leaf size={22} />}
+                      </div>
                     )}
                   </div>
 
-                  <h4 className="text-xs font-black text-gray-900 leading-snug line-clamp-2 mb-1">
-                    {item.title}
-                  </h4>
-                  <p className="text-[10px] text-gray-500 line-clamp-2 leading-relaxed">
-                    {item.summary || item.quote || item.excerpt || item.content}
-                  </p>
-
-                  <div className="mt-2 flex items-center justify-between text-[10px]">
-                    <span className="text-gray-400 font-bold truncate">
+                  {/* Text */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <span
+                        className={`text-[9px] font-black px-2 py-0.5 rounded-full truncate ${
+                          isReview
+                            ? 'bg-amber-50 text-amber-800'
+                            : 'bg-teal-50 text-teal-800'
+                        }`}
+                      >
+                        {isReview
+                          ? getReviewCategoryLabel(item.category)
+                          : `${catMeta?.emoji || ''} ${catMeta?.label || 'บทความ'}`}
+                      </span>
                       {isReview
-                        ? item.customerName || item.author || 'ลูกค้า Iris Clinic'
-                        : item.author || 'Iris Clinic'}
-                    </span>
-                    <span
-                      className={`font-black flex items-center gap-0.5 shrink-0 ${
-                        isReview ? 'text-amber-600' : 'text-teal-600'
-                      }`}
-                    >
-                      {isDirectExternal ? (
-                        <>
-                          เปิดลิงก์ <ExternalLink size={10} />
-                        </>
-                      ) : (
-                        <>
-                          อ่านเพิ่มเติม <ChevronRight size={12} />
-                        </>
-                      )}
-                    </span>
+                        ? item.sessionLabel && (
+                            <span className="text-[9px] font-bold text-teal-700 shrink-0">
+                              {item.sessionLabel}
+                            </span>
+                          )
+                        : (
+                            <span className="text-[9px] text-gray-400 font-bold flex items-center gap-0.5 shrink-0">
+                              <Clock size={9} /> {readTimeText}
+                            </span>
+                          )}
+                    </div>
+
+                    <h4 className="text-xs font-black text-gray-900 leading-snug line-clamp-2 mb-1">
+                      {title}
+                    </h4>
+                    <p className="text-[10px] text-gray-500 line-clamp-2 leading-relaxed">
+                      {isReview
+                        ? item.notes || item.courseName || ''
+                        : item.subtitle || item.summary || ''}
+                    </p>
+
+                    <div className="mt-2 flex items-center justify-between text-[10px]">
+                      <span className="text-gray-400 font-bold truncate">
+                        {isReview
+                          ? `สาขา${String(item.branch || 'ไอริส').replace(/^สาขา/, '')}`
+                          : item.authorName || item.author || 'Iris Clinic'}
+                      </span>
+                      <span
+                        className={`font-black flex items-center gap-0.5 shrink-0 ${
+                          isReview ? 'text-amber-600' : 'text-teal-600'
+                        }`}
+                      >
+                        {isDirectExternal ? (
+                          <>
+                            เปิดลิงก์ <ExternalLink size={10} />
+                          </>
+                        ) : (
+                          <>
+                            อ่านเพิ่มเติม <ChevronRight size={12} />
+                          </>
+                        )}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
     </div>
   );
 }
-

@@ -39,6 +39,8 @@ import HelpCenterModal from './components/modals/HelpCenterModal';
 import VipRegistrationModal from './components/modals/VipRegistrationModal';
 import MemberCardViewModal from './components/modals/MemberCardViewModal';
 import AddressModal from './components/modals/AddressModal';
+import ReviewArticleSection from './components/ReviewArticleSection';
+import ReviewArticleModal from './components/modals/ReviewArticleModal';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
 import {
@@ -379,6 +381,13 @@ export default function CustomerApp() {
   const [dbRedeemTiers, setDbRedeemTiers] = useState([]);
   const [dbLuckyPrizes, setDbLuckyPrizes] = useState([]);
   const [dbMarketingPromotions, setDbMarketingPromotions] = useState([]);
+  const [dbCustomerReviews, setDbCustomerReviews] = useState([]);
+  const [dbArticles, setDbArticles] = useState([]);
+  const [reviewArticleModal, setReviewArticleModal] = useState({
+    open: false,
+    selectedItem: null,
+    browseTab: 'reviews',
+  });
   const [toast, setToast] = useState(null);
   const [dbBranches, setDbBranches] = useState([]);
   const [isHelpCenterOpen, setIsHelpCenterOpen] = useState(false);
@@ -1119,6 +1128,14 @@ export default function CustomerApp() {
       setDbMarketingPromotions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     }, (err) => console.error("Marketing promotions fetch error:", err));
 
+    const unsubCustomerReviews = onSnapshot(getAppCollection('customer_reviews'), (snapshot) => {
+      setDbCustomerReviews(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    }, (err) => console.error("Customer reviews fetch error:", err));
+
+    const unsubArticles = onSnapshot(getAppCollection('articles'), (snapshot) => {
+      setDbArticles(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    }, (err) => console.error("Articles fetch error:", err));
+
     // 2.7 ดึงข้อมูลคำสั่งซื้อเพื่อดูสถานะการจัดส่ง
     const unsubOrders = onSnapshot(getAppCollection('orders'), (snapshot) => {
       setDbOrders(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
@@ -1159,6 +1176,8 @@ export default function CustomerApp() {
       unsubBranches();
       unsubAllBookings();
       unsubMarketingPromos();
+      unsubCustomerReviews();
+      unsubArticles();
       unsubStoreHolidays();
     };
   }, [user]);
@@ -2041,6 +2060,21 @@ export default function CustomerApp() {
             onOpenRegistration={() => setIsVipRegistrationOpen(true)}
             onOpenLogin={() => { setIsBookingModalOpen(false); setAppState('login'); }}
         />
+
+        {/* --- REVIEW & ARTICLE MODAL --- */}
+        <ReviewArticleModal
+          isOpen={reviewArticleModal.open}
+          onClose={() => setReviewArticleModal((prev) => ({ ...prev, open: false }))}
+          initialSelectedItem={reviewArticleModal.selectedItem}
+          initialBrowseTab={reviewArticleModal.browseTab}
+          dbReviews={dbCustomerReviews}
+          dbArticles={dbArticles}
+          onGoToShop={(targetShopTab) => {
+            setShopTab(targetShopTab || 'courses');
+            setActiveNav('shop');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
         {/* --- 🌟 SKIN AI MODALS (LOGIN SCREEN) 🌟 --- */}
         <SkinCheckModal
           isOpen={showSkinCheck}
@@ -2413,6 +2447,26 @@ export default function CustomerApp() {
                   </div>
                 </div>
               </div>
+
+              {/* 🌟 แบนเนอร์รีวิวลูกค้า & บทความความรู้ (ดึงจาก Firestore + รองรับลิงก์ภายนอก) 🌟 */}
+              <ReviewArticleSection
+                dbReviews={dbCustomerReviews}
+                dbArticles={dbArticles}
+                onSelectItem={(selectedItem) =>
+                  setReviewArticleModal({
+                    open: true,
+                    selectedItem,
+                    browseTab: selectedItem?.type === 'article' ? 'articles' : 'reviews',
+                  })
+                }
+                onOpenAll={(browseTab) =>
+                  setReviewArticleModal({
+                    open: true,
+                    selectedItem: null,
+                    browseTab: browseTab || 'reviews',
+                  })
+                }
+              />
 
               <div className="flex justify-between items-center mb-3">
                 <h2 className="text-sm font-black text-gray-800 flex items-center"><Ticket size={18} className="mr-2 text-teal-600"/> คอร์สที่ใช้งานได้ ({activeCourses.length})</h2>
@@ -4572,6 +4626,21 @@ export default function CustomerApp() {
             onRequireMemberOtp={handleRequireMemberOtp}
             onOpenRegistration={() => setIsVipRegistrationOpen(true)}
             onOpenLogin={() => { setIsBookingModalOpen(false); setAppState('login'); }}
+        />
+
+        {/* --- REVIEW & ARTICLE MODAL --- */}
+        <ReviewArticleModal
+          isOpen={reviewArticleModal.open}
+          onClose={() => setReviewArticleModal((prev) => ({ ...prev, open: false }))}
+          initialSelectedItem={reviewArticleModal.selectedItem}
+          initialBrowseTab={reviewArticleModal.browseTab}
+          dbReviews={dbCustomerReviews}
+          dbArticles={dbArticles}
+          onGoToShop={(targetShopTab) => {
+            setShopTab(targetShopTab || 'courses');
+            setActiveNav('shop');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
         />
 
         {/* --- PROMPTPAY QR MODAL --- */}

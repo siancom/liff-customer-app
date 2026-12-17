@@ -237,11 +237,45 @@ function saveBootCustomerCache(data) {
 }
 
 export default function CustomerApp() {
+  const isEmbeddedWebMode = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.self !== window.top ||
+        window.location.search.includes('embed=wp') ||
+        Boolean(document.querySelector('.iris-clinic-app-native-mount'))),
+    []
+  );
+  const wpGuestFallback = useMemo(
+    () => ({
+      id: 'wp_guest',
+      name: 'ผู้เยี่ยมชมเว็บไซต์',
+      phone: '',
+      branch: 'เฉวง',
+      points: 0,
+      isApproved: false,
+      isVip: false,
+      isGuest: true,
+      memberStatus: 'ลูกค้าทั่วไป',
+      courses: [],
+      activeCourses: [],
+      expiredCourses: [],
+      history: [],
+      histories: [],
+      orders: [],
+      totalAccumulated: 0,
+      productAccumulatedAmount: 0,
+    }),
+    []
+  );
   const initialCachedCustomer = useMemo(() => readBootCustomerCache(), []);
-  const [appState, setAppState] = useState(() => (initialCachedCustomer ? 'dashboard' : 'loading')); // loading, login, dashboard
+  const [appState, setAppState] = useState(() =>
+    initialCachedCustomer || isEmbeddedWebMode ? 'dashboard' : 'loading'
+  ); // loading, login, dashboard
   const [phoneNumber, setPhoneNumber] = useState(() => initialCachedCustomer?.cleanPhone || '');
-  const [customerData, setCustomerData] = useState(() => initialCachedCustomer || null);
-  const [isBgSyncing, setIsBgSyncing] = useState(true);
+  const [customerData, setCustomerData] = useState(
+    () => initialCachedCustomer || (isEmbeddedWebMode ? wpGuestFallback : null)
+  );
+  const [isBgSyncing, setIsBgSyncing] = useState(() => !isEmbeddedWebMode);
   const initialSyncDoneRef = useRef(false);
   const deepLinkProductHandledRef = useRef(false);
   
@@ -258,11 +292,20 @@ export default function CustomerApp() {
   const [dbHistories, setDbHistories] = useState([]);
   const [isCustomersLoaded, setIsCustomersLoaded] = useState(false);
   const [showCoursePromptModal, setShowCoursePromptModal] = useState(false);
+  const [showWebPhoneModal, setShowWebPhoneModal] = useState(false);
+  const [webPhoneInput, setWebPhoneInput] = useState('');
+  const [webPhoneError, setWebPhoneError] = useState('');
+  const [webOtpStep, setWebOtpStep] = useState('phone'); // 'phone' | 'otp'
+  const [webOtpCode, setWebOtpCode] = useState('');
+  const [webOtpSending, setWebOtpSending] = useState(false);
+  const [webOtpVerifying, setWebOtpVerifying] = useState(false);
+  const [webOtpConfirmation, setWebOtpConfirmation] = useState(null);
+  const [webPendingCustomer, setWebPendingCustomer] = useState(null);
   const phoneInputRef = useRef(null);
 
   const [activeNav, setActiveNav] = useState(() => {
     const deepLink = getLiffDeepLinkParams();
-    return deepLink.targetNav || 'home';
+    return deepLink.targetNav || (isEmbeddedWebMode ? 'shop' : 'home');
   }); 
   const [dashboardTab, setDashboardTab] = useState('courses');
   const [showQR, setShowQR] = useState(null);
@@ -955,6 +998,30 @@ export default function CustomerApp() {
 
   // 1. โหลดและ Initialize LINE LIFF SDK
   useEffect(() => {
+    const isEmbeddedWeb =
+      typeof window !== 'undefined' &&
+      (window.self !== window.top ||
+        window.location.search.includes('embed=wp') ||
+        Boolean(document.querySelector('.iris-clinic-app-native-mount')));
+
+    const fallbackToMockMode = () => {
+      setLineProfile({
+        userId: isEmbeddedWeb ? 'wp_guest_user' : 'mock_user',
+        displayName: isEmbeddedWeb ? 'ผู้เยี่ยมชมเว็บไซต์' : 'LINE User (จำลอง)',
+        pictureUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=IrisGuest&backgroundColor=e2e8f0`
+      });
+      const savedPhone = localStorage.getItem(isEmbeddedWeb ? 'liff_phone_wp_guest_user' : 'liff_phone_mock_user');
+      if (savedPhone) {
+        setPhoneNumber(savedPhone);
+      }
+    };
+
+    if (isEmbeddedWeb) {
+      // โหมดฝังบน WordPress / เว็บภายนอก — ข้าม LINE Login เพื่อไม่ให้โดน LINE บล็อก iframe จนหน้าขาว
+      fallbackToMockMode();
+      return;
+    }
+
     const initLiff = async () => {
       try {
         const script = document.createElement('script');
@@ -990,19 +1057,6 @@ export default function CustomerApp() {
         console.error("Script Load Error", err);
         fallbackToMockMode();
       }
-    };
-
-    const fallbackToMockMode = () => {
-      setLineProfile({
-        userId: 'mock_user',
-        displayName: "LINE User (จำลอง)",
-        pictureUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=LINEUser&backgroundColor=e2e8f0`
-      });
-      const savedPhone = localStorage.getItem(`liff_phone_mock_user`);
-      if (savedPhone) {
-          setPhoneNumber(savedPhone);
-      }
-      // 🌟 ไม่เปลี่ยนเป็น 'login' ทันที รอตรวจสอบกับฐานข้อมูล customers ก่อน
     };
 
     initLiff();
@@ -1310,16 +1364,217 @@ export default function CustomerApp() {
              }
          }
      } else {
-         // 🌟 แน่ใจ 100% ว่าเป็นลูกค้าใหม่หรือยังไม่เคยเชื่อมต่อกับระบบ -> ล้างแคชเก่าและสลับไปหน้า Login (โดยยังคง BookingModal ไว้ถ้าลูกค้ากำลังจองอยู่)
-         try { localStorage.removeItem(BOOT_CACHE_KEY); } catch(e) {}
-         setCustomerData(null);
-         setAppState('login');
-         if (!isBookingModalOpen) {
-             setShowCoursePromptModal(true);
+         const isEmbeddedWeb =
+           typeof window !== 'undefined' &&
+           (window.self !== window.top ||
+             window.location.search.includes('embed=wp') ||
+             Boolean(document.querySelector('.iris-clinic-app-native-mount')));
+
+         if (isEmbeddedWeb) {
+           // 🛍️ โหมดฝังบน WordPress: ให้ลูกค้าเดินดูหน้าร้าน/ช้อปปิ้งได้ทันทีแบบ Guest ไม่ติดหน้า Login
+           setCustomerData({
+             id: 'wp_guest',
+             name: 'ผู้เยี่ยมชมเว็บไซต์',
+             phone: '',
+             branch: 'เฉวง',
+             points: 0,
+             isApproved: false,
+             isVip: false,
+             isGuest: true,
+             memberStatus: 'ลูกค้าทั่วไป',
+             courses: [],
+             activeCourses: [],
+             expiredCourses: [],
+             history: [],
+             histories: [],
+             orders: [],
+             totalAccumulated: 0,
+             productAccumulatedAmount: 0,
+           });
+           setAppState('dashboard');
+           if (!initialSyncDoneRef.current) {
+             initialSyncDoneRef.current = true;
+             const deepLink = getLiffDeepLinkParams();
+             setActiveNav(deepLink.targetNav || 'shop');
+             if (deepLink.isBooking) {
+               setIsBookingModalOpen(true);
+             }
+           }
+         } else {
+           // 🌟 แน่ใจ 100% ว่าเป็นลูกค้าใหม่หรือยังไม่เคยเชื่อมต่อกับระบบ -> ล้างแคชเก่าและสลับไปหน้า Login (โดยยังคง BookingModal ไว้ถ้าลูกค้ากำลังจองอยู่)
+           try { localStorage.removeItem(BOOT_CACHE_KEY); } catch(e) {}
+           setCustomerData(null);
+           setAppState('login');
+           if (!isBookingModalOpen) {
+               setShowCoursePromptModal(true);
+           }
          }
      }
   }, [appState, isBgSyncing, isCustomersLoaded, lineProfile, dbCustomersRaw, phoneNumber, dbHistories, dbCourses, dbOrders, isBookingModalOpen]);
 
+
+  // 3. ฟังก์ชันเข้าสู่ระบบด้วยเบอร์โทร + ยืนยัน SMS OTP 6 หลัก สำหรับฝั่งเว็บ / WordPress
+  const resetWebOtpModal = () => {
+    setShowWebPhoneModal(false);
+    setWebOtpStep('phone');
+    setWebOtpCode('');
+    setWebPhoneError('');
+    setWebOtpConfirmation(null);
+    setWebPendingCustomer(null);
+    if (window.webRecaptchaVerifier) {
+      try { window.webRecaptchaVerifier.clear(); } catch {}
+      window.webRecaptchaVerifier = null;
+    }
+  };
+
+  const handleWebPhoneLogin = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (webOtpSending) return;
+    setWebPhoneError('');
+    const cleanDigits = String(webPhoneInput || '').replace(/\D/g, '');
+    if (cleanDigits.length < 9) {
+      setWebPhoneError('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 9-10 หลัก');
+      return;
+    }
+    if (!isCustomersLoaded && dbCustomersRaw.length === 0) {
+      setWebPhoneError('ระบบกำลังโหลดข้อมูลสมาชิก กรุณารอสักครู่แล้วกดอีกครั้งค่ะ');
+      return;
+    }
+    const rawCustomer = dbCustomersRaw.find((c) => {
+      const p = String(getFuzzyKey(c, ['เบอร์โทร', 'phone']) || '').replace(/\D/g, '');
+      return p && (p === cleanDigits || p.endsWith(cleanDigits.slice(-9)));
+    });
+    if (!rawCustomer) {
+      setWebPhoneError('ไม่พบเบอร์โทรนี้ในระบบสมาชิก (คุณยังสามารถช้อปปิ้งหรือจองคิวในฐานะลูกค้าใหม่ได้ค่ะ)');
+      return;
+    }
+
+    const cleanPhone = String(getFuzzyKey(rawCustomer, ['เบอร์โทร', 'phone']) || cleanDigits).trim();
+    let formattedPhone = cleanPhone.replace(/\D/g, '');
+    if (formattedPhone.startsWith('0')) {
+      formattedPhone = '+66' + formattedPhone.substring(1);
+    } else if (!formattedPhone.startsWith('+')) {
+      formattedPhone = '+66' + formattedPhone;
+    }
+
+    setWebOtpSending(true);
+    try {
+      if (window.webRecaptchaVerifier) {
+        try { window.webRecaptchaVerifier.clear(); } catch {}
+        window.webRecaptchaVerifier = null;
+      }
+      window.webRecaptchaVerifier = new RecaptchaVerifier(auth, 'web-recaptcha-container', {
+        size: 'invisible',
+        callback: () => {},
+        'expired-callback': () => {
+          if (window.webRecaptchaVerifier) {
+            try { window.webRecaptchaVerifier.clear(); } catch {}
+            window.webRecaptchaVerifier = null;
+          }
+        },
+      });
+
+      const confirmation = await signInWithPhoneNumber(auth, formattedPhone, window.webRecaptchaVerifier);
+      setWebOtpConfirmation(confirmation);
+      setWebPendingCustomer({ rawCustomer, cleanPhone });
+      setWebOtpCode('');
+      setWebOtpStep('otp');
+      showToast(`ส่งรหัส OTP 6 หลักไปยังเบอร์ ${cleanPhone} แล้วค่ะ`);
+    } catch (error) {
+      console.error('Web SMS OTP Error:', error);
+      if (window.webRecaptchaVerifier) {
+        try { window.webRecaptchaVerifier.clear(); } catch {}
+        window.webRecaptchaVerifier = null;
+      }
+      let friendly = 'ไม่สามารถส่งรหัส OTP ได้ กรุณาลองใหม่อีกครั้งค่ะ';
+      if (error?.code === 'auth/too-many-requests') {
+        friendly = 'ขอรหัส OTP ถี่เกินไป กรุณารอ 2-3 นาทีแล้วลองใหม่ค่ะ';
+      } else if (error?.code === 'auth/quota-exceeded') {
+        friendly = 'โควตา SMS ประจำวันเต็ม กรุณาติดต่อแอดมินคลินิกค่ะ';
+      } else if (error?.code === 'auth/invalid-phone-number') {
+        friendly = 'รูปแบบเบอร์โทรศัพท์ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้งค่ะ';
+      }
+      setWebPhoneError(friendly);
+    } finally {
+      setWebOtpSending(false);
+    }
+  };
+
+  const handleWebVerifyOtp = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (webOtpVerifying || !webOtpConfirmation || !webPendingCustomer) return;
+    setWebPhoneError('');
+    const digits = String(webOtpCode || '').replace(/\D/g, '');
+    if (digits.length !== 6) {
+      setWebPhoneError('กรุณากรอกรหัส OTP ให้ครบ 6 หลัก');
+      return;
+    }
+
+    setWebOtpVerifying(true);
+    try {
+      await webOtpConfirmation.confirm(digits);
+    } catch (error) {
+      console.error('Web OTP Confirm Error:', error);
+      setWebOtpVerifying(false);
+      if (error?.code === 'auth/invalid-verification-code') {
+        setWebPhoneError('รหัส OTP 6 หลักไม่ถูกต้อง กรุณาตรวจสอบ SMS ล่าสุดแล้วกรอกใหม่ค่ะ');
+      } else if (error?.code === 'auth/code-expired' || error?.code === 'auth/session-expired') {
+        setWebPhoneError('รหัส OTP หมดอายุแล้ว กรุณากด "← เปลี่ยนเบอร์" เพื่อขอรหัสใหม่ค่ะ');
+      } else {
+        setWebPhoneError(`ยืนยัน OTP ไม่สำเร็จ (${error?.code || error?.message || 'unknown'}) กรุณาลองขอรหัสใหม่อีกครั้งค่ะ`);
+      }
+      return;
+    }
+
+    try {
+      const { rawCustomer, cleanPhone } = webPendingCustomer;
+      setPhoneNumber(cleanPhone);
+      try {
+        localStorage.setItem('liff_phone_wp_guest_user', cleanPhone);
+        if (lineProfile?.userId) {
+          localStorage.setItem(`liff_phone_${lineProfile.userId}`, cleanPhone);
+        }
+      } catch {}
+      const builtData = buildCustomerData(rawCustomer, cleanPhone, dbHistories, dbCourses, dbOrders);
+      const fullData = {
+        ...builtData,
+        isGuest: false,
+        lineDisplayName: getFuzzyKey(rawCustomer, 'ชื่อ') || cleanPhone,
+        lineProfilePic:
+          lineProfile?.pictureUrl ||
+          `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(cleanPhone)}&backgroundColor=b6e3f4`,
+        cleanPhone,
+      };
+      setCustomerData(fullData);
+      saveBootCustomerCache(fullData);
+      setAppState('dashboard');
+      setWebPhoneInput('');
+      resetWebOtpModal();
+      showToast(`ยืนยัน OTP สำเร็จ! ยินดีต้อนรับคุณ${getFuzzyKey(rawCustomer, 'ชื่อ') || ''}`);
+    } catch (postErr) {
+      console.error('Web Post-OTP Profile Error:', postErr);
+      setWebPhoneError(`โหลดข้อมูลสมาชิกไม่สำเร็จ (${postErr?.message || 'error'})`);
+    } finally {
+      setWebOtpVerifying(false);
+    }
+  };
+
+  const handleWebPhoneLogout = () => {
+    try {
+      localStorage.removeItem('liff_phone_wp_guest_user');
+      if (lineProfile?.userId) localStorage.removeItem(`liff_phone_${lineProfile.userId}`);
+      localStorage.removeItem(BOOT_CACHE_KEY);
+    } catch {}
+    setPhoneNumber('');
+    if (isEmbeddedWebMode) {
+      setCustomerData(wpGuestFallback);
+      setAppState('dashboard');
+      showToast('ออกจากระบบสมาชิกแล้ว');
+    } else {
+      setAppState('login');
+      setCustomerData(null);
+    }
+  };
 
   // 3. ฟังก์ชันตรวจสอบเบอร์โทรศัพท์ และส่ง OTP
   const handleLogin = async (e, overridePhone = null) => {
@@ -2340,6 +2595,47 @@ export default function CustomerApp() {
   return (
     <div className="bg-gray-100 min-h-screen flex justify-center font-sans">
       <div className="w-full max-w-md bg-slate-50 min-h-screen shadow-2xl relative flex flex-col overflow-hidden pb-20">
+        {/* แถบเข้าสู่ระบบด้วยเบอร์โทร (เฉพาะโหมดเว็บ / WordPress) */}
+        {isEmbeddedWebMode && (
+          <div className="bg-gradient-to-r from-teal-700 to-emerald-600 text-white px-3.5 py-2 flex items-center justify-between gap-2 shrink-0 shadow-sm z-20">
+            {customerData?.isGuest ? (
+              <>
+                <div className="text-[11px] font-bold leading-tight">
+                  👑 สมาชิก Iris? <span className="font-normal opacity-90">กรอกเบอร์รับส่วนลด VIP</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWebPhoneError('');
+                    setShowWebPhoneModal(true);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm shrink-0"
+                >
+                  เข้าสู่ระบบด้วยเบอร์โทร
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="text-[11px] font-bold truncate">
+                  👑 คุณ{getFuzzyKey(customerData, 'ชื่อ') || customerData?.name}
+                  {customerData?.isApproved && (
+                    <span className="ml-1.5 bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded text-[9px] font-black">
+                      VIP
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleWebPhoneLogout}
+                  className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[10px] font-bold shrink-0"
+                >
+                  เปลี่ยนเบอร์ / ออก
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
         {isBgSyncing && (
           <div className="bg-teal-600/95 text-white px-4 py-1.5 flex items-center justify-center gap-1.5 text-[10px] font-bold shrink-0 animate-in fade-in">
             <Loader2 size={11} className="animate-spin shrink-0" />
@@ -2365,13 +2661,7 @@ export default function CustomerApp() {
                   </h1>
                 </div>
              </div>
-              <button onClick={() => { 
-                if (lineProfile?.userId) localStorage.removeItem(`liff_phone_${lineProfile.userId}`);
-                try { localStorage.removeItem(BOOT_CACHE_KEY); } catch(e) {}
-                setAppState('login'); 
-                setPhoneNumber(''); 
-                setCustomerData(null);
-              }} className="bg-white/10 hover:bg-white/20 p-2.5 rounded-xl text-white backdrop-blur-md transition-colors"><LogOut size={18} /></button>
+              <button onClick={handleWebPhoneLogout} className="bg-white/10 hover:bg-white/20 p-2.5 rounded-xl text-white backdrop-blur-md transition-colors"><LogOut size={18} /></button>
           </div>
         </div>
         )}
@@ -4684,6 +4974,113 @@ export default function CustomerApp() {
                     </div>
                 </div>
             </div>
+        )}
+
+        {/* MODAL เข้าสู่ระบบด้วยเบอร์โทร + ยืนยัน SMS OTP 6 หลัก (สำหรับโหมดเว็บ / WordPress) */}
+        {showWebPhoneModal && (
+          <div
+            onClick={resetWebOtpModal}
+            className="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-black text-slate-900">
+                  {webOtpStep === 'otp' ? '🔐 ยืนยันรหัส OTP 6 หลัก' : '🔑 เข้าสู่ระบบด้วยเบอร์โทร'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={resetWebOtpModal}
+                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold text-sm"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {webOtpStep === 'phone' ? (
+                <form onSubmit={handleWebPhoneLogin} className="space-y-4">
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    กรอกเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับ Iris Clinic ระบบจะส่งรหัส <strong>OTP 6 หลักทาง SMS</strong> เพื่อยืนยันตัวตนก่อนแสดงข้อมูลคอร์สและสิทธิ์ VIP ค่ะ
+                  </p>
+                  <div>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoFocus
+                      placeholder="กรอกเบอร์โทร 10 หลัก เช่น 0812345678"
+                      value={webPhoneInput}
+                      onChange={(e) => setWebPhoneInput(e.target.value)}
+                      className="w-full border-2 border-slate-200 focus:border-teal-500 rounded-2xl px-4 py-3 text-base font-bold text-slate-900 outline-none"
+                    />
+                    {webPhoneError && (
+                      <p className="text-xs text-rose-600 font-bold mt-2">{webPhoneError}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={resetWebOtpModal}
+                      className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold"
+                    >
+                      ช้อปต่อแบบทั่วไป
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={webOtpSending}
+                      className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 text-white text-xs font-black shadow-md disabled:opacity-60"
+                    >
+                      {webOtpSending ? 'กำลังส่ง SMS...' : 'ส่งรหัส OTP'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleWebVerifyOtp} className="space-y-4">
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    กรอกรหัส OTP 6 หลักที่ส่งไปยังเบอร์{' '}
+                    <strong className="text-teal-700 font-mono">{webPendingCustomer?.cleanPhone}</strong>
+                  </p>
+                  <div>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoFocus
+                      placeholder="______"
+                      value={webOtpCode}
+                      onChange={(e) => setWebOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      className="w-full border-2 border-teal-400 focus:border-teal-600 rounded-2xl px-4 py-3 text-center text-2xl tracking-[0.5em] font-mono font-black text-slate-900 outline-none"
+                    />
+                    {webPhoneError && (
+                      <p className="text-xs text-rose-600 font-bold mt-2">{webPhoneError}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWebOtpStep('phone');
+                        setWebPhoneError('');
+                        setWebOtpCode('');
+                      }}
+                      className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 text-xs font-bold"
+                    >
+                      ← เปลี่ยนเบอร์
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={webOtpVerifying || webOtpCode.length !== 6}
+                      className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 text-white text-xs font-black shadow-md disabled:opacity-50"
+                    >
+                      {webOtpVerifying ? 'กำลังยืนยัน...' : 'ยืนยันรหัส OTP'}
+                    </button>
+                  </div>
+                </form>
+              )}
+              <div id="web-recaptcha-container" />
+            </div>
+          </div>
         )}
 
       </div>

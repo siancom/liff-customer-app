@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgCustomer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="50%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgCustomer)"/>
+  <circle cx="400" cy="110" r="150" fill="#ffffff" opacity="0.12"/>
+  <circle cx="110" cy="410" r="130" fill="#a7f3d0" opacity="0.14"/>
+  <!-- Signature IrisCare Sparkle -->
+  <path d="M256 92 C266 180 302 216 390 226 C302 236 266 272 256 360 C246 272 210 236 122 226 C210 216 246 180 256 92 Z" fill="#ffffff"/>
+  <path d="M358 118 C362 142 372 152 396 156 C372 160 362 170 358 194 C354 170 344 160 320 156 C344 152 354 142 358 118 Z" fill="#fef08a"/>
+  <circle cx="164" cy="306" r="14" fill="#d1fae5"/>
+  <!-- Brand text -->
+  <text x="256" y="438" text-anchor="middle" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="64" font-weight="900" letter-spacing="4">IrisCare</text>
+</svg>
+

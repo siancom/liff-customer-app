@@ -1,0 +1,471 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  MessageCircle,
+  X,
+  Send,
+  Image as ImageIcon,
+  ShoppingBag,
+  Package,
+  Ticket,
+  Loader2,
+  Sparkles,
+  ChevronRight,
+} from 'lucide-react';
+import {
+  addDoc,
+  collection,
+  doc,
+  increment,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  limit,
+} from 'firebase/firestore';
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import imageCompression from 'browser-image-compression';
+import { db, storage } from '../config/firebase';
+import { playIrisNotificationSound } from '../utils/irisSound';
+
+const CUSTOMER_QUICK_CHIPS = [
+  'สอบถามสินค้าแนะนำค่ะ',
+  'ขอปรึกษาปัญหาผิวหน้าค่ะ',
+  'เช็กสถานะพัสดุของฉัน',
+  'สอบถามคิวว่างจองบริการ',
+];
+
+const formatTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+};
+
+export default function ChatDrawer({
+  isOpen,
+  onClose,
+  roomId,
+  customerData,
+  pendingProductCard,
+  onClearPendingProduct,
+  recentOrders = [],
+  onOpenProductById,
+  onGoToOrders,
+}) {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [showOrderPicker, setShowOrderPicker] = useState(false);
+  const scrollRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const lastMsgCountRef = useRef(0);
+
+  // Subscribe messages in real-time
+  useEffect(() => {
+    if (!roomId) return undefined;
+    const q = query(
+      collection(db, 'chat_rooms', roomId, 'messages'),
+      orderBy('createdAtIso', 'asc'),
+      limit(120)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setMessages(list);
+        if (lastMsgCountRef.current > 0 && list.length > lastMsgCountRef.current) {
+          const newest = list[list.length - 1];
+          if (newest?.sender === 'admin') {
+            playIrisNotificationSound();
+          }
+        }
+        lastMsgCountRef.current = list.length;
+      },
+      (err) => console.warn('Chat messages listener:', err?.message)
+    );
+    return () => unsub();
+  }, [roomId]);
+
+  // Clear unreadByCustomer when drawer is open & scroll to bottom
+  useEffect(() => {
+    if (!isOpen || !roomId) return;
+    setDoc(doc(db, 'chat_rooms', roomId), { unreadByCustomer: 0 }, { merge: true }).catch(() => {});
+    setTimeout(() => {
+      if (scrollRef.current) {
+        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }
+    }, 80);
+  }, [isOpen, messages.length, roomId]);
+
+  const sendPayload = async ({ type = 'text', text = '', imageUrl = '', card = null }) => {
+    if (!roomId) return;
+    const nowIso = new Date().toISOString();
+    const customerName = customerData?.isGuest
+      ? 'ผู้เยี่ยมชม (Guest)'
+      : String(customerData?.['ชื่อ'] || customerData?.name || customerData?.lineDisplayName || 'ลูกค้า IRIS');
+    const customerPhone = customerData?.isGuest
+      ? ''
+      : String(customerData?.phone || customerData?.['เบอร์โทร'] || customerData?.['เบอร์โทรศัพท์'] || '').replace(/\D/g, '');
+    const preview =
+      type === 'image'
+        ? '📷 ส่งรูปภาพ'
+        : type === 'product'
+        ? `🛍️ สอบถามสินค้า: ${card?.name || ''}`
+        : type === 'order'
+        ? `📦 สอบถามออเดอร์: ${card?.orderNo || ''}`
+        : text;
+
+    await setDoc(
+      doc(db, 'chat_rooms', roomId),
+      {
+        roomId,
+        customerId: customerData?.isGuest ? '' : String(customerData?.id || ''),
+        customerName,
+        customerPhone,
+        lineUserId: customerData?.isGuest ? '' : String(customerData?.lineUserId || ''),
+        isVip: Boolean(!customerData?.isGuest && customerData?.isApproved),
+        branch: String(customerData?.branch || 'เฉวง'),
+        lastMessage: preview.slice(0, 140),
+        lastMessageType: type,
+        lastSender: 'customer',
+        lastMessageAtIso: nowIso,
+        unreadByAdmin: increment(1),
+        unreadByCustomer: 0,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    await addDoc(collection(db, 'chat_rooms', roomId, 'messages'), {
+      sender: 'customer',
+      senderName: customerName,
+      type,
+      text: String(text || ''),
+      imageUrl: String(imageUrl || ''),
+      card: card || null,
+      createdAt: serverTimestamp(),
+      createdAtIso: nowIso,
+    });
+  };
+
+  // Auto-send pending product inquiry card when opened from ProductDetailModal
+  useEffect(() => {
+    if (!isOpen || !pendingProductCard || !roomId) return;
+    const card = {
+      id: pendingProductCard.id || '',
+      name: pendingProductCard.name || pendingProductCard.title || 'สินค้า IRIS',
+      price: Number(pendingProductCard.price || 0),
+      image: pendingProductCard.image || (Array.isArray(pendingProductCard.images) ? pendingProductCard.images[0] : '') || '',
+    };
+    onClearPendingProduct?.();
+    sendPayload({
+      type: 'product',
+      text: `สอบถามรายละเอียดสินค้า "${card.name}" ค่ะ`,
+      card,
+    }).catch(() => {});
+  }, [isOpen, pendingProductCard, roomId]);
+
+  const handleSendText = async (e, customText = null) => {
+    if (e?.preventDefault) e.preventDefault();
+    const txt = String(customText !== null ? customText : input).trim();
+    if (!txt || sending) return;
+    setSending(true);
+    if (customText === null) setInput('');
+    try {
+      await sendPayload({ type: 'text', text: txt });
+    } catch (err) {
+      console.error('Send chat error:', err);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || uploadingImg) return;
+    setUploadingImg(true);
+    try {
+      const compressed = await imageCompression(file, {
+        maxSizeMB: 0.45,
+        maxWidthOrHeight: 1200,
+        useWebWorker: true,
+      }).catch(() => file);
+      const path = `chat_images/${roomId}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const sRef = storageRef(storage, path);
+      await uploadBytes(sRef, compressed);
+      const url = await getDownloadURL(sRef);
+      await sendPayload({ type: 'image', text: 'ส่งรูปภาพ', imageUrl: url });
+    } catch (err) {
+      console.error('Chat image upload error:', err);
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
+  const handleSendOrderCard = async (order) => {
+    setShowOrderPicker(false);
+    const orderNo = order.orderNo || `#${String(order.id || '').slice(-6).toUpperCase()}`;
+    await sendPayload({
+      type: 'order',
+      text: `สอบถามคำสั่งซื้อ ${orderNo} ค่ะ`,
+      card: {
+        orderId: order.id || '',
+        orderNo,
+        status: order.status || 'รอดำเนินการ',
+        total: Number(order.total || order.finalTotal || order.price || 0),
+      },
+    }).catch(() => {});
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[125] bg-slate-950/60 backdrop-blur-xs flex justify-center items-end sm:items-center animate-in fade-in duration-150"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+    >
+      <div className="w-full max-w-md h-[92dvh] sm:h-[85dvh] bg-slate-100 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-6 duration-200">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-[#090e2c] via-[#16215a] to-[#0f1b4c] text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-amber-400/20 border border-amber-300/50 flex items-center justify-center text-amber-300 relative">
+              <MessageCircle size={20} />
+              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#0f1b4c]" />
+            </div>
+            <div>
+              <h2 className="text-sm font-black leading-tight">แชทกับผู้เชี่ยวชาญ IRIS</h2>
+              <p className="text-[10.5px] text-amber-200/90 font-semibold">
+                ตอบไว • ปรึกษาผิว • สอบถามสินค้า &amp; คิวจอง
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center"
+            aria-label="ปิดแชท"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Messages */}
+        <div ref={scrollRef} className="flex-1 overflow-y-auto p-3.5 space-y-3">
+          {messages.length === 0 && (
+            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs text-center space-y-2.5">
+              <div className="w-12 h-12 rounded-2xl bg-[#0f1b4c] text-amber-300 flex items-center justify-center mx-auto">
+                <Sparkles size={22} />
+              </div>
+              <div className="text-sm font-black text-slate-900">สวัสดีค่ะ! ยินดีต้อนรับสู่ IRIS เกาะสมุย 💖</div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                สอบถามสินค้า วิธีใช้ครีม ปรึกษาผิวหน้า หรือเช็กสถานะออเดอร์ได้เลยค่ะ แตะหัวข้อด้านล่างเพื่อเริ่มแชทได้ทันที
+              </p>
+              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+                {CUSTOMER_QUICK_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => handleSendText(null, chip)}
+                    className="px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 text-[11px] font-bold transition-colors"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {messages.map((m) => {
+            const isMe = m.sender === 'customer';
+            return (
+              <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                {!isMe && (
+                  <span className="text-[10px] font-bold text-slate-500 mb-0.5 ml-1">
+                    ✨ {m.senderName || 'เจ้าหน้าที่ IRIS'}
+                  </span>
+                )}
+                <div
+                  className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-2xs ${
+                    isMe
+                      ? 'bg-[#0f1b4c] text-white rounded-br-sm'
+                      : 'bg-white text-slate-800 border border-slate-200/90 rounded-bl-sm'
+                  }`}
+                >
+                  {m.type === 'image' && m.imageUrl && (
+                    <a href={m.imageUrl} target="_blank" rel="noreferrer" className="block mb-1">
+                      <img
+                        src={m.imageUrl}
+                        alt="รูปภาพในแชท"
+                        className="max-w-full max-h-56 rounded-xl object-cover border border-white/20"
+                      />
+                    </a>
+                  )}
+
+                  {m.type === 'product' && m.card && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (m.card.id) {
+                          onClose?.();
+                          onOpenProductById?.(m.card.id);
+                        }
+                      }}
+                      className={`w-full text-left flex items-center gap-2.5 p-2 rounded-xl mb-1.5 border ${
+                        isMe
+                          ? 'bg-white/10 border-white/20 text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-900'
+                      }`}
+                    >
+                      {m.card.image ? (
+                        <img src={m.card.image} alt={m.card.name} className="w-12 h-12 rounded-lg object-cover shrink-0 bg-white" />
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                          <ShoppingBag size={18} />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11.5px] font-black line-clamp-2 leading-snug">{m.card.name}</div>
+                        {m.card.price > 0 && (
+                          <div className={`text-xs font-black mt-0.5 ${isMe ? 'text-amber-300' : 'text-orange-600'}`}>
+                            ฿{Number(m.card.price).toLocaleString()}
+                          </div>
+                        )}
+                      </div>
+                      <ChevronRight size={14} className="opacity-60 shrink-0" />
+                    </button>
+                  )}
+
+                  {m.type === 'order' && m.card && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose?.();
+                        onGoToOrders?.();
+                      }}
+                      className={`w-full text-left flex items-center gap-2.5 p-2 rounded-xl mb-1.5 border ${
+                        isMe
+                          ? 'bg-white/10 border-white/20 text-white'
+                          : 'bg-orange-50 border-orange-200 text-slate-900'
+                      }`}
+                    >
+                      <div className="w-10 h-10 rounded-lg bg-orange-500 text-white flex items-center justify-center shrink-0">
+                        <Package size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11.5px] font-black">ออเดอร์ {m.card.orderNo}</div>
+                        <div className={`text-[10.5px] ${isMe ? 'text-amber-200' : 'text-slate-600'}`}>
+                          {m.card.status} {m.card.total > 0 ? `• ฿${Number(m.card.total).toLocaleString()}` : ''}
+                        </div>
+                      </div>
+                      <ChevronRight size={14} className="opacity-60 shrink-0" />
+                    </button>
+                  )}
+
+                  {m.type === 'coupon' && m.card && (
+                    <div className="p-2.5 rounded-xl mb-1.5 bg-gradient-to-r from-rose-500 to-orange-500 text-white">
+                      <div className="flex items-center gap-1.5 text-[10px] font-bold opacity-90">
+                        <Ticket size={12} /> คูปองพิเศษจาก IRIS
+                      </div>
+                      <div className="text-base font-black tracking-wider mt-0.5">{m.card.couponCode}</div>
+                      {m.card.desc && <div className="text-[10.5px] opacity-95 mt-0.5">{m.card.desc}</div>}
+                    </div>
+                  )}
+
+                  {m.text && m.type !== 'image' && (
+                    <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
+                  )}
+                </div>
+                <span className="text-[9.5px] text-slate-400 mt-0.5 px-1">{formatTime(m.createdAtIso)}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Order Picker Strip */}
+        {showOrderPicker && (
+          <div className="bg-white border-t border-slate-200 p-2.5 max-h-44 overflow-y-auto shrink-0">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-black text-slate-700">เลือกคำสั่งซื้อเพื่อส่งเข้าแชท</span>
+              <button type="button" onClick={() => setShowOrderPicker(false)} className="text-slate-400 text-xs font-bold">
+                ปิด
+              </button>
+            </div>
+            {recentOrders.length === 0 ? (
+              <div className="text-xs text-slate-400 py-3 text-center">ยังไม่มีคำสั่งซื้อล่าสุด</div>
+            ) : (
+              <div className="space-y-1.5">
+                {recentOrders.slice(0, 6).map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => handleSendOrderCard(o)}
+                    className="w-full text-left p-2 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <div className="font-black text-slate-800">{o.orderNo || `#${String(o.id).slice(-6)}`}</div>
+                      <div className="text-[10px] text-slate-500">{o.status || 'รอดำเนินการ'}</div>
+                    </div>
+                    <span className="font-black text-orange-600">
+                      ฿{Number(o.total || o.finalTotal || o.price || 0).toLocaleString()}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Input Composer */}
+        <form onSubmit={handleSendText} className="bg-white border-t border-slate-200 px-2.5 py-2.5 pb-safe flex items-center gap-1.5 shrink-0">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageUpload}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploadingImg}
+            onClick={() => fileInputRef.current?.click()}
+            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"
+            title="ส่งรูปภาพ"
+          >
+            {uploadingImg ? <Loader2 size={16} className="animate-spin" /> : <ImageIcon size={17} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowOrderPicker((v) => !v)}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              showOrderPicker ? 'bg-orange-500 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+            }`}
+            title="ส่งการ์ดคำสั่งซื้อ"
+          >
+            <Package size={17} />
+          </button>
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="พิมพ์ข้อความสอบถาม..."
+            className="flex-1 bg-slate-100 rounded-2xl px-3.5 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f1b4c]/30"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || sending}
+            className="w-9 h-9 rounded-xl bg-[#0f1b4c] hover:bg-[#16215a] text-amber-300 flex items-center justify-center shrink-0 disabled:opacity-40"
+            aria-label="ส่งข้อความ"
+          >
+            <Send size={16} />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+

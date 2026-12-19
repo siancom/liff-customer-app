@@ -176,15 +176,9 @@ export function useNotifications({ customerData, onNavigate }) {
         console.error('❌ Native push registrationError:', JSON.stringify(err));
       });
 
-      recvListener = await PushNotifications.addListener('pushNotificationReceived', (notif) => {
-        setLiveToast({
-          id: notif?.id || `nat-${Date.now()}`,
-          title: notif?.title || 'IRIS Queen Nature',
-          body: notif?.body || '',
-          category: notif?.data?.category || 'promo',
-          deepLink: notif?.data || {},
-        });
-        playIrisNotificationSound();
+      recvListener = await PushNotifications.addListener('pushNotificationReceived', () => {
+        // บน iOS Native ตัว Capacitor presentationOptions แสดงแบนเนอร์และเล่นเสียง iris_notif.caf ให้อยู่แล้ว
+        // ไม่ต้องเด้ง liveToast หรือเล่นเสียงซ้ำใน JS อีก เพื่อไม่ให้แจ้งเตือนเบิ้ล 2 รอบ
       });
 
       actListener = await PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
@@ -296,10 +290,13 @@ export function useNotifications({ customerData, onNavigate }) {
     notifications.forEach((n) => seenIdsRef.current.add(n.id));
 
     if (newestUnread) {
-      setLiveToast(newestUnread);
-      playIrisNotificationSound();
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(() => setLiveToast(null), 5500);
+      // บน Native iOS ตัวระบบ iOS เด้งแบนเนอร์ + เล่นเสียง iris_notif.caf จาก Push ให้อยู่แล้ว ไม่ต้องโชว์ป๊อปอัปซ้ำ
+      if (!Capacitor.isNativePlatform()) {
+        setLiveToast(newestUnread);
+        playIrisNotificationSound();
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => setLiveToast(null), 5500);
+      }
     }
   }, [notifications]);
 

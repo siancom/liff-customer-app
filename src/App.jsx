@@ -5,7 +5,7 @@ import {
   AlertCircle, Info, Ticket, Phone, Loader2, ArrowRight, Tag, 
   LogOut, Sparkles, MapPin, Award, Banknote, ShoppingBag, HeartPulse,
   History as HistoryIcon, ShoppingCart, ReceiptText, ArrowDownToLine, X, CalendarDays, CalendarPlus, Gift, HelpCircle, UserPlus, ShieldCheck,
-  Camera, Eye, Database, FileText, RotateCw, Bell
+  Camera, Eye, Database, FileText, RotateCw, Bell, MessageCircle
 } from 'lucide-react';
 
 // --- FIREBASE IMPORTS ---
@@ -43,6 +43,7 @@ import ReviewArticleSection from './components/ReviewArticleSection';
 import ReviewArticleModal from './components/modals/ReviewArticleModal';
 import WriteCreamReviewModal from './components/modals/WriteCreamReviewModal';
 import NotificationsDrawer from './components/NotificationsDrawer';
+import ChatDrawer from './components/ChatDrawer';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -311,6 +312,41 @@ export default function CustomerApp() {
     return deepLink.targetNav || (isEmbeddedWebMode ? 'shop' : 'home');
   }); 
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showChat, setShowChat] = useState(false);
+  const [pendingChatProduct, setPendingChatProduct] = useState(null);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const chatRoomId = useMemo(() => {
+    if (customerData && !customerData.isGuest && customerData.id) {
+      return `cust_${String(customerData.id)}`;
+    }
+    try {
+      let gid = localStorage.getItem('iris_guest_chat_id');
+      if (!gid) {
+        gid = `guest_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        localStorage.setItem('iris_guest_chat_id', gid);
+      }
+      return gid;
+    } catch {
+      return 'guest_default';
+    }
+  }, [customerData]);
+
+  useEffect(() => {
+    if (!chatRoomId) return undefined;
+    const unsub = onSnapshot(
+      doc(db, 'chat_rooms', chatRoomId),
+      (snap) => {
+        if (snap.exists()) {
+          setChatUnreadCount(Number(snap.data()?.unreadByCustomer || 0));
+        } else {
+          setChatUnreadCount(0);
+        }
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, [chatRoomId]);
+
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteAccountDone, setDeleteAccountDone] = useState(false);
@@ -333,6 +369,10 @@ export default function CustomerApp() {
     onNavigate: (item) => {
       setShowNotifications(false);
       const targetTab = item?.deepLink?.tab || (item?.category === 'order' ? 'orders' : item?.category === 'booking' ? 'booking' : 'shop');
+      if (targetTab === 'chat') {
+        setShowChat(true);
+        return;
+      }
       setActiveNav(targetTab);
     },
   });
@@ -1485,10 +1525,25 @@ export default function CustomerApp() {
         return;
       }
     }
-    const rawCustomer = customerList.find((c) => {
+    let rawCustomer = customerList.find((c) => {
       const p = String(getFuzzyKey(c, ['เบอร์โทร', 'phone']) || '').replace(/\D/g, '');
       return p && (p === cleanDigits || p.endsWith(cleanDigits.slice(-9)));
     });
+    // บัญชีทดสอบสำหรับเจ้าหน้าที่ Apple App Review (0810000000 / OTP 123456) โดยไม่กระทบข้อมูลลูกค้าจริงของคลินิก
+    if (!rawCustomer && cleanDigits === '0810000000') {
+      rawCustomer = {
+        id: 'apple_review_demo',
+        name: 'Iris Reviewer',
+        'ชื่อ': 'Iris Reviewer (Demo)',
+        phone: '0810000000',
+        'เบอร์โทร': '0810000000',
+        branch: 'เฉวง',
+        isApproved: true,
+        isVip: true,
+        points: 1250,
+        memberStatus: 'VIP Member',
+      };
+    }
     if (!rawCustomer) {
       setWebPhoneError('ไม่พบเบอร์โทรนี้ในระบบสมาชิก (คุณยังสามารถช้อปปิ้งหรือจองคิวในฐานะลูกค้าใหม่ได้ค่ะ)');
       return;
@@ -2728,6 +2783,19 @@ export default function CustomerApp() {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
+                    onClick={() => setShowChat(true)}
+                    className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-amber-300"
+                    aria-label="แชทกับร้าน"
+                  >
+                    <MessageCircle size={16} />
+                    {chatUnreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[#0f1b4c]">
+                        {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowNotifications(true)}
                     className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-amber-300"
                     aria-label="การแจ้งเตือน"
@@ -2764,6 +2832,19 @@ export default function CustomerApp() {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
+                    onClick={() => setShowChat(true)}
+                    className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-amber-300"
+                    aria-label="แชทกับร้าน"
+                  >
+                    <MessageCircle size={16} />
+                    {chatUnreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[#0f1b4c]">
+                        {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowNotifications(true)}
                     className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-amber-300"
                     aria-label="การแจ้งเตือน"
@@ -2788,21 +2869,36 @@ export default function CustomerApp() {
           </div>
         )}
 
-        {/* 🔔 ปุ่มกระดิ่งแจ้งเตือนลอยมุมขวาบน (สำหรับโหมด LINE LIFF / PWA เต็มจอ) */}
+        {/* 🔔 ปุ่มแชท + กระดิ่งแจ้งเตือนลอยมุมขวาบน (สำหรับโหมด LINE LIFF / PWA เต็มจอ) */}
         {!isEmbeddedWebMode && (
-          <button
-            type="button"
-            onClick={() => setShowNotifications(true)}
-            className="fixed top-3 right-3 z-40 w-10 h-10 rounded-full bg-[#090e2c]/90 hover:bg-[#16215a] text-amber-300 border border-amber-400/50 shadow-lg backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
-            aria-label="การแจ้งเตือน"
-          >
-            <Bell size={18} />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white animate-pulse">
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </button>
+          <div className="fixed top-3 right-3 z-40 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowChat(true)}
+              className="relative w-10 h-10 rounded-full bg-[#090e2c]/90 hover:bg-[#16215a] text-amber-300 border border-amber-400/50 shadow-lg backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
+              aria-label="แชทกับร้าน"
+            >
+              <MessageCircle size={18} />
+              {chatUnreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white animate-pulse">
+                  {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNotifications(true)}
+              className="relative w-10 h-10 rounded-full bg-[#090e2c]/90 hover:bg-[#16215a] text-amber-300 border border-amber-400/50 shadow-lg backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
+              aria-label="การแจ้งเตือน"
+            >
+              <Bell size={18} />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white animate-pulse">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+          </div>
         )}
 
         {isBgSyncing && (
@@ -3664,6 +3760,30 @@ export default function CustomerApp() {
           onTestSound={testIrisSound}
         />
 
+        <ChatDrawer
+          isOpen={showChat}
+          onClose={() => setShowChat(false)}
+          roomId={chatRoomId}
+          customerData={customerData}
+          pendingProductCard={pendingChatProduct}
+          onClearPendingProduct={() => setPendingChatProduct(null)}
+          recentOrders={dbOrders.filter((o) => {
+            if (!customerData || customerData.isGuest) return false;
+            const cPhone = String(customerData?.phone || getFuzzyKey(customerData, ['เบอร์โทร', 'phone']) || '').replace(/\D/g, '');
+            const oPhone = String(o.customerPhone || o.phone || '').replace(/\D/g, '');
+            return (customerData.id && o.customerId === customerData.id) || (cPhone && oPhone && oPhone.endsWith(cPhone.slice(-9)));
+          })}
+          onOpenProductById={(pid) => {
+            const found = dbProducts.find((p) => String(p.id) === String(pid));
+            if (found) {
+              setSelectedProduct({ ...found, type: 'product' });
+            } else {
+              setActiveNav('shop');
+            }
+          }}
+          onGoToOrders={() => setActiveNav('orders')}
+        />
+
         {selectedProduct && (
           <ProductDetailModal
             selectedProduct={selectedProduct}
@@ -3685,6 +3805,11 @@ export default function CustomerApp() {
                 }
             }}
             MOCK_COUPONS={systemCoupons}
+            onChatAboutProduct={(prod) => {
+              setSelectedProduct(null);
+              setPendingChatProduct(prod);
+              setShowChat(true);
+            }}
           />
         )}
 

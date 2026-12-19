@@ -5,6 +5,7 @@ const SOUND_PREF_KEY = 'iris_notif_sound_enabled_v1';
 let sharedAudioCtx = null;
 let sharedVoiceEl = null;
 let audioUnlocked = false;
+let lastSoundPlayedAt = 0;
 
 export function isIrisSoundEnabled() {
   try {
@@ -36,9 +37,9 @@ function getAudioContext() {
 function getVoiceAudio() {
   if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
   if (!sharedVoiceEl) {
-    sharedVoiceEl = new Audio('/sounds/iris-notif.m4a');
+    sharedVoiceEl = new Audio('/sounds/iris-notif.m4a?v=shopee2');
     sharedVoiceEl.preload = 'auto';
-    sharedVoiceEl.volume = 0.95;
+    sharedVoiceEl.volume = 1.0;
   }
   return sharedVoiceEl;
 }
@@ -96,22 +97,25 @@ export function playIrisNotificationSound({ force = false } = {}) {
   if (!force && !isIrisSoundEnabled()) return;
   if (typeof window === 'undefined') return;
 
-  // 1. Play sparkling 3-note luxury chime immediately
-  playSparkleChime();
+  // กันเสียงดังเบิ้ลซ้อนกันภายใน 2.5 วินาที (ยกเว้นตอนกดปุ่ม "ทดลองฟัง")
+  const now = Date.now();
+  if (!force && now - lastSoundPlayedAt < 2500) return;
+  lastSoundPlayedAt = now;
 
-  // 2. Follow with cute "ไอริส~" voice clip (150ms later)
-  setTimeout(() => {
-    try {
-      const voice = getVoiceAudio();
-      if (!voice) return;
+  // Play the snappy Shopee-style pop chime + bright bubbly "ไอริส!" jingle directly
+  try {
+    const voice = getVoiceAudio();
+    if (voice) {
       voice.currentTime = 0;
       const p = voice.play();
       if (p && typeof p.catch === 'function') {
-        p.catch(() => {});
+        p.catch(() => playSparkleChime());
       }
-    } catch {
-      // ignore autoplay block
+      return;
     }
-  }, 150);
+  } catch {
+    // fallback below
+  }
+  playSparkleChime();
 }
 

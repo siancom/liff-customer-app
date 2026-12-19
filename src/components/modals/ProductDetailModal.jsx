@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, HeartPulse, ShoppingBag, Loader2, Minus, Plus, ShoppingCart, FileText, CreditCard, Hourglass, Sparkles, Check, Zap, Flame, Ticket, Share2 } from 'lucide-react';
+import { X, HeartPulse, ShoppingBag, Loader2, Minus, Plus, ShoppingCart, FileText, CreditCard, Hourglass, Sparkles, Check, Zap, Flame, Ticket, Share2, MessageCircle } from 'lucide-react';
 import { ProductImage } from '../ui/ProductImage';
 import { MACHINE_TREATMENT_ADDONS } from '../../data/machineAddons';
 import { getBestCouponForItem } from '../../utils/couponUtils';
@@ -18,7 +18,8 @@ export default function ProductDetailModal({
     setGroupedSelections,
     handleModalAddToCart,
     handleModalBuyNow,
-    MOCK_COUPONS = []
+    MOCK_COUPONS = [],
+    onChatAboutProduct
 }) {
     const [selectedPromoIndex, setSelectedPromoIndex] = useState(0);
     const [selectedAddonQuantities, setSelectedAddonQuantities] = useState({});
@@ -1208,9 +1209,20 @@ export default function ProductDetailModal({
                        );
                        const hasPromoCode = Boolean(itemAutoDiscount || hasFreeCodPromo);
                        return (
-                           <div className="grid grid-cols-2 gap-3 mt-6">
-                               <button onClick={() => { if(handleModalAddToCart()) setSelectedProduct(null); }} className="py-3.5 bg-teal-50 text-teal-600 rounded-xl font-bold text-xs hover:bg-teal-100 transition-colors border border-teal-100 flex items-center justify-center"><ShoppingCart size={16} className="mr-1.5"/> เพิ่มลงตะกร้า</button>
-                               <button onClick={handleModalBuyNow} className="py-3.5 px-2 bg-gradient-to-r from-[#FF6B2B] via-[#EE4D2D] to-[#E5391B] hover:from-[#FF5719] hover:to-[#D93215] text-white rounded-xl font-black text-xs transition-all shadow-md shadow-orange-500/25 active:scale-[0.98] flex items-center justify-center gap-1">
+                           <div className="flex gap-2 mt-6">
+                               {onChatAboutProduct && (
+                                   <button
+                                       type="button"
+                                       onClick={() => onChatAboutProduct(selectedProduct)}
+                                       className="px-3.5 py-3.5 bg-[#0f1b4c] hover:bg-[#16215a] text-amber-300 rounded-xl font-black text-xs transition-colors flex flex-col items-center justify-center shrink-0"
+                                       title="แชทสอบถามสินค้านี้"
+                                   >
+                                       <MessageCircle size={16} />
+                                       <span className="text-[9px] mt-0.5 leading-none">แชท</span>
+                                   </button>
+                               )}
+                               <button onClick={() => { if(handleModalAddToCart()) setSelectedProduct(null); }} className="flex-1 py-3.5 bg-teal-50 text-teal-600 rounded-xl font-bold text-xs hover:bg-teal-100 transition-colors border border-teal-100 flex items-center justify-center"><ShoppingCart size={16} className="mr-1.5"/> เพิ่มลงตะกร้า</button>
+                               <button onClick={handleModalBuyNow} className="flex-[1.15] py-3.5 px-2 bg-gradient-to-r from-[#FF6B2B] via-[#EE4D2D] to-[#E5391B] hover:from-[#FF5719] hover:to-[#D93215] text-white rounded-xl font-black text-xs transition-all shadow-md shadow-orange-500/25 active:scale-[0.98] flex items-center justify-center gap-1">
                                    {hasPromoCode ? (
                                        <><Ticket size={14} className="shrink-0" /> <span>{isMemberDiscounted ? 'ซื้อใช้โค้ด (สมาชิก)' : 'ซื้อโดยใช้โค้ด'}</span></>
                                    ) : isMemberDiscounted ? (

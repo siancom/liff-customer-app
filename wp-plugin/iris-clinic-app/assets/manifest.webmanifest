@@ -1,26 +1,22 @@
 {
-  "name": "IrisCare • Iris Clinic",
-  "short_name": "IrisCare",
-  "description": "จองคิว เช็กคอร์ส ช้อปสกินแคร์ราคาสมาชิก และสะสมแต้ม Iris Clinic",
-  "start_url": "/",
-  "scope": "/",
+  "name": "Iris Clinic & Shop",
+  "short_name": "Iris Clinic",
+  "start_url": "/shopping/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0d9488",
-  "theme_color": "#0d9488",
+  "background_color": "#042f2e",
+  "theme_color": "#0f766e",
   "icons": [
     {
-      "src": "/pwa-192.png",
+      "src": "pwa-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/pwa-512.png",
+      "src": "pwa-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     }
   ]
 }
-

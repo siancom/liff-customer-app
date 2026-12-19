@@ -1,7 +1,20 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
-import { getFirestore, collection, doc as fsDoc } from 'firebase/firestore';
+import {
+  getAuth,
+  initializeAuth,
+  browserLocalPersistence,
+  signInAnonymously,
+  onAuthStateChanged,
+  signInWithCustomToken,
+} from 'firebase/auth';
+import {
+  getFirestore,
+  initializeFirestore,
+  collection,
+  doc as fsDoc,
+} from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
+import { Capacitor } from '@capacitor/core';
 
 const firebaseConfig = {
   apiKey: "AIzaSyBS3zKEA6zosmy8tLRTyJ38BPLlUQS30gU",
@@ -15,8 +28,34 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export { app };
-export const auth = getAuth(app);
-export const db = getFirestore(app, "iris-care");
+
+// On iOS/Android Capacitor WKWebView, IndexedDB persistence in getAuth() hangs indefinitely.
+// Using browserLocalPersistence + Firestore long-polling fixes instant login & data load on iPhone!
+const isNative = typeof window !== 'undefined' && Capacitor.isNativePlatform();
+
+let authInstance;
+if (isNative) {
+  try {
+    authInstance = initializeAuth(app, { persistence: browserLocalPersistence });
+  } catch {
+    authInstance = getAuth(app);
+  }
+} else {
+  authInstance = getAuth(app);
+}
+export const auth = authInstance;
+
+let dbInstance;
+if (isNative) {
+  try {
+    dbInstance = initializeFirestore(app, { experimentalForceLongPolling: true }, "iris-care");
+  } catch {
+    dbInstance = getFirestore(app, "iris-care");
+  }
+} else {
+  dbInstance = getFirestore(app, "iris-care");
+}
+export const db = dbInstance;
 export const storage = getStorage(app);
 
 const rawAppId = typeof __app_id !== 'undefined' ? __app_id : 'iris-clinic-app';

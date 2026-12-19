@@ -1,13 +1,13 @@
 {
-  "name": "IrisCare • Iris Clinic",
-  "short_name": "IrisCare",
-  "description": "จองคิว เช็กคอร์ส ช้อปสกินแคร์ราคาสมาชิก และสะสมแต้ม Iris Clinic",
+  "name": "IRIS Queen Nature ไอริสเกาะสมุย",
+  "short_name": "IRIS สมุย",
+  "description": "จองคิว เช็กคอร์ส ช้อปสกินแคร์ราคาสมาชิก และสะสมแต้ม IRIS Queen Nature ไอริสเกาะสมุย",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0d9488",
-  "theme_color": "#0d9488",
+  "background_color": "#090e2c",
+  "theme_color": "#0f1b4c",
   "icons": [
     {
       "src": "/pwa-192.png",

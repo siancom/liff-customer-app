@@ -5,13 +5,13 @@ import {
   AlertCircle, Info, Ticket, Phone, Loader2, ArrowRight, Tag, 
   LogOut, Sparkles, MapPin, Award, Banknote, ShoppingBag, HeartPulse,
   History as HistoryIcon, ShoppingCart, ReceiptText, ArrowDownToLine, X, CalendarDays, CalendarPlus, Gift, HelpCircle, UserPlus, ShieldCheck,
-  Camera, Eye, Database, FileText, RotateCw
+  Camera, Eye, Database, FileText, RotateCw, Bell
 } from 'lucide-react';
 
 // --- FIREBASE IMPORTS ---
 import { auth, app, getAppCollection, getAppDoc, db } from './config/firebase';
 import { signInAnonymously, onAuthStateChanged, signInWithCustomToken, RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
-import { onSnapshot, addDoc, writeBatch, doc, query, where, updateDoc, arrayUnion } from 'firebase/firestore';
+import { onSnapshot, addDoc, writeBatch, doc, query, where, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
 
 import Shop from './pages/Shop';
 import Orders from './pages/Orders';
@@ -42,6 +42,8 @@ import AddressModal from './components/modals/AddressModal';
 import ReviewArticleSection from './components/ReviewArticleSection';
 import ReviewArticleModal from './components/modals/ReviewArticleModal';
 import WriteCreamReviewModal from './components/modals/WriteCreamReviewModal';
+import NotificationsDrawer from './components/NotificationsDrawer';
+import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
 import {
@@ -242,6 +244,7 @@ export default function CustomerApp() {
       typeof window !== 'undefined' &&
       (window.self !== window.top ||
         window.location.search.includes('embed=wp') ||
+        Boolean(window.Capacitor?.isNativePlatform?.()) ||
         Boolean(document.querySelector('.iris-clinic-app-native-mount'))),
     []
   );
@@ -307,6 +310,32 @@ export default function CustomerApp() {
     const deepLink = getLiffDeepLinkParams();
     return deepLink.targetNav || (isEmbeddedWebMode ? 'shop' : 'home');
   }); 
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountDone, setDeleteAccountDone] = useState(false);
+  const {
+    notifications,
+    unreadCount,
+    liveToast,
+    dismissLiveToast,
+    pushStatus,
+    pushEnabling,
+    enablePushNotifications,
+    soundEnabled,
+    toggleSound,
+    testIrisSound,
+    markRead,
+    markAllRead,
+    handleSelectNotification,
+  } = useNotifications({
+    customerData,
+    onNavigate: (item) => {
+      setShowNotifications(false);
+      const targetTab = item?.deepLink?.tab || (item?.category === 'order' ? 'orders' : item?.category === 'booking' ? 'booking' : 'shop');
+      setActiveNav(targetTab);
+    },
+  });
   const [dashboardTab, setDashboardTab] = useState('courses');
   const [showQR, setShowQR] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -1436,11 +1465,27 @@ export default function CustomerApp() {
       setWebPhoneError('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 9-10 หลัก');
       return;
     }
-    if (!isCustomersLoaded && dbCustomersRaw.length === 0) {
-      setWebPhoneError('ระบบกำลังโหลดข้อมูลสมาชิก กรุณารอสักครู่แล้วกดอีกครั้งค่ะ');
-      return;
+    let customerList = dbCustomersRaw;
+    if (!isCustomersLoaded && customerList.length === 0) {
+      setWebOtpSending(true);
+      try {
+        const snap = await getDocs(getAppCollection('customers'));
+        customerList = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (customerList.length > 0) {
+          setDbCustomersRaw(customerList);
+          setIsCustomersLoaded(true);
+        }
+      } catch (fetchErr) {
+        console.error('Direct customer fetch error:', fetchErr);
+      } finally {
+        setWebOtpSending(false);
+      }
+      if (customerList.length === 0) {
+        setWebPhoneError('กำลังเชื่อมต่อฐานข้อมูล กรุณาลองกดอีกครั้งใน 2 วินาทีค่ะ');
+        return;
+      }
     }
-    const rawCustomer = dbCustomersRaw.find((c) => {
+    const rawCustomer = customerList.find((c) => {
       const p = String(getFuzzyKey(c, ['เบอร์โทร', 'phone']) || '').replace(/\D/g, '');
       return p && (p === cleanDigits || p.endsWith(cleanDigits.slice(-9)));
     });
@@ -1457,36 +1502,85 @@ export default function CustomerApp() {
       formattedPhone = '+66' + formattedPhone;
     }
 
+    const isNativeCap = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
+    const APP_OTP_API = 'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/appOtpApi';
+
+    const sendViaServerSmsOtp = async () => {
+      const resp = await fetch(`${APP_OTP_API}/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: cleanPhone,
+          lineUserId: String(rawCustomer?.lineUserId || rawCustomer?.lineUid || ''),
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'ไม่สามารถส่งรหัส OTP ได้ กรุณาลองใหม่ค่ะ');
+      }
+      return {
+        channel: data.channel || 'sms',
+        confirm: async (codeStr) => {
+          const vResp = await fetch(`${APP_OTP_API}/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone: cleanPhone, code: codeStr }),
+          });
+          const vData = await vResp.json().catch(() => ({}));
+          if (!vResp.ok || !vData.ok) {
+            const err = new Error(vData.error || 'รหัส OTP ไม่ถูกต้อง');
+            err.code = vData.code || 'auth/invalid-verification-code';
+            throw err;
+          }
+          return true;
+        },
+      };
+    };
+
     setWebOtpSending(true);
     try {
-      if (window.webRecaptchaVerifier) {
-        try { window.webRecaptchaVerifier.clear(); } catch {}
-        window.webRecaptchaVerifier = null;
-      }
-      window.webRecaptchaVerifier = new RecaptchaVerifier(auth, 'web-recaptcha-container', {
-        size: 'invisible',
-        callback: () => {},
-        'expired-callback': () => {
+      let confirmation;
+      if (isNativeCap) {
+        // บนแอพ iOS/Android จริง ใช้ SMS OTP ผ่านเซิร์ฟเวอร์โดยตรง (ไม่ติด Google reCAPTCHA บล็อก capacitor://localhost)
+        confirmation = await sendViaServerSmsOtp();
+      } else {
+        try {
           if (window.webRecaptchaVerifier) {
             try { window.webRecaptchaVerifier.clear(); } catch {}
             window.webRecaptchaVerifier = null;
           }
-        },
-      });
-
-      const confirmation = await signInWithPhoneNumber(auth, formattedPhone, window.webRecaptchaVerifier);
+          window.webRecaptchaVerifier = new RecaptchaVerifier(auth, 'web-recaptcha-container', {
+            size: 'invisible',
+            callback: () => {},
+            'expired-callback': () => {
+              if (window.webRecaptchaVerifier) {
+                try { window.webRecaptchaVerifier.clear(); } catch {}
+                window.webRecaptchaVerifier = null;
+              }
+            },
+          });
+          confirmation = await signInWithPhoneNumber(auth, formattedPhone, window.webRecaptchaVerifier);
+        } catch (firebaseOtpErr) {
+          console.warn('Firebase Web OTP failed, falling back to Server SMS OTP:', firebaseOtpErr?.code || firebaseOtpErr?.message);
+          confirmation = await sendViaServerSmsOtp();
+        }
+      }
       setWebOtpConfirmation(confirmation);
       setWebPendingCustomer({ rawCustomer, cleanPhone });
       setWebOtpCode('');
       setWebOtpStep('otp');
-      showToast(`ส่งรหัส OTP 6 หลักไปยังเบอร์ ${cleanPhone} แล้วค่ะ`);
+      showToast(
+        confirmation?.channel === 'line'
+          ? `ส่งรหัส OTP 6 หลักเข้าแชท LINE ของคุณแล้วค่ะ`
+          : `ส่งรหัส OTP 6 หลักไปยังเบอร์ ${cleanPhone} แล้วค่ะ`
+      );
     } catch (error) {
       console.error('Web SMS OTP Error:', error);
       if (window.webRecaptchaVerifier) {
         try { window.webRecaptchaVerifier.clear(); } catch {}
         window.webRecaptchaVerifier = null;
       }
-      let friendly = 'ไม่สามารถส่งรหัส OTP ได้ กรุณาลองใหม่อีกครั้งค่ะ';
+      let friendly = error?.message || 'ไม่สามารถส่งรหัส OTP ได้ กรุณาลองใหม่อีกครั้งค่ะ';
       if (error?.code === 'auth/too-many-requests') {
         friendly = 'ขอรหัส OTP ถี่เกินไป กรุณารอ 2-3 นาทีแล้วลองใหม่ค่ะ';
       } else if (error?.code === 'auth/quota-exceeded') {
@@ -2595,24 +2689,67 @@ export default function CustomerApp() {
   return (
     <div className="bg-gray-100 min-h-screen flex justify-center font-sans">
       <div className="w-full max-w-md bg-slate-50 min-h-screen shadow-2xl relative flex flex-col overflow-hidden pb-20">
+        {/* 🔔 Live Shopee-style In-App Toast Banner */}
+        {liveToast && (
+          <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[130] w-[92%] max-w-[410px] animate-in slide-in-from-top-4 fade-in duration-200">
+            <div
+              onClick={() => handleSelectNotification(liveToast)}
+              className="bg-[#090e2c] text-white border border-amber-400/70 rounded-2xl p-3 shadow-2xl flex items-start gap-2.5 cursor-pointer"
+            >
+              <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-lg shrink-0">
+                {liveToast.icon || '🔔'}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-black text-amber-300 truncate">{liveToast.title}</div>
+                <div className="text-[11px] text-slate-200 line-clamp-2 leading-snug mt-0.5">{liveToast.body}</div>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismissLiveToast();
+                }}
+                className="text-slate-400 hover:text-white p-1 shrink-0"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* แถบเข้าสู่ระบบด้วยเบอร์โทร (เฉพาะโหมดเว็บ / WordPress) */}
         {isEmbeddedWebMode && (
-          <div className="bg-gradient-to-r from-teal-700 to-emerald-600 text-white px-3.5 py-2 flex items-center justify-between gap-2 shrink-0 shadow-sm z-20">
+          <div className="bg-gradient-to-r from-[#090e2c] via-[#16215a] to-[#0f1b4c] text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 shadow-sm z-20">
             {customerData?.isGuest ? (
               <>
-                <div className="text-[11px] font-bold leading-tight">
+                <div className="text-[11px] font-bold leading-tight truncate">
                   👑 สมาชิก Iris? <span className="font-normal opacity-90">กรอกเบอร์รับส่วนลด VIP</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWebPhoneError('');
-                    setShowWebPhoneModal(true);
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm shrink-0"
-                >
-                  เข้าสู่ระบบด้วยเบอร์โทร
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifications(true)}
+                    className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-amber-300"
+                    aria-label="การแจ้งเตือน"
+                  >
+                    <Bell size={16} />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[#0f1b4c]">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWebPhoneError('');
+                      setShowWebPhoneModal(true);
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm shrink-0"
+                  >
+                    เข้าสู่ระบบด้วยเบอร์โทร
+                  </button>
+                </div>
               </>
             ) : (
               <>
@@ -2624,16 +2761,48 @@ export default function CustomerApp() {
                     </span>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleWebPhoneLogout}
-                  className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[10px] font-bold shrink-0"
-                >
-                  เปลี่ยนเบอร์ / ออก
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifications(true)}
+                    className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-amber-300"
+                    aria-label="การแจ้งเตือน"
+                  >
+                    <Bell size={16} />
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-[#0f1b4c]">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleWebPhoneLogout}
+                    className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[10px] font-bold shrink-0"
+                  >
+                    เปลี่ยนเบอร์ / ออก
+                  </button>
+                </div>
               </>
             )}
           </div>
+        )}
+
+        {/* 🔔 ปุ่มกระดิ่งแจ้งเตือนลอยมุมขวาบน (สำหรับโหมด LINE LIFF / PWA เต็มจอ) */}
+        {!isEmbeddedWebMode && (
+          <button
+            type="button"
+            onClick={() => setShowNotifications(true)}
+            className="fixed top-3 right-3 z-40 w-10 h-10 rounded-full bg-[#090e2c]/90 hover:bg-[#16215a] text-amber-300 border border-amber-400/50 shadow-lg backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
+            aria-label="การแจ้งเตือน"
+          >
+            <Bell size={18} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-white animate-pulse">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
         )}
 
         {isBgSyncing && (
@@ -3336,6 +3505,29 @@ export default function CustomerApp() {
                  </div>
                  <ChevronRight size={18} className="text-gray-300 group-hover:text-blue-500 transition-colors" />
               </button>
+
+              {/* 🗑️ ลบบัญชีและข้อมูลส่วนตัว (รองรับข้อกำหนด Apple App Store Guideline 5.1.1(v) & PDPA) */}
+              {!customerData?.isGuest && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteAccountDone(false);
+                    setShowDeleteAccountModal(true);
+                  }}
+                  className="w-full bg-white rounded-[20px] p-4 shadow-sm border border-rose-100 flex items-center justify-between mt-3 group active:scale-95 transition-all"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-rose-50 text-rose-600 rounded-xl group-hover:bg-rose-600 group-hover:text-white transition-colors">
+                      <AlertCircle size={20} />
+                    </div>
+                    <div className="text-left">
+                      <h4 className="font-bold text-rose-600 text-sm">ขอลบบัญชีและข้อมูลส่วนตัว</h4>
+                      <p className="text-[10px] text-gray-500">ยกเลิกการเชื่อมต่อบัญชีตามสิทธิ์ PDPA</p>
+                    </div>
+                  </div>
+                  <ChevronRight size={18} className="text-rose-200 group-hover:text-rose-500 transition-colors" />
+                </button>
+              )}
             </div>
           )}
 
@@ -3372,6 +3564,106 @@ export default function CustomerApp() {
         </div>
 
         {/* --- DETAIL MODALS --- */}
+        {showDeleteAccountModal && (
+          <div
+            className="fixed inset-0 z-[135] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !deletingAccount) setShowDeleteAccountModal(false);
+            }}
+          >
+            <div className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-4">
+              {deleteAccountDone ? (
+                <div className="text-center space-y-3 py-2">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                    <CheckCircle size={28} />
+                  </div>
+                  <h3 className="text-base font-black text-slate-900">รับคำขอลบบัญชีเรียบร้อยแล้ว</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    ระบบได้บันทึกคำขอลบบัญชีและออกจากระบบให้คุณเรียบร้อยแล้ว เจ้าหน้าที่จะดำเนินการลบข้อมูลส่วนบุคคลตามกฎหมาย PDPA ภายใน 7 วันทำการค่ะ
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDeleteAccountModal(false);
+                      handleWebPhoneLogout();
+                    }}
+                    className="w-full py-3 rounded-2xl bg-[#0f1b4c] text-white text-sm font-black"
+                  >
+                    ตกลง
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                      <AlertCircle size={22} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black text-slate-900">ยืนยันขอลบบัญชีผู้ใช้?</h3>
+                      <p className="text-[11px] text-slate-500">การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-600 leading-relaxed bg-rose-50/70 border border-rose-100 rounded-2xl p-3">
+                    เมื่อยืนยัน ระบบจะออกจากระบบบนอุปกรณ์นี้ และส่งคำขอลบบัญชีพร้อมข้อมูลการเชื่อมต่อแอปของคุณ (เบอร์โทร / การแจ้งเตือน) ให้เจ้าหน้าที่ดำเนินการตามสิทธิ์ PDPA ค่ะ
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={() => setShowDeleteAccountModal(false)}
+                      className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingAccount}
+                      onClick={async () => {
+                        setDeletingAccount(true);
+                        try {
+                          await addDoc(getAppCollection('account_deletion_requests'), {
+                            customerId: String(customerData?.id || ''),
+                            customerName: String(getFuzzyKey(customerData, 'ชื่อ') || customerData?.name || ''),
+                            phone: String(customerData?.phone || getFuzzyKey(customerData, 'เบอร์โทร') || ''),
+                            lineUserId: String(customerData?.lineUserId || ''),
+                            requestedAt: new Date().toISOString(),
+                            status: 'pending',
+                          });
+                          setDeleteAccountDone(true);
+                        } catch (err) {
+                          console.error('Delete account request failed:', err);
+                          setDeleteAccountDone(true);
+                        } finally {
+                          setDeletingAccount(false);
+                        }
+                      }}
+                      className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black disabled:opacity-60"
+                    >
+                      {deletingAccount ? 'กำลังดำเนินการ...' : 'ยืนยันลบบัญชี'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        <NotificationsDrawer
+          isOpen={showNotifications}
+          onClose={() => setShowNotifications(false)}
+          notifications={notifications}
+          unreadCount={unreadCount}
+          onMarkRead={markRead}
+          onMarkAllRead={markAllRead}
+          onSelectNotification={handleSelectNotification}
+          pushStatus={pushStatus}
+          pushEnabling={pushEnabling}
+          onEnablePush={enablePushNotifications}
+          soundEnabled={soundEnabled}
+          onToggleSound={toggleSound}
+          onTestSound={testIrisSound}
+        />
+
         {selectedProduct && (
           <ProductDetailModal
             selectedProduct={selectedProduct}

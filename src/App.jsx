@@ -297,6 +297,10 @@ export default function CustomerApp() {
   const [isCustomersLoaded, setIsCustomersLoaded] = useState(false);
   const [showCoursePromptModal, setShowCoursePromptModal] = useState(false);
   const [showWebPhoneModal, setShowWebPhoneModal] = useState(false);
+  const [webAuthMode, setWebAuthMode] = useState('login'); // 'login' | 'register'
+  const [regName, setRegName] = useState('');
+  const [regBranch, setRegBranch] = useState('เฉวง');
+  const [regSubmitting, setRegSubmitting] = useState(false);
   const [webPhoneInput, setWebPhoneInput] = useState('');
   const [webPhoneError, setWebPhoneError] = useState('');
   const [webOtpStep, setWebOtpStep] = useState('phone'); // 'phone' | 'otp'
@@ -1071,6 +1075,7 @@ export default function CustomerApp() {
       typeof window !== 'undefined' &&
       (window.self !== window.top ||
         window.location.search.includes('embed=wp') ||
+        Boolean(window.Capacitor?.isNativePlatform?.()) ||
         Boolean(document.querySelector('.iris-clinic-app-native-mount')));
 
     const fallbackToMockMode = () => {
@@ -1485,6 +1490,7 @@ export default function CustomerApp() {
   // 3. ฟังก์ชันเข้าสู่ระบบด้วยเบอร์โทร + ยืนยัน SMS OTP 6 หลัก สำหรับฝั่งเว็บ / WordPress
   const resetWebOtpModal = () => {
     setShowWebPhoneModal(false);
+    setWebAuthMode('login');
     setWebOtpStep('phone');
     setWebOtpCode('');
     setWebPhoneError('');
@@ -1493,6 +1499,66 @@ export default function CustomerApp() {
     if (window.webRecaptchaVerifier) {
       try { window.webRecaptchaVerifier.clear(); } catch {}
       window.webRecaptchaVerifier = null;
+    }
+  };
+
+  const handleWebRegister = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (regSubmitting) return;
+    setWebPhoneError('');
+    const cleanName = String(regName || '').trim();
+    const cleanDigits = String(webPhoneInput || '').replace(/\D/g, '');
+    if (cleanName.length < 2) {
+      setWebPhoneError('กรุณากรอกชื่อ-นามสกุลของคุณค่ะ');
+      return;
+    }
+    if (cleanDigits.length < 9 || cleanDigits.length > 10) {
+      setWebPhoneError('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 9-10 หลักค่ะ');
+      return;
+    }
+
+    const exists = dbCustomersRaw.find((c) => {
+      const p = String(getFuzzyKey(c, ['เบอร์โทร', 'phone']) || '').replace(/\D/g, '');
+      return p && (p === cleanDigits || p.endsWith(cleanDigits.slice(-9)));
+    });
+    if (exists) {
+      setWebAuthMode('login');
+      setWebPhoneError('เบอร์นี้ลงทะเบียนสมาชิกไว้แล้วค่ะ กรุณากด "ส่งรหัส OTP" เพื่อเข้าสู่ระบบได้เลย');
+      return;
+    }
+
+    setRegSubmitting(true);
+    try {
+      const isNativeCap = typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
+      const newPayload = {
+        'ชื่อ': cleanName,
+        name: cleanName,
+        'เบอร์โทร': cleanDigits,
+        phone: cleanDigits,
+        branch: regBranch || 'เฉวง',
+        points: 0,
+        isApproved: false,
+        isVip: false,
+        memberStatus: 'สมาชิกทั่วไป',
+        registeredSource: isNativeCap ? 'ios_app' : 'web_app',
+        createdAt: new Date().toISOString(),
+      };
+      const docRef = await addDoc(getAppCollection('customers'), newPayload);
+      const createdRaw = { id: docRef.id, ...newPayload };
+      const built = buildCustomerData(createdRaw, dbCourses, dbHistories, dbOrders, lineProfile, cleanDigits);
+      localStorage.setItem('liff_phone_wp_guest_user', cleanDigits);
+      saveBootCustomerCache(built, cleanDigits);
+      setPhoneNumber(cleanDigits);
+      setCustomerData(built);
+      setAppState('dashboard');
+      setRegName('');
+      resetWebOtpModal();
+      showToast(`🎉 สมัครสมาชิกสำเร็จ! ยินดีต้อนรับคุณ${cleanName} ค่ะ`);
+    } catch (err) {
+      console.error('Register error:', err);
+      setWebPhoneError('ไม่สามารถสมัครสมาชิกได้ในขณะนี้ กรุณาลองใหม่อีกครั้งค่ะ');
+    } finally {
+      setRegSubmitting(false);
     }
   };
 
@@ -4453,7 +4519,7 @@ export default function CustomerApp() {
         <VipRegistrationModal 
            isOpen={isVipRegistrationOpen} 
            onClose={() => setIsVipRegistrationOpen(false)} 
-           customerData={customerData}
+           customerData={customerData?.isGuest ? null : customerData}
            showToast={showToast}
            dbCustomersRaw={dbCustomersRaw}
         />
@@ -5405,7 +5471,11 @@ export default function CustomerApp() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-black text-slate-900">
-                  {webOtpStep === 'otp' ? '🔐 ยืนยันรหัส OTP 6 หลัก' : '🔑 เข้าสู่ระบบด้วยเบอร์โทร'}
+                  {webOtpStep === 'otp'
+                    ? '🔐 ยืนยันรหัส OTP 6 หลัก'
+                    : webAuthMode === 'register'
+                    ? '✨ สมัครสมาชิก IRIS ใหม่'
+                    : '🔑 เข้าสู่ระบบด้วยเบอร์โทร'}
                 </h3>
                 <button
                   type="button"
@@ -5416,10 +5486,80 @@ export default function CustomerApp() {
                 </button>
               </div>
 
-              {webOtpStep === 'phone' ? (
+              {webOtpStep === 'phone' && (
+                <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWebAuthMode('login');
+                      setWebPhoneError('');
+                    }}
+                    className={`py-2 rounded-xl text-xs font-black transition-all ${
+                      webAuthMode === 'login'
+                        ? 'bg-[#0f1b4c] text-amber-300 shadow-xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    เข้าสู่ระบบสมาชิก
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetWebOtpModal();
+                      setIsVipRegistrationOpen(true);
+                    }}
+                    className="py-2 rounded-xl text-xs font-black transition-all text-slate-600 hover:bg-amber-100 hover:text-amber-950"
+                  >
+                    สมัครสมาชิกใหม่
+                  </button>
+                </div>
+              )}
+
+              {webOtpStep === 'phone' && webAuthMode === 'register' ? (
+                <form onSubmit={handleWebRegister} className="space-y-3">
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    สมัครสมาชิกฟรี! เพื่อสะสมแต้ม อัปเกรดเป็น VIP รับส่วนลดสูงสุด 25% และติดตามพัสดุในแอพค่ะ
+                  </p>
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="ชื่อ - นามสกุล *"
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    className="w-full border-2 border-slate-200 focus:border-[#0f1b4c] rounded-2xl px-4 py-2.5 text-sm font-bold text-slate-900 outline-none"
+                  />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="เบอร์โทรศัพท์ 10 หลัก *"
+                    value={webPhoneInput}
+                    onChange={(e) => setWebPhoneInput(e.target.value)}
+                    className="w-full border-2 border-slate-200 focus:border-[#0f1b4c] rounded-2xl px-4 py-2.5 text-sm font-bold text-slate-900 outline-none"
+                  />
+                  <select
+                    value={regBranch}
+                    onChange={(e) => setRegBranch(e.target.value)}
+                    className="w-full border-2 border-slate-200 focus:border-[#0f1b4c] rounded-2xl px-4 py-2.5 text-sm font-bold text-slate-900 bg-white outline-none"
+                  >
+                    <option value="เฉวง">สาขาเฉวง เกาะสมุย</option>
+                    <option value="บ่อผุด">สาขาบ่อผุด เกาะสมุย</option>
+                    <option value="ออนไลน์">สั่งซื้อออนไลน์ (ทั่วประเทศ)</option>
+                  </select>
+                  {webPhoneError && (
+                    <p className="text-xs text-rose-600 font-bold">{webPhoneError}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={regSubmitting}
+                    className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#090e2c] to-[#16215a] text-amber-300 text-sm font-black shadow-md disabled:opacity-60"
+                  >
+                    {regSubmitting ? 'กำลังสมัครสมาชิก...' : '✨ ยืนยันสมัครสมาชิกฟรี'}
+                  </button>
+                </form>
+              ) : webOtpStep === 'phone' ? (
                 <form onSubmit={handleWebPhoneLogin} className="space-y-4">
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    กรอกเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับ Iris Clinic ระบบจะส่งรหัส <strong>OTP 6 หลักทาง SMS</strong> เพื่อยืนยันตัวตนก่อนแสดงข้อมูลคอร์สและสิทธิ์ VIP ค่ะ
+                    กรอกเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับ Iris Clinic ระบบจะส่งรหัส <strong>OTP 6 หลัก</strong> เพื่อยืนยันตัวตนก่อนแสดงข้อมูลคอร์สและสิทธิ์ VIP ค่ะ
                   </p>
                   <div>
                     <input
@@ -5432,7 +5572,21 @@ export default function CustomerApp() {
                       className="w-full border-2 border-slate-200 focus:border-teal-500 rounded-2xl px-4 py-3 text-base font-bold text-slate-900 outline-none"
                     />
                     {webPhoneError && (
-                      <p className="text-xs text-rose-600 font-bold mt-2">{webPhoneError}</p>
+                      <div className="mt-2 space-y-1.5">
+                        <p className="text-xs text-rose-600 font-bold">{webPhoneError}</p>
+                        {webPhoneError.includes('ไม่พบเบอร์โทรนี้') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              resetWebOtpModal();
+                              setIsVipRegistrationOpen(true);
+                            }}
+                            className="w-full py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black"
+                          >
+                            ✨ สมัครสมาชิกใหม่ (แบบฟอร์มเดียวกับ LINE)
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                   <div className="flex gap-2">

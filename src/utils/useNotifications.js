@@ -113,6 +113,31 @@ export function useNotifications({ customerData, onNavigate }) {
     return () => unsub();
   }, []);
 
+  // 1.5 บันทึกสถานะ "มีแอพ IRIS" ลงข้อมูลลูกค้าอัตโนมัติ (แม้ลูกค้าจะยังไม่กดเปิดรับ Push ก็ตาม)
+  const trackedAppKeyRef = useRef('');
+  useEffect(() => {
+    if (typeof window === 'undefined' || !customerId || customerId === 'apple_review_demo') return;
+    let plat = '';
+    if (Capacitor.isNativePlatform()) {
+      plat = Capacitor.getPlatform() === 'android' ? 'android' : 'ios';
+    } else if (window.matchMedia?.('(display-mode: standalone)')?.matches || window.navigator?.standalone) {
+      plat = 'pwa';
+    }
+    if (!plat) return;
+    const key = `${customerId}_${plat}`;
+    if (trackedAppKeyRef.current === key) return;
+    trackedAppKeyRef.current = key;
+    setDoc(
+      doc(db, 'customers', customerId),
+      {
+        hasIrisApp: true,
+        appPlatform: plat,
+        lastAppSeenAt: new Date().toISOString(),
+      },
+      { merge: true }
+    ).catch(() => {});
+  }, [customerId]);
+
   // 2. ตรวจสอบสถานะ Push Notification ของอุปกรณ์ (รองรับทั้ง Native iOS/Android และ Web/PWA)
   useEffect(() => {
     if (typeof window === 'undefined') return;

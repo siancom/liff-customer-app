@@ -60,6 +60,16 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
   const [errorMsg, setErrorMsg] = useState('');
   const [phoneWarning, setPhoneWarning] = useState('');
   const [isPhoneValid, setIsPhoneValid] = useState(false);
+  const [referralCode, setReferralCode] = useState('');
+
+  useEffect(() => {
+    if (isOpen && !customerData) {
+      try {
+        const pending = localStorage.getItem('iris_pending_ref_code') || '';
+        if (pending) setReferralCode(pending);
+      } catch {}
+    }
+  }, [isOpen, customerData]);
 
   useEffect(() => {
     if (isOpen && customerData) {
@@ -288,10 +298,45 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
         requestDate: new Date().toISOString(),
         status: 'pending',
         hasDocuments: true,
-        isNewCustomer: isNewCustomer
+        isNewCustomer: isNewCustomer,
+        referralCode: isNewCustomer ? referralCode.trim().toUpperCase() : '',
       });
 
-      showToast(isNewCustomer ? 'ลงทะเบียนเรียบร้อยแล้ว แอดมินจะตรวจสอบข้อมูลเร็วๆ นี้' : 'ส่งคำขออัปเกรด VIP เรียบร้อยแล้ว แอดมินจะตรวจสอบข้อมูลเร็วๆ นี้', 'success');
+      // 7. Claim Referral Reward (Tier 1 + Milestone check) if new customer used a referral code
+      let refSuccessMsg = '';
+      if (isNewCustomer && referralCode.trim()) {
+        try {
+          const refRes = await fetch(
+            'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/claimReferralOnSignup',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                referralCode: referralCode.trim().toUpperCase(),
+                refereeId: targetCustomerId,
+                refereeName: computedName,
+                refereePhone: formData.phone,
+              }),
+            }
+          );
+          const refData = await refRes.json().catch(() => ({}));
+          if (refRes.ok && refData.ok) {
+            try { localStorage.removeItem('iris_pending_ref_code'); } catch {}
+            refSuccessMsg = refData.refereeCoupon
+              ? ` 🎁 รับคูปองต้อนรับ ฿${refData.signupRefereeReward || 100} (${refData.refereeCoupon}) เข้ากระเป๋าแล้ว!`
+              : ' 🎁 เชื่อมรหัสชวนเพื่อนสำเร็จ!';
+          }
+        } catch (refErr) {
+          console.warn('Referral claim warning:', refErr);
+        }
+      }
+
+      showToast(
+        isNewCustomer
+          ? `ลงทะเบียนเรียบร้อยแล้ว!${refSuccessMsg}`
+          : 'ส่งคำขออัปเกรด VIP เรียบร้อยแล้ว แอดมินจะตรวจสอบข้อมูลเร็วๆ นี้',
+        'success'
+      );
       onClose();
     } catch (err) {
       console.error("Submission error:", err);
@@ -387,6 +432,24 @@ export default function VipRegistrationModal({ isOpen, onClose, customerData, sh
               <InputField label="เลขบัตรประชาชน" value={formData.idCard} onChange={e => setFormData({...formData, idCard: e.target.value})} maxLength={13} />
               <InputField label="E-mail" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
             </div>
+
+            {!customerData && (
+              <div className="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-3.5 mt-2">
+                <label className="block text-xs font-black text-indigo-800 mb-1">
+                  🎁 รหัสชวนเพื่อน (ถ้ามี) — รับคูปองส่วนลดต้อนรับทันที!
+                </label>
+                <input
+                  type="text"
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                  placeholder="เช่น REF-1234"
+                  className="w-full bg-white border border-indigo-200 rounded-xl px-3.5 py-2 text-sm font-mono font-bold text-indigo-700 uppercase focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                />
+                <p className="text-[10px] text-indigo-600/80 mt-1">
+                  กรอกรหัสจากเพื่อนที่แนะนำ เพื่อรับคูปองส่วนลดอัตโนมัติเข้ากระเป๋าทั้งคุณและเพื่อน
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="border-t border-gray-100 pt-4">

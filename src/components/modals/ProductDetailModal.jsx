@@ -1119,10 +1119,72 @@ export default function ProductDetailModal({
                        );
                    })()}
                    
+                   {/* 📋 สเปกสินค้า & เลขจดแจ้ง อย. (Shopee/Lazada Style) */}
+                   {(selectedProduct.fdaNumber || selectedProduct['เลขจดแจ้ง'] || selectedProduct.brand || selectedProduct.netVolume || selectedProduct['ปริมาณสุทธิ'] || (Array.isArray(selectedProduct.skinTypes) && selectedProduct.skinTypes.length > 0)) && (
+                       <div className="mb-4 bg-slate-50 rounded-2xl p-3.5 border border-slate-100 space-y-2">
+                           <div className="flex items-center justify-between">
+                               <h3 className="text-xs font-black text-slate-800">ข้อมูลจำเพาะสินค้า</h3>
+                               {(selectedProduct.fdaNumber || selectedProduct['เลขจดแจ้ง']) && (
+                                   <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                       ✓ เลข อย. {selectedProduct.fdaNumber || selectedProduct['เลขจดแจ้ง']}
+                                   </span>
+                               )}
+                           </div>
+                           <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                               {selectedProduct.brand && (
+                                   <div><span className="text-slate-400">แบรนด์:</span> <span className="font-bold text-slate-700">{selectedProduct.brand}</span></div>
+                               )}
+                               {(selectedProduct.netVolume || selectedProduct['ปริมาณสุทธิ']) && (
+                                   <div><span className="text-slate-400">ปริมาณสุทธิ:</span> <span className="font-bold text-slate-700">{selectedProduct.netVolume || selectedProduct['ปริมาณสุทธิ']}</span></div>
+                               )}
+                               {selectedProduct.shelfLife && (
+                                   <div><span className="text-slate-400">อายุการเก็บ:</span> <span className="font-bold text-slate-700">{selectedProduct.shelfLife}</span></div>
+                               )}
+                               {Array.isArray(selectedProduct.skinTypes) && selectedProduct.skinTypes.length > 0 && (
+                                   <div className="col-span-2 flex flex-wrap gap-1 pt-0.5">
+                                       {selectedProduct.skinTypes.map((st, idx) => (
+                                           <span key={idx} className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-100">
+                                               {st}
+                                           </span>
+                                       ))}
+                                   </div>
+                               )}
+                           </div>
+                       </div>
+                   )}
+
+                   {selectedProduct.highlights && (
+                       <div className="mb-4">
+                           <h3 className="text-xs font-black text-slate-700 mb-1.5">✨ จุดเด่นสินค้า</h3>
+                           <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line bg-amber-50/60 p-3 rounded-xl border border-amber-100">{selectedProduct.highlights}</p>
+                       </div>
+                   )}
+
                    {selectedProduct.desc && (
-                       <div className="mb-6">
-                           <h3 className="text-xs font-bold text-gray-500 mb-2">รายละเอียด</h3>
-                           <p className="text-xs text-gray-700 leading-relaxed bg-gray-50 p-3 rounded-xl border border-gray-100">{selectedProduct.desc}</p>
+                       <div className="mb-4">
+                           <h3 className="text-xs font-black text-slate-700 mb-1.5">รายละเอียดสินค้า</h3>
+                           <p className="text-xs text-gray-700 leading-relaxed whitespace-pre-line bg-gray-50 p-3 rounded-xl border border-gray-100">{selectedProduct.desc}</p>
+                       </div>
+                   )}
+
+                   {selectedProduct.ingredients && (
+                       <div className="mb-4">
+                           <h3 className="text-xs font-black text-slate-700 mb-1.5">🌿 ส่วนประกอบสำคัญ</h3>
+                           <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line bg-emerald-50/40 p-3 rounded-xl border border-emerald-100">{selectedProduct.ingredients}</p>
+                       </div>
+                   )}
+
+                   {selectedProduct.howToUse && (
+                       <div className="mb-4">
+                           <h3 className="text-xs font-black text-slate-700 mb-1.5">💧 วิธีใช้</h3>
+                           <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line bg-sky-50/40 p-3 rounded-xl border border-sky-100">{selectedProduct.howToUse}</p>
+                       </div>
+                   )}
+
+                   {selectedProduct.warnings && (
+                       <div className="mb-5">
+                           <h3 className="text-[11px] font-bold text-slate-500 mb-1">ข้อควรระวัง</h3>
+                           <p className="text-[11px] text-slate-500 leading-relaxed bg-slate-50 p-2.5 rounded-xl border border-slate-100">{selectedProduct.warnings}</p>
                        </div>
                    )}
 

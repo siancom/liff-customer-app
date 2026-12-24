@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "372749467528",
+    "project_id": "iris-clinic-app",
+    "storage_bucket": "iris-clinic-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:372749467528:android:0812fac7767d95a965843d",
+        "android_client_info": {
+          "package_name": "com.irisnatures.samui"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "372749467528-7m2l0n7khheqn2b173r8dhg2g8rqiakq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChuFDZ2eIbCCDpn1-QyRC5MPdAhTwh1EM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "372749467528-7m2l0n7khheqn2b173r8dhg2g8rqiakq.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "372749467528-as8ofle1b97q35rp8u0aignp9hbqbg21.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.irisnatures.samui"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

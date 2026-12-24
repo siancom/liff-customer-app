@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -155,6 +155,31 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
   return (
     <div className="space-y-6 animate-in fade-in duration-300 pb-10">
       
+      {onOpenTarot && (
+        <div
+          onClick={onOpenTarot}
+          className="bg-gradient-to-r from-[#090e2c] via-[#172363] to-[#1e1b4b] border border-amber-400/40 rounded-[24px] p-4 text-white shadow-lg flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-500 text-[#090e2c] flex items-center justify-center text-xl shadow-sm shrink-0">
+              🔮
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-amber-200 flex items-center gap-1.5">
+                <span>ไพ่ยิปซีเสริมออร่า IRIS AI</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/30">ฟรี</span>
+              </div>
+              <p className="text-[10px] text-indigo-200/90 mt-0.5 truncate">
+                เปิดไพ่ประจำวัน 1 ใบ / ถามเจาะลึก 3 ใบ + แชร์ชวนเพื่อน
+              </p>
+            </div>
+          </div>
+          <span className="bg-amber-400 text-[#090e2c] text-[11px] font-black px-3 py-2 rounded-xl shrink-0">
+            เปิดไพ่ ✨
+          </span>
+        </div>
+      )}
+
       {alertMsg.show && (
          <div className={`fixed top-10 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg text-xs font-bold flex items-center animate-in slide-in-from-top-4 ${alertMsg.type === 'success' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
             {alertMsg.type === 'success' ? <CheckCircle2 size={16} className="mr-2"/> : null} {alertMsg.msg}

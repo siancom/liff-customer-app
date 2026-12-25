@@ -359,7 +359,7 @@ const Shop = ({
         dbProducts.forEach(p => {
             const name = String(getFuzzyKey(p, ["ชื่อสินค้า", "col_2", "ชื่อ", "name"]) || '').trim();
             const status = String(getFuzzyKey(p, ["สถานะ", "status", "การใช้งาน", "state"]) || '').trim();
-            if (!name || p.isStoreUseOnly) return;
+            if (!name || p.isStoreUseOnly || p.showInCustomerApp === false) return;
             if (status === 'ร่าง' || status === 'draft' || status === 'ปิดใช้งาน' || status === 'ปิด' || status === 'ไม่แสดง' || status === 'ซ่อน') return;
             
             // กรองคอร์ส/บริการลงเครื่องออก ไม่ให้ไปโผล่ในหมวดหมู่สินค้า
@@ -418,7 +418,7 @@ const Shop = ({
                 const status = String(getFuzzyKey(p, ["สถานะ", "status", "การใช้งาน", "state"]) || '').trim();
                 if (!name) return false;
                 if (status === 'ร่าง' || status === 'draft' || status === 'ปิดใช้งาน' || status === 'ปิด' || status === 'ไม่แสดง' || status === 'ซ่อน') return false;
-                if (p.isStoreUseOnly) return false;
+                if (p.isStoreUseOnly || p.showInCustomerApp === false) return false;
                 
                 // 🌟 กรองบริการ/คอร์ส/ลงเครื่อง ออกจากแท็บสินค้า (Physical Products)
                 if (isServiceOrCourseProduct(p)) return false;
@@ -1185,7 +1185,7 @@ const Shop = ({
                             {shopTab === 'single_courses' && <><LayoutGrid size={18} className="mr-1.5 text-rose-500"/> คอร์สรายครั้งทั้งหมด</>}
                         </h3>
                     </div>
-                    <div className="grid grid-cols-2 gap-3 px-1 pb-4">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4 px-1 pb-4">
                         {currentTabItems.filter(i => !i.isBrochure).slice(0, localDisplayLimit).map((item, idx) => {
                             if (shopTab === 'courses' || shopTab === 'single_courses') {
                                 return (
@@ -1503,7 +1503,7 @@ const Shop = ({
             {cart.length > 0 && setIsCartModalOpen && (
                 <button
                     onClick={() => setIsCartModalOpen(true)}
-                    className="fixed bottom-24 right-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full p-4 shadow-[0_10px_25px_rgba(79,70,229,0.4)] transition-transform hover:scale-105 border-2 border-white z-50 flex items-center justify-center animate-bounce-in"
+                    className="lg:hidden fixed bottom-24 right-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full p-4 shadow-[0_10px_25px_rgba(79,70,229,0.4)] transition-transform hover:scale-105 border-2 border-white z-50 flex items-center justify-center animate-bounce-in"
                 >
                     <ShoppingCart size={24} />
                     <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full border-2 border-white shadow-sm">

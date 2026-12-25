@@ -2,9 +2,9 @@
 /**
  * Plugin Name: Iris Clinic App & Shop (Official)
  * Plugin URI:  https://iris-clinic-app.web.app/
- * Description: ยกหน้าร้านค้าและระบบทั้งหมดของ Iris Clinic (https://iris-clinic-app.web.app/) มาใช้งานบน WordPress รองรับทุกอุปกรณ์แบบเต็มจอไร้เมนูธีมมาบัง, ไอคอน PWA หน้าจอมือถือ, ปุ่มลอยเปิดร้าน และติดตั้งหน้ากฎหมายครบ 5 หน้าอัตโนมัติ (PDPA, เงื่อนไข, การจัดส่ง/คืนเงิน, คุกกี้, คำชี้แจงผลิตภัณฑ์)
- * Version:     1.2.2
- * Author:      Iris Clinic
+ * Description: ยกหน้าร้านค้าและระบบทั้งหมดของ Iris Clinic มาใช้งานบน WordPress รองรับทั้งรูปแบบเว็บไซต์เดสก์ท็อปเต็มรูปแบบและแอพมือถือเต็มจอ พร้อมองค์ประกอบครบสำหรับการจดทะเบียน DBD Registered และกฎหมาย PDPA (แถบขอความยินยอมคุกกี้ + เอกสารกฎหมาย 6 หน้า)
+ * Version:     2.0.2
+ * Author:      ศูนย์ความงามไอริสเกาะสมุย
  * Text Domain: iris-clinic-app
  * Requires at least: 5.8
  * Requires PHP: 7.4
@@ -14,11 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'IRIS_CLINIC_WP_VERSION', '1.2.2' );
+define( 'IRIS_CLINIC_WP_VERSION', '2.0.2' );
 define( 'IRIS_CLINIC_WP_URL', plugin_dir_url( __FILE__ ) );
 define( 'IRIS_CLINIC_WP_DIR', plugin_dir_path( __FILE__ ) );
 
 require_once IRIS_CLINIC_WP_DIR . 'includes/legal-pages.php';
+require_once IRIS_CLINIC_WP_DIR . 'includes/pdpa-cookie-banner.php';
 
 class Iris_Clinic_App_WP {
 
@@ -33,6 +34,7 @@ class Iris_Clinic_App_WP {
 		add_action( 'wp_head', array( $this, 'inject_pwa_head_tags' ), 1 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
 		add_action( 'wp_footer', array( $this, 'render_floating_launcher' ) );
+		add_action( 'wp_footer', array( $this, 'render_pdpa_cookie_banner' ), 99 );
 		add_shortcode( 'iris_clinic_app', array( $this, 'render_shortcode' ) );
 		add_shortcode( 'iris_shop', array( $this, 'render_shortcode' ) );
 		add_shortcode( 'iris_legal_links', array( 'Iris_Clinic_Legal_Pages', 'render_legal_links_shortcode' ) );
@@ -52,14 +54,22 @@ class Iris_Clinic_App_WP {
 			'show_back_button' => '1',
 			'container_height' => '82dvh',
 			'max_width'        => '100%',
-			'floating_button'  => '1',
-			'floating_label'   => '🛒 ร้านค้า / จองคิว Iris',
-			'legal_brand_name' => 'ศูนย์ความงามไอริส เกาะสมุย (Iris Clinic)',
-			'legal_address'    => 'ต.บ่อผุด อ.เกาะสมุย จ.สุราษฎร์ธานี 84320',
-			'legal_phone'      => '081-509-3284',
-			'legal_email'      => get_option( 'admin_email' ),
-			'legal_line_id'    => '@irisclinic',
+			'floating_button'      => '1',
+			'floating_label'       => '🛒 ร้านค้า / จองคิว Iris',
+			'pdpa_cookie_banner'   => '1',
+			'legal_brand_name'     => 'ศูนย์ความงามไอริสเกาะสมุย',
+			'legal_address'        => '1/51 หมู่6 ถ.ทวีราษฎร์ภักดี ต.บ่อผุด อ.เกาะสมุย จ.สุราษฎร์ธานี 84320',
+			'legal_phone'          => '081-509-3284',
+			'legal_email'          => 'siancom52@gmail.com',
+			'legal_line_id'        => '@mfm3842n',
+			'business_hours'       => 'เปิดบริการทุกวัน 10:00 – 20:00 น.',
+			'dbd_reg_no'           => '',
+			'dbd_badge_html'       => '',
 		);
+	}
+
+	public function render_pdpa_cookie_banner() {
+		Iris_Clinic_PDPA_Cookie_Banner::render( $this->get_options() );
 	}
 
 	public function handle_install_legal_pages() {
@@ -90,7 +100,7 @@ class Iris_Clinic_App_WP {
 	}
 
 	public function register_fullscreen_template( $templates ) {
-		$templates[ self::TEMPLATE_SLUG ] = 'Iris Clinic App — เต็มจอ (ไม่มีเมนูธีมมาบัง)';
+		$templates[ self::TEMPLATE_SLUG ] = 'Iris Clinic App — เว็บเดสก์ท็อป & มือถือเต็มจอ (DBD + PDPA)';
 		return $templates;
 	}
 
@@ -108,6 +118,7 @@ class Iris_Clinic_App_WP {
 			// แสดงผลหน้าเอกสารกฎหมายทั้ง 5 หน้าด้วยเทมเพลตสะอาดของปลั๊กอินอัตโนมัติ (ไม่พึ่ง page.php ของธีม)
 			$legal_ids   = get_option( Iris_Clinic_Legal_Pages::LEGAL_OPTION_KEY, array() );
 			$legal_slugs = array(
+				'about-contact-iris',
 				'privacy-policy-iris',
 				'terms-and-conditions-iris',
 				'shipping-return-policy-iris',
@@ -165,13 +176,17 @@ class Iris_Clinic_App_WP {
 			'show_back_button' => ! empty( $input['show_back_button'] ) ? '1' : '0',
 			'container_height' => sanitize_text_field( $input['container_height'] ?? $defaults['container_height'] ),
 			'max_width'        => sanitize_text_field( $input['max_width'] ?? $defaults['max_width'] ),
-			'floating_button'  => ! empty( $input['floating_button'] ) ? '1' : '0',
-			'floating_label'   => sanitize_text_field( $input['floating_label'] ?? $defaults['floating_label'] ),
-			'legal_brand_name' => sanitize_text_field( $input['legal_brand_name'] ?? $defaults['legal_brand_name'] ),
-			'legal_address'    => sanitize_text_field( $input['legal_address'] ?? $defaults['legal_address'] ),
-			'legal_phone'      => sanitize_text_field( $input['legal_phone'] ?? $defaults['legal_phone'] ),
-			'legal_email'      => sanitize_email( $input['legal_email'] ?? $defaults['legal_email'] ),
-			'legal_line_id'    => sanitize_text_field( $input['legal_line_id'] ?? $defaults['legal_line_id'] ),
+			'floating_button'    => ! empty( $input['floating_button'] ) ? '1' : '0',
+			'floating_label'     => sanitize_text_field( $input['floating_label'] ?? $defaults['floating_label'] ),
+			'pdpa_cookie_banner' => ! empty( $input['pdpa_cookie_banner'] ) ? '1' : '0',
+			'legal_brand_name'   => sanitize_text_field( $input['legal_brand_name'] ?? $defaults['legal_brand_name'] ),
+			'legal_address'      => sanitize_text_field( $input['legal_address'] ?? $defaults['legal_address'] ),
+			'legal_phone'        => sanitize_text_field( $input['legal_phone'] ?? $defaults['legal_phone'] ),
+			'legal_email'        => sanitize_email( $input['legal_email'] ?? $defaults['legal_email'] ),
+			'legal_line_id'      => sanitize_text_field( $input['legal_line_id'] ?? $defaults['legal_line_id'] ),
+			'business_hours'     => sanitize_text_field( $input['business_hours'] ?? $defaults['business_hours'] ),
+			'dbd_reg_no'         => sanitize_text_field( $input['dbd_reg_no'] ?? '' ),
+			'dbd_badge_html'     => wp_kses_post( $input['dbd_badge_html'] ?? '' ),
 		);
 	}
 
@@ -321,13 +336,13 @@ class Iris_Clinic_App_WP {
 				$back_btn_html = '<span style="font-size:13px;font-weight:800;color:#0f766e;">✨ Iris Clinic &amp; Shop</span>';
 			}
 
-			$html  = '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important;}#' . esc_attr( $overlay_id ) . ' iframe{width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;border:0!important;margin:0!important;padding:0!important;display:block!important;}</style>';
+			$html  = '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important;}#' . esc_attr( $overlay_id ) . ' iframe{width:100%!important;height:100%!important;max-height:none!important;min-height:0!important;border:0!important;margin:0!important;padding:0!important;display:block!important;}@media(min-width:1024px){#' . esc_attr( $overlay_id ) . '_topbar{display:none!important;}#' . esc_attr( $overlay_id ) . '_framewrap{height:100dvh!important;}}</style>';
 			$html .= '<div id="' . esc_attr( $overlay_id ) . '" class="iris-clinic-fullscreen-overlay" style="position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:2147483640!important;background:#f8fafc!important;margin:0!important;padding:0!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;font-family:-apple-system,BlinkMacSystemFont,sans-serif!important;">';
 			$html .= '<div id="' . esc_attr( $overlay_id ) . '_topbar" style="height:46px;min-height:46px;background:#ffffff;border-bottom:1px solid #e2e8f0;padding:0 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;box-sizing:border-box;">';
 			$html .= $back_btn_html;
 			$html .= '<button type="button" id="' . esc_attr( $overlay_id ) . '_install_btn" onclick="document.getElementById(\'' . esc_attr( $overlay_id ) . '_a2hs\').style.display=\'flex\'" style="background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border:none;font-size:11px;font-weight:800;padding:6px 12px;border-radius:999px;cursor:pointer;">📲 ติดตั้งแอพลงหน้าจอ</button>';
 			$html .= '</div>';
-			$html .= '<div style="flex:1 1 auto!important;width:100%!important;height:calc(100dvh - 46px)!important;position:relative!important;overflow:hidden!important;">';
+			$html .= '<div id="' . esc_attr( $overlay_id ) . '_framewrap" style="flex:1 1 auto!important;width:100%!important;height:calc(100dvh - 46px)!important;position:relative!important;overflow:hidden!important;">';
 			$html .= '<iframe src="' . esc_url( $src ) . '" title="Iris Clinic Shop &amp; App" allow="camera; clipboard-write; web-share" style="width:100%!important;height:100%!important;border:0!important;display:block!important;background:#ffffff!important;"></iframe>';
 			$html .= '</div>';
 			$html .= '<div id="' . esc_attr( $overlay_id ) . '_a2hs" onclick="if(event.target===this)this.style.display=\'none\'" style="display:none;position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.68);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;">';
@@ -549,14 +564,28 @@ class Iris_Clinic_App_WP {
 						</td>
 					</tr>
 					<tr>
-						<th scope="row">ข้อมูลร้าน/คลินิกในหน้ากฎหมาย</th>
+						<th scope="row">ข้อมูลผู้ประกอบการ (DBD Registered &amp; PDPA)</th>
 						<td>
-							<p style="margin-top:0;"><label>ชื่อร้าน/คลินิก:<br/><input type="text" class="regular-text" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[legal_brand_name]" value="<?php echo esc_attr( $opts['legal_brand_name'] ); ?>" /></label></p>
+							<p style="margin-top:0;"><label>ชื่อร้าน/ผู้ประกอบการ (ตามทะเบียนพาณิชย์):<br/><input type="text" class="regular-text" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[legal_brand_name]" value="<?php echo esc_attr( $opts['legal_brand_name'] ); ?>" /></label></p>
 							<p><label>ที่อยู่สถานประกอบการ:<br/><input type="text" class="large-text" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[legal_address]" value="<?php echo esc_attr( $opts['legal_address'] ); ?>" /></label></p>
 							<p style="display:flex;flex-wrap:wrap;gap:10px;">
 								<label>เบอร์โทร:<br/><input type="text" style="width:160px;" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[legal_phone]" value="<?php echo esc_attr( $opts['legal_phone'] ); ?>" /></label>
 								<label>อีเมล / DPO:<br/><input type="email" style="width:220px;" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[legal_email]" value="<?php echo esc_attr( $opts['legal_email'] ); ?>" /></label>
 								<label>LINE OA:<br/><input type="text" style="width:150px;" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[legal_line_id]" value="<?php echo esc_attr( $opts['legal_line_id'] ); ?>" /></label>
+							</p>
+							<p style="display:flex;flex-wrap:wrap;gap:10px;">
+								<label>เวลาทำการ:<br/><input type="text" style="width:260px;" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[business_hours]" value="<?php echo esc_attr( $opts['business_hours'] ); ?>" /></label>
+								<label>เลขทะเบียนพาณิชย์ / Tax ID (ถ้ามี):<br/><input type="text" style="width:240px;" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[dbd_reg_no]" value="<?php echo esc_attr( $opts['dbd_reg_no'] ); ?>" placeholder="ใส่เมื่อได้รับเลขทะเบียนพาณิชย์" /></label>
+							</p>
+							<p>
+								<label><strong>โค้ดเครื่องหมาย DBD Registered (Trustmark HTML):</strong><br/>
+								<textarea rows="3" class="large-text code" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[dbd_badge_html]" placeholder="วางโค้ด HTML เครื่องหมาย DBD Registered ที่ได้รับจากกรมพัฒนาธุรกิจการค้า (จะแสดงบนแถบซ้ายและท้ายเว็บเดสก์ท็อปอัตโนมัติ)"><?php echo esc_textarea( $opts['dbd_badge_html'] ); ?></textarea></label>
+							</p>
+							<p>
+								<label>
+									<input type="checkbox" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[pdpa_cookie_banner]" value="1" <?php checked( $opts['pdpa_cookie_banner'], '1' ); ?> />
+									<strong>เปิดแถบขอความยินยอมคุกกี้ตามกฎหมาย PDPA (พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562)</strong>
+								</label>
 							</p>
 						</td>
 					</tr>

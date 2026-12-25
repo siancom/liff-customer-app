@@ -2848,8 +2848,133 @@ export default function CustomerApp() {
       : allPurchases;
 
   return (
-    <div className="bg-gray-100 min-h-screen flex justify-center font-sans">
-      <div className="w-full max-w-md bg-slate-50 min-h-screen shadow-2xl relative flex flex-col overflow-hidden pb-20">
+    <div className="bg-slate-100 min-h-screen flex justify-center font-sans">
+      <div className="w-full max-w-md lg:max-w-none bg-slate-50 min-h-screen shadow-2xl lg:shadow-none relative flex flex-col overflow-hidden lg:overflow-visible pb-20 lg:pb-0">
+        {/* 🖥️ DESKTOP WEBSITE TOP UTILITY BAR + MAIN HEADER (แสดงเฉพาะหน้าจอคอมพิวเตอร์ >= 1024px) */}
+        <div className="hidden lg:block bg-[#06091e] text-slate-300 text-[11px] border-b border-white/10">
+          <div className="max-w-7xl mx-auto px-6 py-1.5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <span>📍 ศูนย์ความงามไอริสเกาะสมุย (สาขาเฉวง)</span>
+              <span>•</span>
+              <span>🕙 เปิดบริการทุกวัน 10:00 – 20:00 น.</span>
+              <span>•</span>
+              <a href="tel:0815093284" className="text-amber-300 font-bold hover:underline">📞 081-509-3284</a>
+              <span>•</span>
+              <span>LINE: <strong className="text-emerald-300">@mfm3842n</strong></span>
+              <span>•</span>
+              <a href="mailto:siancom52@gmail.com" className="hover:text-amber-200">✉️ siancom52@gmail.com</a>
+            </div>
+            <div className="flex items-center gap-4">
+              <a href="https://irisnatures.com/about-contact-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">เกี่ยวกับเรา &amp; วิธีสั่งซื้อ</a>
+              <a href="https://irisnatures.com/shipping-return-policy-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">การจัดส่ง &amp; คืนสินค้า</a>
+              <a href="https://irisnatures.com/privacy-policy-iris/" target="_blank" rel="noopener noreferrer" className="text-emerald-300 font-bold hover:underline">⚖️ นโยบาย PDPA</a>
+            </div>
+          </div>
+        </div>
+
+        <header className="hidden lg:block bg-gradient-to-r from-[#090e2c] via-[#14235e] to-[#090e2c] text-white border-b-2 border-amber-400/40 sticky top-0 z-40 shadow-md shrink-0">
+          <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between gap-4">
+            <div
+              onClick={() => setActiveNav('shop')}
+              className="flex items-center gap-3 cursor-pointer shrink-0"
+            >
+              <img
+                src="/pwa-192.png"
+                alt="ศูนย์ความงามไอริสเกาะสมุย"
+                className="w-11 h-11 rounded-xl border border-amber-400/60 shadow-md bg-white"
+              />
+              <div>
+                <div className="text-base font-black text-amber-300 leading-tight">
+                  ศูนย์ความงามไอริสเกาะสมุย
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  IRIS Queen Nature • ร้านค้าออนไลน์ &amp; จองคิวทรีทเม้นต์
+                </div>
+              </div>
+            </div>
+
+            <nav className="flex items-center gap-1">
+              {[
+                { id: 'shop', label: 'ร้านค้า & คอร์ส' },
+                { id: 'booking', label: 'จองคิวทรีทเม้นต์' },
+                { id: 'home', label: 'คอร์สของฉัน' },
+                { id: 'privileges', label: 'สิทธิพิเศษ & คูปอง' },
+                { id: 'profile', label: 'บัญชี / VIP' },
+              ].map((nav) => (
+                <button
+                  key={nav.id}
+                  type="button"
+                  onClick={() => setActiveNav(nav.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                    activeNav === nav.id
+                      ? 'bg-amber-400 text-[#090e2c] shadow-sm'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-amber-200'
+                  }`}
+                >
+                  {nav.label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowChat(true)}
+                className="relative px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                title="แชทกับแอดมิน"
+              >
+                <MessageCircle size={15} />
+                <span>แชท</span>
+                {chatUnreadCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-black">
+                    {chatUnreadCount > 9 ? '9+' : chatUnreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNotifications(true)}
+                className="relative p-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 cursor-pointer"
+                title="การแจ้งเตือน"
+              >
+                <Bell size={16} />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              {customerData?.isGuest ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWebPhoneError('');
+                    setShowWebPhoneModal(true);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#090e2c] text-xs font-black shadow-sm cursor-pointer"
+                >
+                  เข้าสู่ระบบ / สมาชิก
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveNav('profile')}
+                  className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white max-w-[140px] truncate cursor-pointer"
+                >
+                  👤 {getFuzzyKey(customerData, 'ชื่อ') || 'สมาชิก VIP'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsCartModalOpen(true)}
+                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <ShoppingCart size={15} />
+                <span>ตะกร้า ({cart.reduce((s, i) => s + (i.qty || 1), 0)})</span>
+              </button>
+            </div>
+          </div>
+        </header>
         {/* 🔔 Live Shopee-style In-App Toast Banner */}
         {liveToast && (
           <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[130] w-[92%] max-w-[410px] animate-in slide-in-from-top-4 fade-in duration-200">
@@ -2878,9 +3003,9 @@ export default function CustomerApp() {
           </div>
         )}
 
-        {/* แถบเข้าสู่ระบบด้วยเบอร์โทร (เฉพาะโหมดเว็บ / WordPress) */}
+        {/* แถบเข้าสู่ระบบด้วยเบอร์โทร (เฉพาะโหมดมือถือ < 1024px) */}
         {isEmbeddedWebMode && (
-          <div className="bg-gradient-to-r from-[#090e2c] via-[#16215a] to-[#0f1b4c] text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 shadow-sm z-20">
+          <div className="lg:hidden bg-gradient-to-r from-[#090e2c] via-[#16215a] to-[#0f1b4c] text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0 shadow-sm z-20">
             {customerData?.isGuest ? (
               <>
                 <div className="text-[11px] font-bold leading-tight truncate">
@@ -2975,9 +3100,9 @@ export default function CustomerApp() {
           </div>
         )}
 
-        {/* 🔔 ปุ่มแชท + กระดิ่งแจ้งเตือนลอยมุมขวาบน (สำหรับโหมด LINE LIFF / PWA เต็มจอ) */}
+        {/* 🔔 ปุ่มแชท + กระดิ่งแจ้งเตือนลอยมุมขวาบน (เฉพาะโหมดมือถือ < 1024px) */}
         {!isEmbeddedWebMode && (
-          <div className="fixed top-3 right-3 z-40 flex items-center gap-2">
+          <div className="lg:hidden fixed top-3 right-3 z-40 flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowChat(true)}
@@ -3038,7 +3163,7 @@ export default function CustomerApp() {
         )}
 
         {/* CONTENT AREA */}
-        <div className="flex-1 overflow-y-auto px-4 py-6 relative z-0">
+        <div className="flex-1 overflow-y-auto lg:overflow-visible px-4 lg:px-6 py-6 relative z-0 lg:w-full lg:max-w-7xl lg:mx-auto">
           
           {/* NAV 1: HOME (คอร์สของฉัน) */}
           {activeNav === 'home' && (
@@ -3779,8 +3904,47 @@ export default function CustomerApp() {
 
         </div>
 
-        {/* --- BOTTOM NAVIGATION BAR --- */}
-        <div className="fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-xl border-t border-gray-200/60 pb-safe z-40">
+        {/* 🖥️ DESKTOP DBD REGISTERED & PDPA OFFICIAL FOOTER (>= 1024px) */}
+        <footer className="hidden lg:block bg-[#090e2c] text-slate-300 border-t-2 border-amber-400/40 px-8 py-10 mt-10 shrink-0">
+          <div className="max-w-7xl mx-auto grid grid-cols-3 gap-8 text-xs leading-relaxed">
+            <div className="space-y-1.5">
+              <div className="text-sm font-black text-amber-300">ศูนย์ความงามไอริสเกาะสมุย</div>
+              <p className="text-slate-300">
+                ศูนย์ความงามและจำหน่ายผลิตภัณฑ์ดูแลผิวสมุนไพรธรรมชาติ เกาะสมุย บริการสั่งซื้อออนไลน์และจองคิวทรีทเม้นต์อย่างเป็นทางการ
+              </p>
+              <p className="text-slate-400 pt-1">
+                <strong>ที่อยู่:</strong> 1/51 หมู่6 ถ.ทวีราษฎร์ภักดี ต.บ่อผุด อ.เกาะสมุย จ.สุราษฎร์ธานี 84320<br />
+                <strong>โทร:</strong> 081-509-3284 &nbsp;|&nbsp; <strong>LINE OA:</strong> @mfm3842n<br />
+                <strong>อีเมล (DPO):</strong> siancom52@gmail.com &nbsp;|&nbsp; <strong>เวลาทำการ:</strong> เปิดบริการทุกวัน 10:00 – 20:00 น.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <div className="text-sm font-black text-amber-300">ข้อมูลการสั่งซื้อ &amp; นโยบาย (DBD / PDPA)</div>
+              <div className="flex flex-col gap-1">
+                <a href="https://irisnatures.com/about-contact-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">• เกี่ยวกับเรา • วิธีสั่งซื้อ • ช่องทางติดต่อ</a>
+                <a href="https://irisnatures.com/privacy-policy-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">• นโยบายความเป็นส่วนตัว (PDPA)</a>
+                <a href="https://irisnatures.com/terms-and-conditions-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">• ข้อกำหนดและเงื่อนไขการใช้บริการ</a>
+                <a href="https://irisnatures.com/shipping-return-policy-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">• นโยบายการจัดส่งและการคืนสินค้า</a>
+                <a href="https://irisnatures.com/cookie-policy-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">• นโยบายการใช้คุกกี้</a>
+                <a href="https://irisnatures.com/medical-disclaimer-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">• คำชี้แจงผลิตภัณฑ์และบริการ</a>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-sm font-black text-amber-300">ความน่าเชื่อถือ &amp; ความปลอดภัย</div>
+              <div className="p-3 rounded-xl bg-white/5 border border-amber-400/25 text-[11px] space-y-1">
+                <div className="font-bold text-emerald-300">✓ พาณิชย์อิเล็กทรอนิกส์ (DBD Registered Ready)</div>
+                <div className="text-slate-300">🔒 เข้ารหัสความปลอดภัย SSL/HTTPS 100%</div>
+                <div className="text-slate-300">🛡️ คุ้มครองข้อมูลส่วนบุคคลตาม พ.ร.บ. PDPA พ.ศ. 2562</div>
+              </div>
+              <div className="text-[11px] text-slate-400 pt-1">
+                © {new Date().getFullYear()} ศูนย์ความงามไอริสเกาะสมุย สงวนลิขสิทธิ์
+              </div>
+            </div>
+          </div>
+        </footer>
+
+        {/* --- BOTTOM NAVIGATION BAR (Mobile Only < 1024px) --- */}
+        <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-xl border-t border-gray-200/60 pb-safe z-40">
           <div className="flex justify-between items-center px-1 h-[70px] relative">
              <button onClick={() => setActiveNav('home')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'home' ? 'text-teal-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <div className={`p-1.5 rounded-xl transition-all ${activeNav === 'home' ? 'bg-teal-50' : ''}`}><Ticket size={22} className={activeNav === 'home' ? 'fill-teal-100/50' : ''} /></div><span className="text-[9px] font-bold">คอร์สของฉัน</span>
@@ -3977,7 +4141,7 @@ export default function CustomerApp() {
                  const name = String(getFuzzyKey(p, ["ชื่อสินค้า", "col_2", "ชื่อ", "name"]) || '').trim();
                  const code = String(getFuzzyKey(p, ["รหัส", "col_1", "sku"]) || '').trim().toUpperCase();
                  const status = String(getFuzzyKey(p, ["สถานะ", "status", "การใช้งาน"]) || '').trim();
-                 if (!name || p.isStoreUseOnly) return false;
+                 if (!name || p.isStoreUseOnly || p.showInCustomerApp === false) return false;
                  if (status === 'ร่าง' || status === 'draft' || status === 'ปิดใช้งาน' || status === 'ปิด' || status === 'ไม่แสดง' || status === 'ซ่อน') return false;
                  if (code.startsWith('F-') || code.startsWith('MACH-')) return false;
                  const rawPrice = parseNumber(getFuzzyKey(p, ["ราคาขายเต็ม", "ราคาปกติ", "ราคา", "col_6"]));

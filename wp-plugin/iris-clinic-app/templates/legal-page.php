@@ -166,6 +166,7 @@ $legal_bar    = Iris_Clinic_Legal_Pages::render_legal_links_shortcode();
 			</div>
 		<?php endif; ?>
 	</main>
+	<?php Iris_Clinic_PDPA_Cookie_Banner::render(); ?>
 </body>
 </html>
 

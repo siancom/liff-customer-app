@@ -447,7 +447,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                 <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">LIVE</span>
               </div>
               <p className="text-[10px] text-slate-600 mt-0.5 truncate">
-                COOL 93 • 93.5 Top Radio • เพลงวิ่ง • คลื่นทะเลสมุย เล่นต่อเนื่องทุกหน้า
+                ลูกทุ่ง • เพื่อชีวิตใต้ • ธรรมะ/พุทธวจน • พอดแคสต์ • วิทยุไทย • สปา
               </p>
             </div>
           </div>

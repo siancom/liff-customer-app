@@ -12,6 +12,7 @@ import {
   Loader2,
   Waves,
   Headphones,
+  ExternalLink,
 } from 'lucide-react';
 
 export const IRIS_RADIO_STATIONS = [
@@ -92,6 +93,146 @@ export const IRIS_RADIO_STATIONS = [
     emoji: '🎧',
     url: 'https://bcr.radiocult.fm/stream',
     color: 'from-indigo-400 to-violet-500',
+  },
+  {
+    id: 'radio_samui',
+    type: 'stream',
+    category: 'chill',
+    name: 'Radio Samui Online',
+    desc: 'คลื่นเกาะสมุย Chillout & Beach Lounge 24 ชม.',
+    badge: 'สมุย 🏝️',
+    emoji: '🏝️',
+    url: 'https://stream.mixadance.fm/radiosamui',
+    color: 'from-teal-400 to-cyan-500',
+  },
+
+  // 🎤 ลูกทุ่ง (Verified 200 OK)
+  {
+    id: 'req_lukthung',
+    type: 'stream',
+    category: 'lukthung',
+    name: 'ลูกทุ่ง 24 ชม. (RequestRadio)',
+    desc: 'เพลงลูกทุ่งฮิตติดหู ฟังเพลินทั้งวัน',
+    badge: 'ลูกทุ่ง 🎤',
+    emoji: '🎤',
+    url: 'https://ozone2.javmemory.com/Looktung.mp3',
+    color: 'from-amber-400 to-yellow-500',
+  },
+  {
+    id: 'eingdoi_lukthung',
+    type: 'stream',
+    category: 'lukthung',
+    name: 'ลูกทุ่งอิงดอย Station',
+    desc: 'ลูกทุ่ง-เพื่อชีวิต คัดเพลงเพราะตลอด 24 ชม.',
+    badge: 'ฮิตลูกทุ่ง',
+    emoji: '🌾',
+    url: 'https://inter.lannaradio.com/radio/8000/radio.mp3',
+    color: 'from-lime-500 to-emerald-500',
+  },
+
+  // 🎸 เพื่อชีวิต & ปักษ์ใต้ (Verified 200 OK)
+  {
+    id: 'rak_paktai',
+    type: 'stream',
+    category: 'south',
+    name: 'รักษ์ปักษ์ใต้เรดิโอ',
+    desc: 'ลูกทุ่งใต้ & เพื่อชีวิตปักษ์ใต้ สไตล์คนใต้แท้ๆ',
+    badge: 'ปักษ์ใต้ 🌴',
+    emoji: '🎸',
+    url: 'https://radio10.plathong.net/7100/stream.mp3',
+    color: 'from-emerald-500 to-teal-600',
+  },
+  {
+    id: 'req_forlife',
+    type: 'stream',
+    category: 'south',
+    name: 'เพื่อชีวิต 24 ชม. (RequestRadio)',
+    desc: 'รวมเพลงเพื่อชีวิตคลาสสิกและเพื่อชีวิตแดนใต้',
+    badge: 'เพื่อชีวิต',
+    emoji: '🪕',
+    url: 'https://ozone2.javmemory.com/Forlife.mp3',
+    color: 'from-orange-500 to-amber-600',
+  },
+
+  // 🙏 ธรรมะ & พุทธวจน (Verified 200 OK + Official Buddhawajana Link)
+  {
+    id: 'watnapp_official',
+    type: 'external',
+    category: 'dhamma',
+    name: 'วิทยุพุทธวจน วัดนาป่าพง (ทางการ)',
+    desc: 'เปิดฟังพุทธวจน 24 ชม. จากเว็บไซต์ทางการวัดนาป่าพง',
+    badge: 'พุทธวจน 🙏',
+    emoji: '☸️',
+    url: 'https://watnapp.com/radio',
+    color: 'from-amber-500 to-orange-500',
+  },
+  {
+    id: 'ban_dhamma',
+    type: 'stream',
+    category: 'dhamma',
+    name: 'บ้านธัมมะ (มูลนิธิศึกษาพระพุทธศาสนา)',
+    desc: 'สนทนาธรรมและเผยแพร่พระธรรมคำสอน 24 ชม.',
+    badge: 'ธรรมะสด 🙏',
+    emoji: '🪷',
+    url: 'https://radio10.plathong.net/7238/;stream.mp3',
+    color: 'from-yellow-500 to-amber-500',
+  },
+  {
+    id: 'sangkathan_dhamma',
+    type: 'stream',
+    category: 'dhamma',
+    name: 'สังฆทานธรรม คลื่นขาวชาวพุทธ',
+    desc: 'เสียงธรรมเทศนา สวดมนต์ และธรรมะกล่อมใจ',
+    badge: 'คลื่นขาว',
+    emoji: '🕯️',
+    url: 'https://cdn-th2.livestreaming.in.th/shoutcast/8615',
+    color: 'from-amber-400 to-yellow-600',
+  },
+  {
+    id: 'watpa_saingam',
+    type: 'stream',
+    category: 'dhamma',
+    name: 'ธรรมะวัดป่าไทรงาม FM 98.25',
+    desc: 'ธรรมะสายวัดป่า ฟังสงบใจ ผ่อนคลาย',
+    badge: 'ธรรมะวัดป่า',
+    emoji: '🌿',
+    url: 'https://radio10.plathong.net/7110/;stream.mp3',
+    color: 'from-teal-500 to-emerald-600',
+  },
+
+  // 🎙️ พอดแคสต์ & ทอล์กสาระ (Verified 200 OK + Official Podcast Hub)
+  {
+    id: 'family_106',
+    type: 'stream',
+    category: 'podcast',
+    name: '106 Family News & Talk',
+    desc: 'รายการทอล์ก สาระสุขภาพ ครอบครัว และข่าวเด่น',
+    badge: 'ทอล์กสด 🎙️',
+    emoji: '🎙️',
+    url: 'https://radio11.plathong.net/7138/;stream.mp3',
+    color: 'from-blue-500 to-indigo-600',
+  },
+  {
+    id: 'qfm_97',
+    type: 'stream',
+    category: 'podcast',
+    name: '97 QFM ข่าวสาร & สาระรอบโลก',
+    desc: 'ทอล์กข่าวสาร สาระความรู้ และอัปเดตเรื่องน่าสนใจ',
+    badge: 'สาระข่าว',
+    emoji: '📰',
+    url: 'https://cdn-th2.livestreaming.in.th/shoutcast/8610',
+    color: 'from-indigo-500 to-purple-600',
+  },
+  {
+    id: 'thestandard_podcast',
+    type: 'external',
+    category: 'podcast',
+    name: 'THE STANDARD Podcast (ทางการ)',
+    desc: 'รวมพอดแคสต์ดัง The Secret Sauce, คำนี้ดี, R U OK',
+    badge: 'Podcast 🎧',
+    emoji: '🎧',
+    url: 'https://thestandard.co/podcast',
+    color: 'from-slate-700 to-slate-900',
   },
 
   // Built-in Web Audio Spa & Nature Soundscapes (100% Reliable, Zero Ads)
@@ -259,6 +400,10 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
 
   const playStation = async (station) => {
     if (!station) return;
+    if (station.type === 'external' && station.url) {
+      window.open(station.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
     setErrorMsg('');
     stopAllAudio();
     setActiveStation(station);
@@ -312,12 +457,13 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
   };
 
   const handleNextStation = () => {
+    const playable = IRIS_RADIO_STATIONS.filter((s) => s.type !== 'external');
     if (!activeStation) {
-      playStation(IRIS_RADIO_STATIONS[0]);
+      playStation(playable[0]);
       return;
     }
-    const idx = IRIS_RADIO_STATIONS.findIndex((s) => s.id === activeStation.id);
-    const next = IRIS_RADIO_STATIONS[(idx + 1) % IRIS_RADIO_STATIONS.length];
+    const idx = playable.findIndex((s) => s.id === activeStation.id);
+    const next = playable[(idx + 1) % playable.length];
     playStation(next);
   };
 
@@ -532,10 +678,14 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
             {/* Category Tabs */}
             <div className="px-4 pt-3 pb-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
               {[
-                { id: 'all', label: 'ทั้งหมด (10)' },
+                { id: 'all', label: `ทั้งหมด (${IRIS_RADIO_STATIONS.length})` },
                 { id: 'thai', label: '🇹🇭 วิทยุไทย' },
+                { id: 'lukthung', label: '🎤 ลูกทุ่ง' },
+                { id: 'south', label: '🎸 เพื่อชีวิต/ใต้' },
+                { id: 'dhamma', label: '🙏 ธรรมะ/พุทธวจน' },
+                { id: 'podcast', label: '🎙️ พอดแคสต์/สาระ' },
                 { id: 'run', label: '🏃 สายวิ่ง' },
-                { id: 'chill', label: '☕ ชิลล์/คาเฟ่' },
+                { id: 'chill', label: '☕ ชิลล์/สมุย' },
                 { id: 'spa', label: '🌿 สปา/คลื่นทะเล' },
               ].map((cat) => (
                 <button
@@ -589,7 +739,9 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
                           : 'bg-purple-50 text-purple-600'
                       }`}
                     >
-                      {isCurrent && isBuffering ? (
+                      {st.type === 'external' ? (
+                        <ExternalLink size={14} />
+                      ) : isCurrent && isBuffering ? (
                         <Loader2 size={14} className="animate-spin" />
                       ) : isCurrent && isPlaying ? (
                         <Waves size={14} className="animate-pulse" />
@@ -607,3 +759,4 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
     </>
   );
 }
+

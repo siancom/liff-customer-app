@@ -1689,11 +1689,7 @@ export default function CustomerApp() {
         memberStatus: 'VIP Member',
       };
     }
-    if (!rawCustomer) {
-      setWebPhoneError('ไม่พบเบอร์โทรนี้ในระบบสมาชิก (คุณยังสามารถช้อปปิ้งหรือจองคิวในฐานะลูกค้าใหม่ได้ค่ะ)');
-      return;
-    }
-
+    const isNewAutoRegister = !rawCustomer;
     const cleanPhone = String(getFuzzyKey(rawCustomer, ['เบอร์โทร', 'phone']) || cleanDigits).trim();
     let formattedPhone = cleanPhone.replace(/\D/g, '');
     if (formattedPhone.startsWith('0')) {
@@ -1777,7 +1773,7 @@ export default function CustomerApp() {
         }
       }
       setWebOtpConfirmation(confirmation);
-      setWebPendingCustomer({ rawCustomer, cleanPhone });
+      setWebPendingCustomer({ rawCustomer, cleanPhone, isNewAutoRegister });
       setWebOtpCode('');
       setWebOtpStep('otp');
       showToast(
@@ -1832,7 +1828,77 @@ export default function CustomerApp() {
     }
 
     try {
-      const { rawCustomer, cleanPhone } = webPendingCustomer;
+      const { rawCustomer: initialRawCustomer, cleanPhone, isNewAutoRegister } = webPendingCustomer;
+      let rawCustomer = initialRawCustomer;
+
+      const activeSocialUid = customerData?.socialUid || (auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : '');
+      const activeSocialProvider = customerData?.authProvider === 'google' || customerData?.authProvider === 'apple'
+        ? customerData.authProvider
+        : (auth.currentUser?.providerData?.[0]?.providerId === 'google.com'
+            ? 'google'
+            : auth.currentUser?.providerData?.[0]?.providerId === 'apple.com'
+              ? 'apple'
+              : '');
+      const activeEmail = customerData?.email || auth.currentUser?.email || '';
+      const isRealPic = (u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com');
+      const socialPic = [customerData?.lineProfilePic, auth.currentUser?.photoURL, lineProfile?.pictureUrl].find(isRealPic) || '';
+
+      // ✨ หากเป็นเบอร์ใหม่ที่ยังไม่เคยมีในฐานข้อมูลร้าน -> สร้างประวัติสมาชิกใหม่อัตโนมัติทันที (1-Step Register + OTP)
+      if (!rawCustomer) {
+        const nowIso = new Date().toISOString();
+        const fallbackName =
+          (!customerData?.isGuest && (customerData?.['ชื่อ'] || customerData?.name || customerData?.lineDisplayName)) ||
+          auth.currentUser?.displayName ||
+          (activeEmail ? activeEmail.split('@')[0] : '') ||
+          `สมาชิกใหม่ ${cleanPhone.slice(-4)}`;
+        const capPlatform = typeof window !== 'undefined' ? window.Capacitor?.getPlatform?.() : '';
+        const newCustomerPayload = {
+          'ชื่อ': fallbackName,
+          name: fallbackName,
+          'เบอร์โทร': cleanPhone,
+          phone: cleanPhone,
+          cleanPhone,
+          'สถานะสมาชิก': 'ทั่วไป',
+          memberStatus: 'ทั่วไป',
+          phoneVerified: true,
+          phoneVerifiedAt: nowIso,
+          connectedProviders: ['phone', ...(activeSocialProvider ? [activeSocialProvider] : [])],
+          registeredSource:
+            capPlatform === 'ios'
+              ? 'ios_app'
+              : capPlatform === 'android'
+                ? 'android_app'
+                : activeSocialProvider
+                  ? `web_${activeSocialProvider}`
+                  : 'web_otp',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        if (activeSocialProvider === 'google') {
+          newCustomerPayload.googleUid = activeSocialUid;
+          if (activeEmail) newCustomerPayload.googleEmail = activeEmail;
+          if (socialPic) {
+            newCustomerPayload.googlePhotoUrl = socialPic;
+            newCustomerPayload.imageUrl = socialPic;
+            newCustomerPayload.photoUrl = socialPic;
+          }
+        } else if (activeSocialProvider === 'apple') {
+          newCustomerPayload.appleUid = activeSocialUid;
+          if (activeEmail) newCustomerPayload.appleEmail = activeEmail;
+          if (socialPic) {
+            newCustomerPayload.applePhotoUrl = socialPic;
+            newCustomerPayload.imageUrl = socialPic;
+            newCustomerPayload.photoUrl = socialPic;
+          }
+        } else if (socialPic) {
+          newCustomerPayload.imageUrl = socialPic;
+          newCustomerPayload.photoUrl = socialPic;
+        }
+        const newDocRef = await addDoc(getAppCollection('customers'), newCustomerPayload);
+        rawCustomer = { id: newDocRef.id, ...newCustomerPayload };
+        setDbCustomersRaw((prev) => [rawCustomer, ...prev]);
+      }
+
       setPhoneNumber(cleanPhone);
       try {
         localStorage.setItem('liff_phone_wp_guest_user', cleanPhone);
@@ -1860,31 +1926,19 @@ export default function CustomerApp() {
             rawCustomer?.linePhotoUrl,
             rawCustomer?.googlePhotoUrl,
             rawCustomer?.applePhotoUrl,
-          ].find((u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com')) ||
+          ].find(isRealPic) ||
           `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(cleanPhone)}&backgroundColor=b6e3f4`,
         cleanPhone,
       };
       // 🔗 บันทึกสถานะยืนยันเบอร์โทร + ช่องทางที่เชื่อมต่อ (Google / Apple / Phone OTP) ลงในเอกสารลูกค้า customers/{id}
-      const activeSocialUid = customerData?.socialUid || (auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : '');
-      const activeSocialProvider = customerData?.authProvider === 'google' || customerData?.authProvider === 'apple'
-        ? customerData.authProvider
-        : (auth.currentUser?.providerData?.[0]?.providerId === 'google.com'
-            ? 'google'
-            : auth.currentUser?.providerData?.[0]?.providerId === 'apple.com'
-              ? 'apple'
-              : '');
-      const activeEmail = customerData?.email || auth.currentUser?.email || '';
-
-      if (rawCustomer?.id) {
+      if (rawCustomer?.id && !isNewAutoRegister) {
         try {
           const customerConnUpdate = {
             phoneVerified: true,
             phoneVerifiedAt: new Date().toISOString(),
             connectedProviders: arrayUnion(...['phone', ...(activeSocialProvider ? [activeSocialProvider] : [])]),
           };
-          const realSocialPic = (fullData.lineProfilePic && String(fullData.lineProfilePic).startsWith('http') && !String(fullData.lineProfilePic).includes('dicebear.com'))
-            ? fullData.lineProfilePic
-            : '';
+          const realSocialPic = isRealPic(fullData.lineProfilePic) ? fullData.lineProfilePic : '';
           if (activeSocialProvider === 'google') {
             customerConnUpdate.googleUid = activeSocialUid;
             if (activeEmail) customerConnUpdate.googleEmail = activeEmail;

@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, pointsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, pointsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -453,6 +453,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
           <span className="bg-gradient-to-r from-rose-400 to-purple-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
             ฟังเลย 🎵
+          </span>
+        </div>
+      )}
+
+      {/* ⛅ แบนเนอร์พยากรณ์อากาศ & ดัชนี UV เกาะสมุย */}
+      {onOpenWeather && (
+        <div
+          onClick={onOpenWeather}
+          className="bg-gradient-to-r from-[#eef9ff] via-[#f0f7ff] to-[#eefdf8] border border-sky-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 via-cyan-400 to-teal-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              ⛅
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-sky-900 flex items-center gap-1.5">
+                <span>พยากรณ์อากาศ &amp; ดัชนี UV</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-black">สมุย/GPS</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                เช็กฝนก่อนออกไปวิ่ง • คำแนะนำทากันแดดตามค่า UV ล่วงหน้า 5 วัน
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-sky-500 to-teal-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            เช็กเลย ☀️
           </span>
         </div>
       )}

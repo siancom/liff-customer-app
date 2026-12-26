@@ -88,6 +88,7 @@ import ReferralHubCard from './components/ReferralHubCard';
 import TarotReadingModal from './components/modals/TarotReadingModal';
 import RunForGlowModal from './components/modals/RunForGlowModal';
 import IrisRadioPlayer from './components/IrisRadioPlayer';
+import SamuiWeatherModal from './components/modals/SamuiWeatherModal';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -475,6 +476,7 @@ export default function CustomerApp() {
   const [showTarotModal, setShowTarotModal] = useState(false);
   const [showRunCampaignModal, setShowRunCampaignModal] = useState(false);
   const [showRadioModal, setShowRadioModal] = useState(false);
+  const [showWeatherModal, setShowWeatherModal] = useState(false);
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4201,6 +4203,7 @@ export default function CustomerApp() {
                 onOpenTarot={() => setShowTarotModal(true)}
                 onOpenRunCampaign={featureFlags.runCampaign !== false ? () => setShowRunCampaignModal(true) : null}
                 onOpenRadio={() => setShowRadioModal(true)}
+                onOpenWeather={() => setShowWeatherModal(true)}
                 pointsEnabled={featureFlags.points !== false}
              />
           )}
@@ -4226,6 +4229,13 @@ export default function CustomerApp() {
             isOpen={showRadioModal}
             onClose={() => setShowRadioModal(false)}
             onOpen={() => setShowRadioModal(true)}
+          />
+
+          <SamuiWeatherModal
+            isOpen={showWeatherModal}
+            onClose={() => setShowWeatherModal(false)}
+            onNavigateShop={() => setActiveNav('shop')}
+            onOpenRunCampaign={featureFlags.runCampaign !== false ? () => setShowRunCampaignModal(true) : null}
           />
 
           {activeNav === 'profile' && (

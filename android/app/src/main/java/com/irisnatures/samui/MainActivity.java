@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(IrisRunLocationPlugin.class);
         super.onCreate(savedInstanceState);
         applySafeAreaInsets();
         createIrisNotificationChannel();

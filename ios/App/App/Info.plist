@@ -40,7 +40,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>แอป IRIS เกาะสมุย ต้องการเข้าถึงกล้องเพื่อสแกน QR Code และถ่ายภาพวิเคราะห์ผิวหน้าค่ะ</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>แอป IRIS เกาะสมุย ต้องการเข้าถึงตำแหน่งที่ตั้งเพื่อคำนวณระยะทางและช่วยนำทางมาร้านค่ะ</string>
+	<string>แอป IRIS เกาะสมุย ต้องการเข้าถึงตำแหน่งที่ตั้งเพื่อคำนวณระยะทาง นำทางมาร้าน และจับระยะวิ่งในแคมเปญวิ่งเอาหน้าค่ะ</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>แอป IRIS เกาะสมุย ต้องการเข้าถึงตำแหน่งที่ตั้งขณะล็อกหน้าจอเพื่อจับระยะทางวิ่งในแคมเปญวิ่งเอาหน้าให้แม่นยำต่อเนื่องค่ะ</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>แอป IRIS เกาะสมุย ต้องการเข้าถึงไมโครโฟนเพื่อส่งข้อความเสียง พูดแปลงเป็นข้อความ และโทรสนทนาในแชทค่ะ</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -56,6 +58,7 @@
 	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>location</string>
 		<string>remote-notification</string>
 		<string>bluetooth-peripheral</string>
 	</array>

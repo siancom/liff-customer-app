@@ -37,7 +37,11 @@ import {
 } from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import imageCompression from 'browser-image-compression';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { db, storage } from '../../config/firebase';
+
+const IrisRunLocation = registerPlugin('IrisRunLocation');
+const IS_NATIVE_APP = Capacitor.isNativePlatform();
 
 export const DEFAULT_RUN_CONFIG = {
   enabled: true,
@@ -101,6 +105,7 @@ export default function RunForGlowModal({
   const [wakeLockActive, setWakeLockActive] = useState(false);
 
   const watchIdRef = useRef(null);
+  const nativeListenerRef = useRef(null);
   const lastPosRef = useRef(null);
   const timerRef = useRef(null);
   const wakeLockRef = useRef(null);
@@ -224,17 +229,64 @@ export default function RunForGlowModal({
     };
   }, [isOpen]);
 
-  // Cleanup GPS watch on unmount/close
+  // Cleanup GPS watch on unmount/close (keep native service running if user only closes modal while running)
   const stopGpsWatch = () => {
     if (watchIdRef.current !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
+    }
+    if (nativeListenerRef.current) {
+      nativeListenerRef.current.remove?.().catch?.(() => {});
+      nativeListenerRef.current = null;
     }
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
     releaseWakeLock();
+  };
+
+  // Sync live stats from Native Background GPS Service when modal opens or wakes up
+  const syncFromNativeService = async () => {
+    if (!IS_NATIVE_APP) return false;
+    try {
+      const stats = await IrisRunLocation.getStats();
+      if (stats?.isTracking) {
+        const dist = Number(stats.distanceKm || 0);
+        const elapsed = Number(stats.elapsedSec || 0);
+        distanceRef.current = dist;
+        accumSecRef.current = elapsed;
+        segmentStartMsRef.current = stats.isPaused ? 0 : Date.now();
+        setGpsDistanceKm(dist);
+        setGpsElapsedSec(elapsed);
+        setCurrentSpeedKmh(Number(stats.speedKmh || 0));
+        setSpeedWarning(Boolean(stats.speedWarning));
+        setRunStatus(stats.isPaused ? 'paused' : 'running');
+
+        if (!nativeListenerRef.current) {
+          nativeListenerRef.current = await IrisRunLocation.addListener('locationUpdate', (d) => {
+            const nd = Number(d?.distanceKm || 0);
+            const ne = Number(d?.elapsedSec || 0);
+            distanceRef.current = nd;
+            setGpsDistanceKm(nd);
+            setGpsElapsedSec(ne);
+            setCurrentSpeedKmh(Number(d?.speedKmh || 0));
+            setSpeedWarning(Boolean(d?.speedWarning));
+          });
+        }
+        if (!stats.isPaused && !timerRef.current) {
+          timerRef.current = setInterval(() => {
+            if (runStatusRef.current === 'running') {
+              setGpsElapsedSec((s) => s + 1);
+            }
+          }, 1000);
+        }
+        return true;
+      }
+    } catch {
+      // plugin not present in older binary -> fallback to web GPS
+    }
+    return false;
   };
 
   // Restore unfinished run session if user accidentally closed/reloaded while running
@@ -244,28 +296,32 @@ export default function RunForGlowModal({
       setPocketDimMode(false);
       return undefined;
     }
-    try {
-      const raw = localStorage.getItem(ACTIVE_RUN_KEY);
-      if (raw && runStatusRef.current === 'idle') {
-        const saved = JSON.parse(raw);
-        if (saved && saved.savedAtMs && Date.now() - saved.savedAtMs < 4 * 60 * 60 * 1000) {
-          const dist = Number(saved.distanceKm || 0);
-          const extraSec =
-            saved.status === 'running' && saved.segmentStartMs
-              ? Math.max(0, Math.floor((Date.now() - saved.segmentStartMs) / 1000))
-              : 0;
-          const totalSec = Number(saved.accumSec || 0) + extraSec;
-          setGpsDistanceKm(dist);
-          distanceRef.current = dist;
-          accumSecRef.current = totalSec;
-          setGpsElapsedSec(totalSec);
-          lastPosRef.current = saved.lastPos || null;
-          setRunStatus('paused');
+    (async () => {
+      const restoredNative = await syncFromNativeService();
+      if (restoredNative) return;
+      try {
+        const raw = localStorage.getItem(ACTIVE_RUN_KEY);
+        if (raw && runStatusRef.current === 'idle') {
+          const saved = JSON.parse(raw);
+          if (saved && saved.savedAtMs && Date.now() - saved.savedAtMs < 4 * 60 * 60 * 1000) {
+            const dist = Number(saved.distanceKm || 0);
+            const extraSec =
+              saved.status === 'running' && saved.segmentStartMs
+                ? Math.max(0, Math.floor((Date.now() - saved.segmentStartMs) / 1000))
+                : 0;
+            const totalSec = Number(saved.accumSec || 0) + extraSec;
+            setGpsDistanceKm(dist);
+            distanceRef.current = dist;
+            accumSecRef.current = totalSec;
+            setGpsElapsedSec(totalSec);
+            lastPosRef.current = saved.lastPos || null;
+            setRunStatus('paused');
+          }
         }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+    })();
     return () => stopGpsWatch();
   }, [isOpen]);
 
@@ -274,6 +330,10 @@ export default function RunForGlowModal({
     if (!isOpen) return undefined;
     const onVisibility = () => {
       if (document.visibilityState === 'visible' && runStatusRef.current === 'running') {
+        if (IS_NATIVE_APP) {
+          syncFromNativeService();
+          return;
+        }
         acquireWakeLock();
         if (segmentStartMsRef.current) {
           const elapsed = accumSecRef.current + Math.max(0, Math.floor((Date.now() - segmentStartMsRef.current) / 1000));
@@ -389,15 +449,55 @@ export default function RunForGlowModal({
     return true;
   };
 
-  // Start / Resume Live GPS Tracking
-  const handleStartGpsRun = () => {
+  // Start / Resume Live GPS Tracking (Native Background GPS on iOS/Android, Web Geolocation fallback)
+  const handleStartGpsRun = async () => {
     if (!requireMember()) return;
+    setGpsError('');
+    setSpeedWarning(false);
+
+    if (IS_NATIVE_APP) {
+      try {
+        const isResuming = runStatusRef.current === 'paused';
+        const stats = isResuming
+          ? await IrisRunLocation.resume()
+          : await IrisRunLocation.start({
+              maxSpeedKmh: Number(config.maxSpeedKmh || 25),
+              reset: false,
+              initialDistanceKm: distanceRef.current,
+              initialElapsedSec: accumSecRef.current,
+            });
+        if (!nativeListenerRef.current) {
+          nativeListenerRef.current = await IrisRunLocation.addListener('locationUpdate', (d) => {
+            const nd = Number(d?.distanceKm || 0);
+            const ne = Number(d?.elapsedSec || 0);
+            distanceRef.current = nd;
+            setGpsDistanceKm(nd);
+            setGpsElapsedSec(ne);
+            setCurrentSpeedKmh(Number(d?.speedKmh || 0));
+            setSpeedWarning(Boolean(d?.speedWarning));
+          });
+        }
+        distanceRef.current = Number(stats?.distanceKm ?? distanceRef.current);
+        setGpsDistanceKm(distanceRef.current);
+        setGpsElapsedSec(Number(stats?.elapsedSec ?? gpsElapsedSec));
+        setRunStatus('running');
+        if (!timerRef.current) {
+          timerRef.current = setInterval(() => {
+            if (runStatusRef.current === 'running') {
+              setGpsElapsedSec((s) => s + 1);
+            }
+          }, 1000);
+        }
+        return;
+      } catch (err) {
+        console.warn('Native IrisRunLocation fallback to web GPS:', err?.message);
+      }
+    }
+
     if (!navigator.geolocation) {
       setGpsError('อุปกรณ์นี้ไม่รองรับ GPS แนะนำใช้แท็บ "ส่งรูปผลวิ่ง" แทนค่ะ');
       return;
     }
-    setGpsError('');
-    setSpeedWarning(false);
     segmentStartMsRef.current = Date.now();
     setRunStatus('running');
     acquireWakeLock();
@@ -458,8 +558,16 @@ export default function RunForGlowModal({
     }
   };
 
-  const handlePauseGpsRun = () => {
-    if (segmentStartMsRef.current) {
+  const handlePauseGpsRun = async () => {
+    if (IS_NATIVE_APP) {
+      try {
+        const stats = await IrisRunLocation.pause();
+        distanceRef.current = Number(stats?.distanceKm ?? distanceRef.current);
+        accumSecRef.current = Number(stats?.elapsedSec ?? gpsElapsedSec);
+        setGpsDistanceKm(distanceRef.current);
+        setGpsElapsedSec(accumSecRef.current);
+      } catch {}
+    } else if (segmentStartMsRef.current) {
       accumSecRef.current += Math.max(0, Math.floor((Date.now() - segmentStartMsRef.current) / 1000));
       segmentStartMsRef.current = 0;
       setGpsElapsedSec(accumSecRef.current);
@@ -472,17 +580,29 @@ export default function RunForGlowModal({
   };
 
   const handleFinishGpsRun = async () => {
-    const finalSec =
+    let finalKm = Number(distanceRef.current.toFixed(2));
+    let finalSec =
       accumSecRef.current +
       (runStatusRef.current === 'running' && segmentStartMsRef.current
         ? Math.max(0, Math.floor((Date.now() - segmentStartMsRef.current) / 1000))
         : 0);
+
+    if (IS_NATIVE_APP) {
+      try {
+        const stats = await IrisRunLocation.stop();
+        if (stats) {
+          finalKm = Number(Number(stats.distanceKm || 0).toFixed(2));
+          finalSec = Number(stats.elapsedSec || finalSec);
+        }
+      } catch {}
+    }
+
     stopGpsWatch();
-    const finalKm = Number(distanceRef.current.toFixed(2));
     setRunStatus('idle');
     setPocketDimMode(false);
     accumSecRef.current = 0;
     segmentStartMsRef.current = 0;
+    distanceRef.current = 0;
     persistRunState('idle', 0, 0, 0, null);
 
     if (finalKm < 0.1) {
@@ -896,7 +1016,9 @@ export default function RunForGlowModal({
               )}
 
               <p className="text-[10px] text-center text-slate-400 leading-relaxed">
-                {wakeLockActive
+                {IS_NATIVE_APP
+                  ? '🟢 โหมดแอป Native: รองรับจับระยะ GPS เบื้องหลังเต็มรูปแบบ ปิดล็อกหน้าจอใส่วิ่งได้เลยค่ะ'
+                  : wakeLockActive
                   ? '🟢 เปิดระบบกันหน้าจอดับ (Wake Lock) แล้ว — แตะ "โหมดจอดำใส่กระเป๋า" เพื่อประหยัดแบตขณะวิ่งได้เลยค่ะ'
                   : '💡 หากกดปุ่มล็อกหน้าจอ มือถือจะพัก GPS ชั่วคราว แนะนำกด "โหมดจอดำใส่กระเป๋า" หรือใช้นาฬิกาวิ่งแล้วส่งรูปผลวิ่งค่ะ'}
               </p>

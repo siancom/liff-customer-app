@@ -19,6 +19,7 @@ import {
   Sunrise,
   Sunset,
   Building2,
+  Bus,
 } from 'lucide-react';
 
 const MARINE_API_URL =
@@ -104,6 +105,53 @@ const TRAFFIC_ZONES = [
   { label: 'ตลาดแม่น้ำ', url: 'https://www.google.com/maps/@9.5724,99.9927,15z/data=!5m1!1e1' },
   { label: 'ท่าเรือหน้าทอน', url: 'https://www.google.com/maps/@9.5359,99.9351,15z/data=!5m1!1e1' },
   { label: 'ท่าเรือลิปะน้อย', url: 'https://www.google.com/maps/@9.4832,99.9315,15z/data=!5m1!1e1' },
+];
+
+const VAN_AND_BUS_SERVICES = [
+  {
+    id: 'phantip',
+    name: 'พันทิพย์ 1970 (รถตู้/รถบัส + เรือ)',
+    badge: 'สมุย ↔ สนามบินสุราษฎร์ฯ / รถไฟพุนพิน / ภูเก็ต / กระบี่',
+    desc: 'รถตู้และรถบัสเชื่อมต่อท่าเรือดอนสักทุกไฟลท์บินและขบวนรถไฟ',
+    phone: '077421221',
+    phoneDisplay: 'สมุย 077-421-221',
+    altPhone: '077272230',
+    altPhoneDisplay: 'สุราษฎร์ฯ 077-272-230',
+    website: 'https://www.phantiptravel.com',
+    accent: 'from-orange-500 to-amber-500',
+  },
+  {
+    id: 'sombattour',
+    name: 'สมบัติทัวร์ (รถทัวร์ กรุงเทพฯ ↔ สมุย)',
+    badge: 'บขส.เกาะสมุย (หน้าทอน) ↔ สายใต้ใหม่ / หมอชิต 2',
+    desc: 'รถปรับอากาศ VIP ข้ามเรือเฟอร์รี่ตรงถึงสถานีขนส่งเกาะสมุย',
+    phone: '077420792',
+    phoneDisplay: 'สถานีสมุย 077-420-792',
+    altPhone: '1215',
+    altPhoneDisplay: 'Call Center 1215',
+    website: 'https://www.sombattour.com',
+    accent: 'from-amber-500 to-yellow-500',
+  },
+  {
+    id: 'bks999',
+    name: 'บขส. 999 (รถทัวร์ กรุงเทพฯ ↔ สมุย)',
+    badge: 'บขส.เกาะสมุย (หน้าทอน) ↔ สายใต้ใหม่ / หมอชิต 2',
+    desc: 'รถโดยสารประจำทาง บขส. ออกทุกวัน เช็กรอบและจองตั๋วออนไลน์ได้',
+    phone: '1490',
+    phoneDisplay: 'โทร บขส. 1490',
+    website: 'https://tcl99web.transport.co.th',
+    accent: 'from-sky-500 to-indigo-500',
+  },
+  {
+    id: 'interprovince_van',
+    name: 'คิวรถตู้ข้ามจังหวัด (หาดใหญ่ / ภูเก็ต / กระบี่ / นครศรีฯ)',
+    badge: 'ตั๋วร่วม เรือเฟอร์รี่ + รถตู้/มินิบัสเชื่อมฝั่ง',
+    desc: 'เช็กตารางเวลาและเปรียบเทียบคิวรถตู้ทุกเจ้าจากเกาะสมุยไปภาคใต้',
+    phone: '074255333',
+    phoneDisplay: 'คิวรถตู้หาดใหญ่ 074-255-333',
+    website: 'https://12go.asia/th/travel/koh-samui',
+    accent: 'from-emerald-500 to-teal-500',
+  },
 ];
 
 // days: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
@@ -319,6 +367,7 @@ function formatClock(isoStr) {
 
 export default function SamuiQuickHubModal({ isOpen, onClose }) {
   const [activeTab, setActiveTab] = useState('travel'); // 'travel' | 'tide' | 'lifestyle' | 'emergency'
+  const [travelSubTab, setTravelSubTab] = useState('ferry'); // 'ferry' | 'van' | 'flight'
   const [direction, setDirection] = useState('fromSamui');
   const [stationFilter, setStationFilter] = useState('all'); // 'all' | 'ev' | 'gas'
   const [marineData, setMarineData] = useState(null);
@@ -482,172 +531,294 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
 
         {/* Scrollable Content */}
         <div className="overflow-y-auto p-4 space-y-3.5">
-          {/* TAB 1: TRAVEL (FERRY + FLIGHTS + TRAFFIC) */}
+          {/* TAB 1: TRAVEL (FERRY + VANS/BUSES + FLIGHTS & TRAFFIC) */}
           {activeTab === 'travel' && (
             <>
-              <div className="bg-white rounded-2xl p-2 border border-sky-100 shadow-xs flex items-center gap-1.5">
+              {/* Travel Sub-tabs */}
+              <div className="grid grid-cols-3 gap-1.5 bg-white rounded-2xl p-1.5 border border-sky-100 shadow-xs">
                 <button
                   type="button"
-                  onClick={() => setDirection('fromSamui')}
-                  className={`flex-1 py-2 px-2 rounded-xl text-[11px] font-black transition-all ${
-                    direction === 'fromSamui' ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:bg-sky-50'
+                  onClick={() => setTravelSubTab('ferry')}
+                  className={`py-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 ${
+                    travelSubTab === 'ferry' ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:bg-sky-50'
                   }`}
                 >
-                  🏝️ ออกจากสมุย → ฝั่ง
+                  <Ship size={12} /> เรือ (5 เจ้า)
                 </button>
-                <ArrowLeftRight size={14} className="text-sky-400 shrink-0" />
                 <button
                   type="button"
-                  onClick={() => setDirection('toSamui')}
-                  className={`flex-1 py-2 px-2 rounded-xl text-[11px] font-black transition-all ${
-                    direction === 'toSamui' ? 'bg-teal-500 text-white shadow-xs' : 'text-slate-600 hover:bg-teal-50'
+                  onClick={() => setTravelSubTab('van')}
+                  className={`py-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 ${
+                    travelSubTab === 'van' ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-600 hover:bg-amber-50'
                   }`}
                 >
-                  🚢 จากฝั่ง → เกาะสมุย
+                  <Bus size={12} /> รถตู้/รถทัวร์
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTravelSubTab('flight')}
+                  className={`py-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 ${
+                    travelSubTab === 'flight' ? 'bg-indigo-500 text-white shadow-xs' : 'text-slate-600 hover:bg-indigo-50'
+                  }`}
+                >
+                  <Plane size={12} /> บิน/รถติด
                 </button>
               </div>
 
-              {FERRY_OPERATORS.map((op) => {
-                const times = op[direction];
-                const next = getNextDeparture(times);
-                return (
-                  <div key={op.id} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-black text-slate-800">{op.name}</h3>
-                        <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                          {op.badge} • {op.duration}
-                        </p>
-                      </div>
-                      <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border shrink-0 ${op.pillBg}`}>
-                        <Clock size={10} className="inline mr-1 -mt-0.5" />
-                        รอบถัดไป {next.time}
-                      </span>
-                    </div>
+              {travelSubTab === 'ferry' && (
+                <>
+                  <div className="bg-white rounded-2xl p-2 border border-sky-100 shadow-xs flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setDirection('fromSamui')}
+                      className={`flex-1 py-2 px-2 rounded-xl text-[11px] font-black transition-all ${
+                        direction === 'fromSamui' ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:bg-sky-50'
+                      }`}
+                    >
+                      🏝️ ออกจากสมุย → ฝั่ง
+                    </button>
+                    <ArrowLeftRight size={14} className="text-sky-400 shrink-0" />
+                    <button
+                      type="button"
+                      onClick={() => setDirection('toSamui')}
+                      className={`flex-1 py-2 px-2 rounded-xl text-[11px] font-black transition-all ${
+                        direction === 'toSamui' ? 'bg-teal-500 text-white shadow-xs' : 'text-slate-600 hover:bg-teal-50'
+                      }`}
+                    >
+                      🚢 จากฝั่ง → เกาะสมุย
+                    </button>
+                  </div>
 
-                    <div className="bg-slate-50 rounded-2xl px-3 py-2 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-500 font-bold">
-                        {next.tomorrow ? 'หมดรอบวันนี้แล้ว' : 'เรือออกรอบถัดไป'}
-                      </span>
-                      <span className="font-black text-sky-700">
-                        {next.time} น. ({next.countdown})
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-1.5">
-                      {times.map((t) => {
-                        const isNext = !next.tomorrow && t === next.time;
-                        return (
-                          <span
-                            key={t}
-                            className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${
-                              isNext
-                                ? 'bg-sky-500 text-white border-sky-500 shadow-xs'
-                                : 'bg-white text-slate-600 border-slate-200'
-                            }`}
-                          >
-                            {t}
+                  {FERRY_OPERATORS.map((op) => {
+                    const times = op[direction];
+                    const next = getNextDeparture(times);
+                    return (
+                      <div key={op.id} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-black text-slate-800">{op.name}</h3>
+                            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                              {op.badge} • {op.duration}
+                            </p>
+                          </div>
+                          <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border shrink-0 ${op.pillBg}`}>
+                            <Clock size={10} className="inline mr-1 -mt-0.5" />
+                            รอบถัดไป {next.time}
                           </span>
-                        );
-                      })}
-                    </div>
-                    {op.scheduleNote && (
-                      <p className="text-[10px] text-slate-500">{op.scheduleNote}</p>
-                    )}
+                        </div>
 
-                    <div className="flex gap-2 pt-1">
+                        <div className="bg-slate-50 rounded-2xl px-3 py-2 flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500 font-bold">
+                            {next.tomorrow ? 'หมดรอบวันนี้แล้ว' : 'เรือออกรอบถัดไป'}
+                          </span>
+                          <span className="font-black text-sky-700">
+                            {next.time} น. ({next.countdown})
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {times.map((t) => {
+                            const isNext = !next.tomorrow && t === next.time;
+                            return (
+                              <span
+                                key={t}
+                                className={`text-[10px] font-bold px-2 py-1 rounded-lg border ${
+                                  isNext
+                                    ? 'bg-sky-500 text-white border-sky-500 shadow-xs'
+                                    : 'bg-white text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                {t}
+                              </span>
+                            );
+                          })}
+                        </div>
+                        {op.scheduleNote && (
+                          <p className="text-[10px] text-slate-500">{op.scheduleNote}</p>
+                        )}
+
+                        <div className="flex gap-2 pt-1">
+                          <a
+                            href={`tel:${op.phone}`}
+                            className="flex-1 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
+                          >
+                            <PhoneCall size={13} /> โทร {op.phoneDisplay}
+                          </a>
+                          <a
+                            href={op.website}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`flex-1 py-2 rounded-xl bg-gradient-to-r ${op.accent} text-white text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95 shadow-xs`}
+                          >
+                            <ExternalLink size={13} /> จองตั๋ว / เช็กสด
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-start gap-2 text-[11px] text-amber-800">
+                    <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-500" />
+                    <p>
+                      ตารางเรือเป็นรอบมาตรฐาน อาจมีการปรับเปลี่ยนตามสภาพอากาศหรือเทศกาล แนะนำกด <b>จองตั๋ว / เช็กสด</b> หรือโทรยืนยันก่อนเดินทางค่ะ
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {travelSubTab === 'van' && (
+                <>
+                  {/* Samui Bus Terminal Card */}
+                  <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 rounded-3xl p-4 border border-amber-200 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-black text-amber-900">🚉 สถานีขนส่งผู้โดยสารเกาะสมุย (บขส.)</h3>
+                      <p className="text-[10px] text-slate-600 mt-0.5">
+                        ซอย รพ.เกาะสมุย (หน้าทอน) • จุดขึ้น-ลงรถทัวร์ กรุงเทพฯ และรถตู้ข้ามจังหวัด
+                      </p>
+                    </div>
+                    <a
+                      href="https://www.google.com/maps/search/?api=1&query=Koh+Samui+Bus+Terminal+Nathon"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-2 rounded-xl bg-amber-500 text-white text-[10px] font-black flex items-center gap-1 shrink-0 active:scale-95 shadow-xs"
+                    >
+                      <MapPin size={12} /> แผนที่
+                    </a>
+                  </div>
+
+                  {VAN_AND_BUS_SERVICES.map((svc) => (
+                    <div key={svc.id} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-2.5">
+                      <div>
+                        <h3 className="text-sm font-black text-slate-800">{svc.name}</h3>
+                        <p className="text-[11px] font-bold text-amber-700 mt-0.5">{svc.badge}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{svc.desc}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <a
+                          href={`tel:${svc.phone}`}
+                          className="flex-1 min-w-[130px] py-2 px-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
+                        >
+                          <PhoneCall size={12} /> {svc.phoneDisplay}
+                        </a>
+                        {svc.altPhone && (
+                          <a
+                            href={`tel:${svc.altPhone}`}
+                            className="flex-1 min-w-[130px] py-2 px-2.5 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
+                          >
+                            <PhoneCall size={12} /> {svc.altPhoneDisplay}
+                          </a>
+                        )}
+                        <a
+                          href={svc.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`w-full py-2 rounded-xl bg-gradient-to-r ${svc.accent} text-white text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95 shadow-xs`}
+                        >
+                          <ExternalLink size={13} /> เช็กคิวรถ &amp; จองตั๋วออนไลน์
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+
+                  {/* Local Island Transport (Songthaew & Ride-hailing) */}
+                  <div className="bg-white rounded-3xl p-4 shadow-sm border border-teal-100 space-y-2.5">
+                    <h3 className="text-xs font-black text-teal-900">🚕 การเดินทางบนเกาะสมุย (สองแถว &amp; เรียกรถ)</h3>
+                    <div className="bg-teal-50/70 rounded-2xl p-3 border border-teal-100 text-[11px] text-slate-700 space-y-1">
+                      <p className="font-black text-teal-800">🚐 รถสองแถวรอบเกาะ (ถนน 4169)</p>
+                      <p>วิ่งรอบเกาะ เฉวง • บ่อผุด • แม่น้ำ • หน้าทอน • ละไม เวลาประมาณ 06:00 – 19:00 น. โบกขึ้นได้ตลอดเส้นทาง (ค่าโดยสารเริ่มต้น ~50–100 บาท ตามระยะทาง)</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
                       <a
-                        href={`tel:${op.phone}`}
-                        className="flex-1 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
-                      >
-                        <PhoneCall size={13} /> โทร {op.phoneDisplay}
-                      </a>
-                      <a
-                        href={op.website}
+                        href="https://www.grab.com/th/transport/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`flex-1 py-2 rounded-xl bg-gradient-to-r ${op.accent} text-white text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95 shadow-xs`}
+                        className="py-2 px-3 rounded-xl bg-emerald-500 text-white text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
                       >
-                        <ExternalLink size={13} /> จองตั๋ว / เช็กสด
+                        🚗 เรียก Grab สมุย
+                      </a>
+                      <a
+                        href="https://www.google.com/maps/search/?api=1&query=Taxi+Service+Koh+Samui"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-2 px-3 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
+                      >
+                        <MapPin size={12} /> จุดจอดแท็กซี่ใกล้ฉัน
                       </a>
                     </div>
                   </div>
-                );
-              })}
+                </>
+              )}
 
-              {/* Live Flights USM Card */}
-              <div className="bg-white rounded-3xl p-4 shadow-sm border border-indigo-100 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
-                    <Plane size={15} className="text-indigo-500" /> เช็กเที่ยวบินสนามบินสมุย (USM)
-                  </h3>
-                  <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">LIVE</span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  เช็กสถานะไฟลท์ขาเข้า-ขาออกแบบเรียลไทม์ สำหรับรับ-ส่งเพื่อนหรือเตรียมเช็กอิน
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <a
-                    href="https://www.flightradar24.com/data/airports/usm/arrivals"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2 px-3 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
-                  >
-                    🛬 ไฟลท์ขาเข้าสด
-                  </a>
-                  <a
-                    href="https://www.flightradar24.com/data/airports/usm/departures"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2 px-3 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
-                  >
-                    🛫 ไฟลท์ขาออกสด
-                  </a>
-                </div>
-                <div className="flex gap-2">
-                  <a
-                    href="tel:1771"
-                    className="flex-1 py-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
-                  >
-                    <PhoneCall size={12} /> Bangkok Airways 1771
-                  </a>
-                  <a
-                    href="tel:077428500"
-                    className="flex-1 py-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
-                  >
-                    <PhoneCall size={12} /> สนามบิน 077-428-500
-                  </a>
-                </div>
-              </div>
+              {travelSubTab === 'flight' && (
+                <>
+                  {/* Live Flights USM Card */}
+                  <div className="bg-white rounded-3xl p-4 shadow-sm border border-indigo-100 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
+                        <Plane size={15} className="text-indigo-500" /> เช็กเที่ยวบินสนามบินสมุย (USM)
+                      </h3>
+                      <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">LIVE</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      เช็กสถานะไฟลท์ขาเข้า-ขาออกแบบเรียลไทม์ สำหรับรับ-ส่งเพื่อนหรือเตรียมเช็กอิน
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href="https://www.flightradar24.com/data/airports/usm/arrivals"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-2 px-3 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
+                      >
+                        🛬 ไฟลท์ขาเข้าสด
+                      </a>
+                      <a
+                        href="https://www.flightradar24.com/data/airports/usm/departures"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-2 px-3 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
+                      >
+                        🛫 ไฟลท์ขาออกสด
+                      </a>
+                    </div>
+                    <div className="flex gap-2">
+                      <a
+                        href="tel:1771"
+                        className="flex-1 py-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
+                      >
+                        <PhoneCall size={12} /> Bangkok Airways 1771
+                      </a>
+                      <a
+                        href="tel:077428500"
+                        className="flex-1 py-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
+                      >
+                        <PhoneCall size={12} /> สนามบิน 077-428-500
+                      </a>
+                    </div>
+                  </div>
 
-              {/* Live Traffic Zones Card */}
-              <div className="bg-white rounded-3xl p-4 shadow-sm border border-emerald-100 space-y-2.5">
-                <h3 className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
-                  <Car size={15} className="text-emerald-500" /> เช็กสภาพจราจรสดรอบเกาะ (ถนน 4169)
-                </h3>
-                <p className="text-[10px] text-slate-500">แตะโซนที่ต้องการเพื่อเปิดแผนที่จราจรสด Google Maps ทันที</p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {TRAFFIC_ZONES.map((z) => (
-                    <a
-                      key={z.label}
-                      href={z.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="py-2 px-2.5 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200 text-emerald-800 text-[11px] font-black flex items-center justify-between active:scale-95"
-                    >
-                      <span className="truncate">{z.label}</span>
-                      <ExternalLink size={11} className="shrink-0 ml-1" />
-                    </a>
-                  ))}
-                </div>
-              </div>
-
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-start gap-2 text-[11px] text-amber-800">
-                <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-500" />
-                <p>
-                  ตารางเรือเป็นรอบมาตรฐาน อาจมีการปรับเปลี่ยนตามสภาพอากาศหรือเทศกาล แนะนำกด <b>จองตั๋ว / เช็กสด</b> หรือโทรยืนยันก่อนเดินทางค่ะ
-                </p>
-              </div>
+                  {/* Live Traffic Zones Card */}
+                  <div className="bg-white rounded-3xl p-4 shadow-sm border border-emerald-100 space-y-2.5">
+                    <h3 className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                      <Car size={15} className="text-emerald-500" /> เช็กสภาพจราจรสดรอบเกาะ (ถนน 4169)
+                    </h3>
+                    <p className="text-[10px] text-slate-500">แตะโซนที่ต้องการเพื่อเปิดแผนที่จราจรสด Google Maps ทันที</p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {TRAFFIC_ZONES.map((z) => (
+                        <a
+                          key={z.label}
+                          href={z.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2 px-2.5 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200 text-emerald-800 text-[11px] font-black flex items-center justify-between active:scale-95"
+                        >
+                          <span className="truncate">{z.label}</span>
+                          <ExternalLink size={11} className="shrink-0 ml-1" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </>
           )}
 

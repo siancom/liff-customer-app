@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, pointsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -191,30 +191,40 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
         <div className="absolute right-0 top-0 w-48 h-48 bg-white/10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
         <div className="relative z-10">
             <div className="flex items-center justify-between mb-1">
-              <h2 className="text-[11px] uppercase tracking-widest font-bold text-teal-100">สิทธิพิเศษ & ของรางวัล</h2>
-              <button 
-                type="button"
-                onClick={() => setIsPointsArticleOpen(true)}
-                className="bg-white/20 hover:bg-white/30 text-white text-[10px] font-black px-2.5 py-1 rounded-full border border-white/30 backdrop-blur-md flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
-              >
-                <Sparkles size={11} className="text-yellow-300 fill-yellow-300" />
-                <span>คู่มือการสะสมแต้ม</span>
-              </button>
+              <h2 className="text-[11px] uppercase tracking-widest font-bold text-teal-100">สิทธิพิเศษ &amp; คูปอง</h2>
+              {pointsEnabled && (
+                <button 
+                  type="button"
+                  onClick={() => setIsPointsArticleOpen(true)}
+                  className="bg-white/20 hover:bg-white/30 text-white text-[10px] font-black px-2.5 py-1 rounded-full border border-white/30 backdrop-blur-md flex items-center gap-1 active:scale-95 transition-all cursor-pointer shadow-xs"
+                >
+                  <Sparkles size={11} className="text-yellow-300 fill-yellow-300" />
+                  <span>คู่มือการสะสมแต้ม</span>
+                </button>
+              )}
             </div>
-            <p className="text-3xl font-black mb-2 flex items-center">
-                {points.toLocaleString()} <Star size={24} className="ml-2 text-yellow-300 fill-yellow-300 drop-shadow-sm" />
-            </p>
-            <p className="text-sm font-bold opacity-90 mb-4">คะแนนสะสม (Iris Points)</p>
+            {pointsEnabled ? (
+              <>
+                <p className="text-3xl font-black mb-2 flex items-center">
+                    {points.toLocaleString()} <Star size={24} className="ml-2 text-yellow-300 fill-yellow-300 drop-shadow-sm" />
+                </p>
+                <p className="text-sm font-bold opacity-90 mb-4">คะแนนสะสม (Iris Points)</p>
+              </>
+            ) : (
+              <p className="text-xl font-black mb-3">สิทธิพิเศษสำหรับสมาชิก IRIS</p>
+            )}
 
             <div className="flex gap-2">
                 <div className="bg-white/20 backdrop-blur-md rounded-xl px-4 py-2 border border-white/20 flex-1 text-center">
                     <p className="text-[10px] text-teal-100 font-bold mb-1">สถานะสมาชิก</p>
                     <p className="text-sm font-black">{tier}</p>
                 </div>
-                <div className="bg-white/20 backdrop-blur-md rounded-xl px-4 py-2 border border-white/20 flex-1 text-center">
-                    <p className="text-[10px] text-teal-100 font-bold mb-1">คะแนนหมดอายุ</p>
-                    <p className="text-sm font-black text-white/80">-</p>
-                </div>
+                {pointsEnabled && (
+                  <div className="bg-white/20 backdrop-blur-md rounded-xl px-4 py-2 border border-white/20 flex-1 text-center">
+                      <p className="text-[10px] text-teal-100 font-bold mb-1">คะแนนหมดอายุ</p>
+                      <p className="text-sm font-black text-white/80">-</p>
+                  </div>
+                )}
             </div>
         </div>
       </div>
@@ -224,16 +234,18 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               <button onClick={() => setActiveSubTab('rewards')} className={`flex-1 py-2 rounded-xl font-bold text-xs transition-all flex justify-center items-center gap-1.5 ${activeSubTab === 'rewards' ? 'bg-teal-100 text-teal-700' : 'text-slate-400 hover:text-slate-600'}`}>
                   <Gift size={14} /> สิทธิพิเศษ
               </button>
-              <button onClick={() => setActiveSubTab('pointsHistory')} className={`flex-1 py-2 rounded-xl font-bold text-xs transition-all flex justify-center items-center gap-1.5 ${activeSubTab === 'pointsHistory' ? 'bg-indigo-100 text-indigo-700' : 'text-slate-400 hover:text-slate-600'}`}>
-                  <Clock size={14} /> ประวัติคะแนน
-              </button>
+              {pointsEnabled && (
+                <button onClick={() => setActiveSubTab('pointsHistory')} className={`flex-1 py-2 rounded-xl font-bold text-xs transition-all flex justify-center items-center gap-1.5 ${activeSubTab === 'pointsHistory' ? 'bg-indigo-100 text-indigo-700' : 'text-slate-400 hover:text-slate-600'}`}>
+                    <Clock size={14} /> ประวัติคะแนน
+                </button>
+              )}
               <button onClick={() => setActiveSubTab('gamification')} className={`flex-1 py-2 rounded-xl font-bold text-xs transition-all flex justify-center items-center gap-1.5 ${activeSubTab === 'gamification' ? 'bg-purple-100 text-purple-700' : 'text-slate-400 hover:text-slate-600'}`}>
                   <Sparkles size={14} /> ลุ้นโชค
               </button>
           </div>
       </div>
 
-      {activeSubTab === 'pointsHistory' && (
+      {pointsEnabled && activeSubTab === 'pointsHistory' && (
           <div className="space-y-4 animate-in fade-in duration-300 px-1 pb-10">
               <div className="bg-gradient-to-r from-indigo-500 via-indigo-600 to-purple-600 rounded-3xl p-5 text-white shadow-lg relative overflow-hidden">
                   <div className="absolute right-0 top-0 w-24 h-24 bg-white/10 rounded-full blur-xl -mr-6 -mt-6"></div>

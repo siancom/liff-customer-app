@@ -21,13 +21,16 @@ import {
   normalizeExternalUrl,
   hasInAppContent,
 } from '../data/reviewsArticlesData';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export default function ReviewArticleSection({
   dbReviews = [],
   dbArticles = [],
   onSelectItem,
   onOpenAll,
+  onOpenWriteReview,
 }) {
+  const { isEn } = useLanguage();
   const allReviews = useMemo(() => filterAndSortSkinReviews(dbReviews), [dbReviews]);
   const skinReviews = useMemo(() => allReviews.filter((r) => !isCreamReview(r)), [allReviews]);
   const creamReviews = useMemo(() => allReviews.filter((r) => isCreamReview(r)), [allReviews]);
@@ -302,7 +305,17 @@ export default function ReviewArticleSection({
             const extUrl = normalizeExternalUrl(art);
             const isDirectExternal = Boolean(extUrl && !hasInAppContent(art));
             const catMeta = getArticleCategoryMeta(art.category);
-            const readTimeText = art.readTime || (art.readMinutes ? `อ่าน ${art.readMinutes} นาที` : 'อ่าน 4 นาที');
+            const displayTitle = isEn && art.en?.title ? art.en.title : art.title;
+            const displaySubtitle =
+              (isEn && art.en?.subtitle) ||
+              art.subtitle ||
+              art.summary ||
+              art.summaryForChat ||
+              art.excerpt ||
+              '';
+            const readTimeText = isEn
+              ? `${art.readMinutes || 4} min read`
+              : art.readTime || (art.readMinutes ? `อ่าน ${art.readMinutes} นาที` : 'อ่าน 4 นาที');
 
             return (
               <div
@@ -334,10 +347,10 @@ export default function ReviewArticleSection({
                 <div className="p-3.5 flex-1 flex flex-col justify-between">
                   <div>
                     <h4 className="font-black text-gray-900 text-xs leading-snug line-clamp-2 mb-1">
-                      {art.title}
+                      {displayTitle}
                     </h4>
                     <p className="text-[10px] text-gray-500 leading-relaxed line-clamp-2">
-                      {art.subtitle || art.summary || art.summaryForChat || art.excerpt || ''}
+                      {displaySubtitle}
                     </p>
                   </div>
 
@@ -363,6 +376,36 @@ export default function ReviewArticleSection({
           })}
         </div>
       )}
+
+      {/* ⭐ ปุ่มชวนลูกค้ารีวิวร้านจากในแอพ + ส่งต่อไปวาง Google Maps */}
+      <button
+        type="button"
+        onClick={() => {
+          if (onOpenWriteReview) {
+            onOpenWriteReview();
+          } else {
+            window.open('https://www.google.com/maps/place/%E0%B8%A8%E0%B8%B9%E0%B8%99%E0%B8%A2%E0%B9%8C%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B8%87%E0%B8%B2%E0%B8%A1%E0%B9%84%E0%B8%AD%E0%B8%A3%E0%B8%B4%E0%B8%AA%E0%B9%80%E0%B8%81%E0%B8%B2%E0%B8%B0%E0%B8%AA%E0%B8%A1%E0%B8%B8%E0%B8%A2(%E0%B9%80%E0%B8%89%E0%B8%A7%E0%B8%87)/@9.5356983,100.041699,17z/data=!4m8!3m7!1s0x3054f1ea78c17ef7:0x7c171c82c96b0d49!8m2!3d9.5356983!4d100.041699!9m1!1b1!16s%2Fg%2F11h_d74rv9', '_blank', 'noopener,noreferrer');
+          }
+        }}
+        className="w-full text-left mt-3 p-3.5 rounded-[22px] bg-gradient-to-r from-amber-50 via-yellow-50/90 to-orange-50 border border-amber-200/90 shadow-xs hover:shadow-sm flex items-center justify-between gap-3 active:scale-[0.99] transition-all group cursor-pointer"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0">
+            <Star size={20} className="fill-white" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-black text-xs text-slate-900 truncate">
+              ประทับใจบริการ? เขียนรีวิวให้เราบน Google Maps
+            </p>
+            <p className="text-[10px] text-amber-800/90 font-medium truncate">
+              เขียนจากในแอพได้เลย บันทึก + คัดลอกส่งไปหน้า Google Maps อัตโนมัติค่ะ
+            </p>
+          </div>
+        </div>
+        <span className="px-3 py-1.5 rounded-xl bg-amber-500 group-hover:bg-amber-600 text-white font-black text-[11px] shrink-0 flex items-center gap-1 shadow-xs">
+          รีวิวเลย <ExternalLink size={11} />
+        </span>
+      </button>
     </div>
   );
 }

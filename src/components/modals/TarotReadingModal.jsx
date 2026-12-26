@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { X, Sparkles, RefreshCw, Share2, Check, Lock, Gift, Briefcase, Coins, Heart, Sun, Wand2, ChevronRight } from 'lucide-react';
+import { X, Sparkles, RefreshCw, Share2, Check, Lock, Gift, Briefcase, Coins, Heart, Sun, Wand2, ChevronRight, RotateCcw, RotateCw } from 'lucide-react';
 import { TAROT_DECK } from '../../data/tarotDeck';
 
 const QUICK_QUESTIONS = [
@@ -36,6 +36,9 @@ export default function TarotReadingModal({
   const [pickedIndices, setPickedIndices] = useState([]);
   const [aiReading, setAiReading] = useState(null);
   const [copiedShare, setCopiedShare] = useState(false);
+  const [allowReversed, setAllowReversed] = useState(true);
+  const [wheelRotation, setWheelRotation] = useState(0);
+  const [isShuffling, setIsShuffling] = useState(false);
 
   const guestUsedTrial = useMemo(() => {
     try {
@@ -45,9 +48,13 @@ export default function TarotReadingModal({
     }
   }, [isOpen, phase]);
 
+  // 22 ใบเต็มสำรับ Major Arcana เรียงเป็นวงกลม 360° พร้อมสุ่มสถานะหัวตั้ง/กลับหัว (~35%)
   const shuffledBoard = useMemo(() => {
-    return shuffleArray(TAROT_DECK).slice(0, 12);
-  }, [deckSeed]);
+    return shuffleArray(TAROT_DECK).map((c) => ({
+      ...c,
+      isReversed: allowReversed ? Math.random() < 0.35 : false,
+    }));
+  }, [deckSeed, allowReversed]);
 
   if (!isOpen) return null;
 
@@ -63,7 +70,12 @@ export default function TarotReadingModal({
     setPickedIndices([]);
     setAiReading(null);
     setPhase('pick');
-    setDeckSeed(Date.now());
+    setIsShuffling(true);
+    setWheelRotation((r) => r + 360);
+    setTimeout(() => {
+      setDeckSeed(Date.now());
+      setIsShuffling(false);
+    }, 360);
   };
 
   const handleSelectMode = (nextMode) => {
@@ -76,16 +88,20 @@ export default function TarotReadingModal({
 
   const buildFallbackReading = (cards) => {
     const primary = cards[cards.length - 1] || cards[0];
+    const isRev = Boolean(primary.isReversed);
+    const revLabel = isRev ? ' (ไพ่กลับหัว • Reversed)' : ' (ไพ่หัวตั้ง • Upright)';
     return {
-      headline: `${primary.symbol} ${primary.name} — ${primary.thaiName}`,
+      headline: `${primary.symbol} ${primary.name}${revLabel} — ${primary.thaiName}`,
       overall:
         cards.length === 3
-          ? `จากไพ่ทั้ง 3 ใบ (${cards.map((c) => c.name).join(' → ')}) แสดงให้เห็นพัฒนาการที่ชัดเจน: อดีตของคุณมีรากฐานจาก ${cards[0].keywords} ปัจจุบันกำลังได้รับพลังของ ${cards[1].name} และอนาคตอันใกล้กำลังมุ่งสู่ ${cards[2].thaiName} ซึ่งเป็นจังหวะที่ดีมากในการเปิดรับสิ่งใหม่ๆ ค่ะ`
-          : `พลังงานของไพ่ ${primary.name} (${primary.thaiName}) ส่งสัญญาณบวกในด้าน "${primary.keywords}" วันนี้เป็นวันที่ดีในการเชื่อมั่นในตัวเองและดูแลออร่าความงามให้เปล่งประกายค่ะ`,
-      work: primary.work,
-      money: primary.money,
-      love: primary.love,
-      beautyAura: primary.beautyAura,
+          ? `จากไพ่ทั้ง 3 ใบ (${cards.map((c) => `${c.name}${c.isReversed ? ' [กลับหัว]' : ''}`).join(' → ')}) แสดงให้เห็นพัฒนาการที่ชัดเจน: อดีตมีรากฐานจาก "${cards[0].isReversed ? cards[0].reversedKeywords : cards[0].keywords}" ปัจจุบันกำลังได้รับพลังของ ${cards[1].name}${cards[1].isReversed ? ' (กลับหัว)' : ''} และแนวโน้มอนาคตมุ่งสู่ ${cards[2].thaiName} ${cards[2].isReversed ? `— ${cards[2].reversedAdvice}` : 'ซึ่งเป็นจังหวะที่ดีมากในการเปิดรับสิ่งใหม่ๆ ค่ะ'}`
+          : isRev
+            ? `พลังงานของไพ่ ${primary.name} แบบกลับหัว (Reversed) เตือนอย่างอ่อนโยนในด้าน "${primary.reversedKeywords}" — ${primary.reversedAdvice}`
+            : `พลังงานของไพ่ ${primary.name} (${primary.thaiName}) ส่งสัญญาณบวกในด้าน "${primary.keywords}" วันนี้เป็นวันที่ดีในการเชื่อมั่นในตัวเองและดูแลออร่าความงามให้เปล่งประกายค่ะ`,
+      work: isRev ? `${primary.reversedAdvice} (ด้านการงานควรรอบคอบและไม่เร่งรีบเกินไปค่ะ)` : primary.work,
+      money: isRev ? `การเงินควรวางแผนให้รัดกุม ระวังรายจ่ายจุกจิกและทบทวนก่อนตัดสินใจลงทุนค่ะ` : primary.money,
+      love: isRev ? `ความรักควรสื่อสารกันด้วยความใจเย็นและอ่อนโยน อย่าเก็บความกังวลไว้คนเดียวค่ะ` : primary.love,
+      beautyAura: isRev ? `ออร่าผิวช่วงนี้อาจล้าจากความเครียดหรือพักผ่อนไม่พอ แนะนำปลอบประโลมและเติมความชุ่มชื้นให้ผิวค่ะ` : primary.beautyAura,
       irisAdvice: primary.irisAdvice,
       luckyColor: primary.luckyColor,
       luckyNumber: primary.luckyNumber,
@@ -105,6 +121,8 @@ export default function TarotReadingModal({
       name: c.name,
       thaiName: c.thaiName,
       keywords: c.keywords,
+      reversedKeywords: c.reversedKeywords,
+      isReversed: Boolean(c.isReversed),
       position: mode === 'three' ? THREE_CARD_POSITIONS[idx] : 'ไพ่ประจำวัน',
     }));
 
@@ -295,58 +313,129 @@ export default function TarotReadingModal({
                     </div>
                   </div>
 
-                  {/* Instruction & Shuffle */}
-                  <div className="flex items-center justify-between pt-1">
+                  {/* Instruction, Reversed Toggle & Circular Wheel Controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="text-xs font-black text-amber-300">
-                      แตะเลือกไพ่ {pickedIndices.length} / {requiredPicks} ใบ
+                      แตะเลือกไพ่จากวงกลม {pickedIndices.length} / {requiredPicks} ใบ
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleReset(mode)}
-                      className="text-[11px] font-bold text-indigo-200 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
-                    >
-                      <RefreshCw size={12} /> สับไพ่ใหม่
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (pickedIndices.length === 0) setAllowReversed((v) => !v);
+                        }}
+                        className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all cursor-pointer ${
+                          allowReversed
+                            ? 'bg-purple-500/25 border-purple-300/60 text-purple-100'
+                            : 'bg-white/5 border-white/15 text-indigo-300'
+                        }`}
+                        title="เปิด/ปิดการสุ่มไพ่กลับหัว (Reversed)"
+                      >
+                        🔄 ไพ่กลับหัว: {allowReversed ? 'เปิด' : 'ปิด'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReset(mode)}
+                        className="text-[11px] font-bold text-indigo-200 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                      >
+                        <RefreshCw size={12} className={isShuffling ? 'animate-spin' : ''} /> สับไพ่
+                      </button>
+                    </div>
                   </div>
 
-                  {/* 12 Face-Down Royal Navy & Gold Tarot Cards */}
-                  <div className="grid grid-cols-4 gap-2.5 pb-4">
-                    {shuffledBoard.map((card, idx) => {
-                      const pickedOrder = pickedIndices.indexOf(idx);
-                      const isPicked = pickedOrder !== -1;
-                      return (
-                        <button
-                          key={`${deckSeed}-${idx}`}
-                          type="button"
-                          onClick={() => handleCardTap(idx)}
-                          className={`aspect-[2/3] rounded-2xl border-2 transition-all duration-300 relative overflow-hidden flex flex-col items-center justify-center p-1.5 cursor-pointer ${
-                            isPicked
-                              ? 'border-amber-300 bg-gradient-to-b from-amber-200 via-amber-100 to-white text-[#090e2c] scale-105 shadow-xl shadow-amber-400/30'
-                              : 'border-amber-400/40 bg-gradient-to-b from-[#16215c] via-[#0e1642] to-[#090e2c] hover:border-amber-300 hover:-translate-y-1 active:scale-95 shadow-md'
-                          }`}
-                        >
-                          {isPicked ? (
-                            <>
-                              <span className="text-[9px] font-black text-amber-700">{card.numeral}</span>
-                              <span className="text-2xl my-1">{card.symbol}</span>
-                              <span className="text-[9px] font-black leading-tight text-center line-clamp-2">
-                                {card.name}
-                              </span>
-                              {mode === 'three' && (
-                                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-indigo-700 text-white text-[9px] font-black flex items-center justify-center">
-                                  {pickedOrder + 1}
-                                </span>
+                  {/* 🔮 360° REALISTIC CIRCULAR TAROT WHEEL (22 Major Arcana Cards) */}
+                  <div className="relative flex flex-col items-center justify-center py-2 select-none">
+                    <div className="relative w-[310px] h-[310px] sm:w-[330px] sm:h-[330px] flex items-center justify-center">
+                      {/* Mystical outer glow ring */}
+                      <div className="absolute inset-5 rounded-full border border-amber-400/25 bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.12)_0%,rgba(15,23,66,0.35)_55%,transparent_75%)] pointer-events-none" />
+                      <div className="absolute inset-16 rounded-full border border-dashed border-amber-300/25 pointer-events-none" />
+
+                      {/* Center Medallion */}
+                      <div className="relative z-10 w-24 h-24 rounded-full bg-gradient-to-b from-[#16215c] to-[#090e2c] border-2 border-amber-400/60 shadow-xl shadow-amber-500/15 flex flex-col items-center justify-center text-center px-2 pointer-events-none">
+                        <span className="text-lg">🌙</span>
+                        <span className="text-[10px] font-black text-amber-200 leading-tight mt-0.5">
+                          ตั้งจิตอธิษฐาน
+                        </span>
+                        <span className="text-[9px] text-indigo-200/80">
+                          เลือก {requiredPicks - pickedIndices.length} ใบ
+                        </span>
+                      </div>
+
+                      {/* Rotating 22-Card Ring */}
+                      <div
+                        className="absolute inset-0 transition-transform duration-500 ease-out"
+                        style={{ transform: `rotate(${wheelRotation}deg)` }}
+                      >
+                        {shuffledBoard.map((card, idx) => {
+                          const angle = (360 / shuffledBoard.length) * idx;
+                          const pickedOrder = pickedIndices.indexOf(idx);
+                          const isPicked = pickedOrder !== -1;
+                          const radius = isPicked ? 132 : 114;
+                          return (
+                            <button
+                              key={`${deckSeed}-${idx}`}
+                              type="button"
+                              onClick={() => handleCardTap(idx)}
+                              aria-label={`เลือกไพ่ใบที่ ${idx + 1}`}
+                              style={{
+                                position: 'absolute',
+                                top: '50%',
+                                left: '50%',
+                                width: '44px',
+                                height: '70px',
+                                marginTop: '-35px',
+                                marginLeft: '-22px',
+                                transform: `rotate(${angle}deg) translateY(-${radius}px) ${isPicked ? 'scale(1.16)' : ''}`,
+                                zIndex: isPicked ? 40 : idx + 1,
+                              }}
+                              className={`rounded-lg border transition-all duration-300 cursor-pointer overflow-hidden shadow-md ${
+                                isPicked
+                                  ? 'border-amber-300 ring-2 ring-amber-300 shadow-amber-400/50 bg-amber-100'
+                                  : 'border-amber-400/55 bg-gradient-to-b from-[#1a286e] via-[#10194a] to-[#090e2c] hover:border-amber-200 hover:brightness-125'
+                              }`}
+                            >
+                              {isPicked ? (
+                                <div className="w-full h-full relative">
+                                  <img
+                                    src={card.image}
+                                    alt={card.name}
+                                    className={`w-full h-full object-cover ${card.isReversed ? 'rotate-180' : ''}`}
+                                  />
+                                  <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-amber-300 text-xs font-black">
+                                    {pickedOrder + 1}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="w-full h-full p-0.5 flex items-center justify-center">
+                                  <div className="w-full h-full rounded-[5px] border border-amber-300/40 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.22),transparent_70%)]">
+                                    <span className="text-amber-300 text-[11px] leading-none">✦</span>
+                                    <span className="text-[6px] font-black tracking-widest text-amber-200/80 mt-0.5">IRIS</span>
+                                  </div>
+                                </div>
                               )}
-                            </>
-                          ) : (
-                            <div className="w-full h-full rounded-xl border border-amber-400/30 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.16),transparent_70%)]">
-                              <span className="text-amber-300/90 text-lg">✦</span>
-                              <span className="text-[8px] font-black tracking-widest text-amber-200/70 mt-1">IRIS</span>
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Spin Left / Spin Right Controls */}
+                    <div className="flex items-center gap-3 mt-1">
+                      <button
+                        type="button"
+                        onClick={() => setWheelRotation((r) => r - 45)}
+                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 text-[11px] font-bold text-amber-200 flex items-center gap-1 cursor-pointer active:scale-95 transition-all"
+                      >
+                        <RotateCcw size={12} /> หมุนซ้าย
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWheelRotation((r) => r + 45)}
+                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 text-[11px] font-bold text-amber-200 flex items-center gap-1 cursor-pointer active:scale-95 transition-all"
+                      >
+                        หมุนขวา <RotateCw size={12} />
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -371,22 +460,42 @@ export default function TarotReadingModal({
           {/* PHASE 3: RESULT */}
           {phase === 'result' && aiReading && (
             <div className="space-y-4 pb-4 animate-in fade-in">
-              {/* Revealed Cards Row */}
-              <div className={`grid ${chosenCards.length === 3 ? 'grid-cols-3' : 'grid-cols-1 max-w-[180px] mx-auto'} gap-2.5`}>
+              {/* Revealed Real Rider-Waite Tarot Cards Row (with 180° Reversed support!) */}
+              <div className={`grid ${chosenCards.length === 3 ? 'grid-cols-3' : 'grid-cols-1 max-w-[190px] mx-auto'} gap-2.5`}>
                 {chosenCards.map((card, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-[#1e2b6e] via-[#121b4d] to-[#090e2c] p-3 text-center shadow-lg shadow-amber-500/15"
+                    className={`rounded-2xl border-2 p-2 text-center shadow-xl flex flex-col items-center ${
+                      card.isReversed
+                        ? 'border-purple-400/80 bg-gradient-to-b from-[#2b1754] via-[#171240] to-[#090e2c] shadow-purple-500/20'
+                        : 'border-amber-300 bg-gradient-to-b from-[#1e2b6e] via-[#121b4d] to-[#090e2c] shadow-amber-500/15'
+                    }`}
                   >
                     {chosenCards.length === 3 && (
                       <div className="text-[9px] font-black text-amber-300 uppercase mb-1">
                         {THREE_CARD_POSITIONS[idx]}
                       </div>
                     )}
-                    <div className="text-[10px] font-mono font-bold text-amber-200/80">{card.numeral}</div>
-                    <div className="text-3xl my-1.5">{card.symbol}</div>
-                    <div className="text-xs font-black text-white leading-tight">{card.name}</div>
-                    <div className="text-[10px] text-amber-200/90 mt-0.5 leading-snug">{card.thaiName}</div>
+                    <div className="w-full aspect-[2/3.35] rounded-xl overflow-hidden border border-amber-300/60 bg-[#0b1030] shadow-inner mb-2">
+                      <img
+                        src={card.image}
+                        alt={card.name}
+                        className={`w-full h-full object-cover transition-transform duration-500 ${
+                          card.isReversed ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-0.5 text-[9px] font-black px-2 py-0.5 rounded-full mb-1 ${
+                        card.isReversed
+                          ? 'bg-purple-500/30 text-purple-200 border border-purple-300/50'
+                          : 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
+                      }`}
+                    >
+                      {card.isReversed ? '🔄 กลับหัว (Reversed)' : '✨ หัวตั้ง (Upright)'}
+                    </span>
+                    <div className="text-[11px] font-black text-white leading-tight">{card.name}</div>
+                    <div className="text-[9.5px] text-amber-200/90 mt-0.5 leading-snug line-clamp-2">{card.thaiName}</div>
                   </div>
                 ))}
               </div>

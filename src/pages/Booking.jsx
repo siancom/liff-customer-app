@@ -18,7 +18,10 @@ import {
     Layers,
     ShieldCheck,
     Flame,
-    Tag
+    Tag,
+    MapPin,
+    Navigation,
+    Car
 } from 'lucide-react';
 import { getFuzzyKey } from '../utils/helpers';
 import BookingCountdown from '../components/BookingCountdown';
@@ -111,7 +114,8 @@ const Booking = ({
     onNavigateToCategory,
     customerData,
     handleCollectCoupon,
-    MOCK_COUPONS
+    MOCK_COUPONS,
+    onOpenLocation
 }) => {
     const [showPastTickets, setShowPastTickets] = useState(false);
     const [showCrmPosterModal, setShowCrmPosterModal] = useState(false);
@@ -167,6 +171,36 @@ const Booking = ({
                     </div>
                     <ChevronRight size={24} className="opacity-70" />
                 </button>
+
+                {/* 📍 แถบนำทางมาร้านแบบ 1-Tap (Google Maps / Apple Maps / การ์ดแท็กซี่) */}
+                <div className="mt-3 p-3.5 rounded-[22px] bg-white border border-teal-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-200/80 text-teal-600 flex items-center justify-center shrink-0">
+                            <MapPin size={20} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="font-black text-xs text-slate-900 truncate">ศูนย์ความงามไอริส เกาะสมุย (เฉวง)</p>
+                            <p className="text-[10px] text-slate-500 truncate">1/51 ม.6 ถ.ทวีราษฎร์ภักดี ต.บ่อผุด • เปิด 11:00–21:00 (ปิดวันอังคาร)</p>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 sm:flex items-center gap-1.5 shrink-0">
+                        <a
+                            href="https://maps.app.goo.gl/zqLgeQW5pTrRngPC6"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-xs active:scale-95 transition-all"
+                        >
+                            <Navigation size={13} /> นำทาง
+                        </a>
+                        <button
+                            type="button"
+                            onClick={() => onOpenLocation && onOpenLocation()}
+                            className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-[11px] flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
+                        >
+                            <Car size={13} /> แผนที่/แท็กซี่
+                        </button>
+                    </div>
+                </div>
             </div>
 
             {/* 🌟 2. CRM HERO BANNER (ชวนใช้ระบบจองคิว & สะสมแต้มออนไลน์ ลดสูงสุด 20%) 🌟 */}

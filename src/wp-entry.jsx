@@ -2,6 +2,7 @@ import React, { StrictMode, Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.jsx';
+import { LanguageProvider } from './i18n/LanguageContext.jsx';
 
 class WpErrorBoundary extends Component {
   constructor(props) {
@@ -53,7 +54,9 @@ function mountIrisClinicApp() {
     root.render(
       <StrictMode>
         <WpErrorBoundary>
-          <App />
+          <LanguageProvider>
+            <App />
+          </LanguageProvider>
         </WpErrorBoundary>
       </StrictMode>
     );

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { CalendarPlus, AlertCircle, X, CalendarDays, Loader2, CheckCircle, QrCode, Sparkles, Droplets, Zap, Crosshair, MessageCircle, Package, Clock, XCircle, MapPin, Users, ShieldCheck, CalendarX, UserPlus } from 'lucide-react';
+import { CalendarPlus, AlertCircle, X, CalendarDays, Loader2, CheckCircle, QrCode, Sparkles, Droplets, Zap, Crosshair, MessageCircle, Package, Clock, XCircle, MapPin, Users, ShieldCheck, CalendarX, UserPlus, Navigation, Car } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import BookingCountdown from '../BookingCountdown';
 import { getFuzzyKey } from '../../utils/helpers';
@@ -40,17 +40,28 @@ export default function BookingModal({
     dbCustomersRaw = [],
     allFutureBookings = [],
     onRequireMemberOtp,
+    onOpenPhoneVerify,
+    onOpenLocation,
     onOpenRegistration,
     onOpenLogin
 }) {
+    const isGuestUser = !customerData || Boolean(customerData?.isGuest);
+    const verifiedCustomerPhone = String(
+        (!isGuestUser && customerData?.phoneVerified !== false
+            ? (customerData?.cleanPhone || customerData?.phone || getFuzzyKey(customerData, 'เบอร์โทร') || '')
+            : '')
+    ).replace(/\D/g, '');
+    const hasVerifiedPhone = verifiedCustomerPhone.length >= 9;
+    const isUnverifiedSocialUser = !isGuestUser && !hasVerifiedPhone;
+
     const cleanGuestPhone = String(bookingForm.guestPhone || '').replace(/\D/g, '');
     const matchedMember = useMemo(() => {
-        if (customerData || cleanGuestPhone.length < 9) return null;
+        if (hasVerifiedPhone || cleanGuestPhone.length < 9) return null;
         return (dbCustomersRaw || []).find(c => {
             const p = String(getFuzzyKey(c, "เบอร์โทร") || '').replace(/\D/g, '');
             return p && (p === cleanGuestPhone || (cleanGuestPhone.length >= 9 && p.endsWith(cleanGuestPhone.slice(-9))));
         });
-    }, [customerData, cleanGuestPhone, dbCustomersRaw]);
+    }, [hasVerifiedPhone, cleanGuestPhone, dbCustomersRaw]);
 
     const currentServiceName = useMemo(() => {
         return bookingCourse ? (getFuzzyKey(bookingCourse, "ชื่อคอส") || 'ใช้คอส') : (bookingForm.serviceName || '');
@@ -250,9 +261,9 @@ export default function BookingModal({
                         )}
                     </div>
 
-                    {/* ข้อมูลลูกค้า (Guest หรือ ต้องลงทะเบียนก่อน) */}
-                    {!customerData && (
-                        bookingConfig?.requireRegistrationBeforeBooking ? (
+                    {/* ข้อมูลลูกค้า (Guest / บัญชีที่ยังไม่ยืนยันเบอร์ / ต้องลงทะเบียนก่อน) */}
+                    {!hasVerifiedPhone && (
+                        isGuestUser && bookingConfig?.requireRegistrationBeforeBooking ? (
                             <div className="space-y-3 mb-4 p-5 bg-gradient-to-br from-rose-50/90 to-pink-50 border-2 border-rose-200 rounded-3xl shadow-sm text-center animate-in fade-in">
                                 <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-1 shadow-xs">
                                     <UserPlus size={24} />
@@ -289,31 +300,59 @@ export default function BookingModal({
                             </div>
                         ) : (
                             <div className="space-y-3 mb-4 p-4 sm:p-5 bg-gradient-to-br from-amber-50/60 to-orange-50/80 border-2 border-amber-200/80 rounded-3xl shadow-sm">
-                                <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-2 ml-1 flex items-center gap-1.5">
-                                    <Users size={14} className="text-amber-600" /> ข้อมูลผู้จอง (เนื่องจากยังไม่ได้เข้าสู่ระบบ)
-                                </p>
-                                <div>
-                                    <input
-                                        type="text"
-                                        required
-                                        placeholder="ชื่อผู้จอง"
-                                        value={bookingForm.guestName || ''}
-                                        onChange={e => setBookingForm({...bookingForm, guestName: e.target.value})}
-                                        className="w-full px-4 py-3 border-2 border-white bg-white rounded-xl outline-none focus:border-teal-400 transition-all font-medium text-gray-800 text-sm shadow-sm"
-                                    />
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                    <p className="text-[11px] font-bold text-amber-800 uppercase tracking-wider ml-1 flex items-center gap-1.5">
+                                        <Users size={14} className="text-amber-600" />
+                                        {isUnverifiedSocialUser
+                                            ? 'กรุณาระบุเบอร์โทรศัพท์ติดต่อ (จำเป็นสำหรับการจอง)'
+                                            : 'ข้อมูลผู้จอง (กรุณาระบุชื่อและเบอร์โทร)'}
+                                    </p>
                                 </div>
+                                {isGuestUser ? (
+                                    <div>
+                                        <input
+                                            type="text"
+                                            required
+                                            placeholder="ชื่อผู้จอง"
+                                            value={bookingForm.guestName || ''}
+                                            onChange={e => setBookingForm({...bookingForm, guestName: e.target.value})}
+                                            className="w-full px-4 py-3 border-2 border-white bg-white rounded-xl outline-none focus:border-teal-400 transition-all font-medium text-gray-800 text-sm shadow-sm"
+                                        />
+                                    </div>
+                                ) : (
+                                    <div className="px-3.5 py-2.5 bg-white/80 border border-amber-200/70 rounded-xl flex items-center justify-between gap-2 text-xs">
+                                        <span className="text-gray-500 font-medium">ชื่อผู้จอง</span>
+                                        <span className="font-bold text-gray-800 truncate">
+                                            {getFuzzyKey(customerData, "ชื่อ") || customerData?.name || bookingForm.guestName || 'สมาชิก'}
+                                        </span>
+                                    </div>
+                                )}
                                 <div>
                                     <input
                                         type="tel"
+                                        inputMode="tel"
                                         required
-                                        placeholder="เบอร์โทรศัพท์ติดต่อ (เช่น 0812345678)"
+                                        placeholder="เบอร์โทรศัพท์ติดต่อ 10 หลัก (เช่น 0812345678)"
                                         value={bookingForm.guestPhone || ''}
                                         onChange={e => setBookingForm({...bookingForm, guestPhone: e.target.value})}
                                         className={`w-full px-4 py-3 border-2 bg-white rounded-xl outline-none transition-all font-medium text-gray-800 text-sm shadow-sm ${
                                             matchedMember ? 'border-amber-400 ring-2 ring-amber-200' : 'border-white focus:border-teal-400'
                                         }`}
                                     />
+                                    <p className="text-[10px] text-amber-800/80 mt-1.5 ml-1 font-medium">
+                                        * จำเป็นต้องระบุเบอร์โทรศัพท์เพื่อให้สาขายืนยันคิวและติดต่อกลับได้ค่ะ
+                                    </p>
                                 </div>
+                                {isUnverifiedSocialUser && !matchedMember && onOpenPhoneVerify && (
+                                    <button
+                                        type="button"
+                                        onClick={onOpenPhoneVerify}
+                                        className="w-full py-2 px-3 bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 rounded-xl font-bold text-[11px] transition-all flex items-center justify-center gap-1.5"
+                                    >
+                                        <ShieldCheck size={14} className="text-amber-600" />
+                                        <span>หรือยืนยันเบอร์โทรด้วย OTP เพื่อผูกคอร์สและสิทธิ์ VIP ทันที</span>
+                                    </button>
+                                )}
 
                                 {/* 🚨 แจ้งเตือนและบังคับยืนยันสมาชิกทันทีเมื่อพบเบอร์ในระบบ */}
                                 {matchedMember && (
@@ -507,7 +546,7 @@ export default function BookingModal({
                               }
 
                               // ตรวจสอบว่าลูกค้ารายนี้มีคิวเดิมในรอบนี้อยู่แล้วหรือไม่
-                              const currentCustomerPhone = String((customerData ? customerData.cleanPhone : bookingForm.guestPhone) || '').replace(/\D/g, '');
+                              const currentCustomerPhone = hasVerifiedPhone ? verifiedCustomerPhone : cleanGuestPhone;
                               const myBookingInThisSlot = currentCustomerPhone.length >= 9 && (allFutureBookings || []).find(b => {
                                   const bp = String(b.cleanPhone || b.customerPhone || b.phone || '').replace(/\D/g, '');
                                   const isSame = bp && (bp === currentCustomerPhone || (currentCustomerPhone.length >= 9 && bp.endsWith(currentCustomerPhone.slice(-9))));
@@ -563,7 +602,7 @@ export default function BookingModal({
                        {/* แสดงข้อความแจ้งเตือนเมื่อเลือกรอบเวลาที่ตนเองเคยจองไว้แล้ว เพื่อยืนยันการจองเพิ่มอย่างยืดหยุ่น */}
                        {(() => {
                           if (!bookingForm.time) return null;
-                          const currentCustomerPhone = String((customerData ? customerData.cleanPhone : bookingForm.guestPhone) || '').replace(/\D/g, '');
+                          const currentCustomerPhone = hasVerifiedPhone ? verifiedCustomerPhone : cleanGuestPhone;
                           const slotStart = timeToMins(bookingForm.time);
                           const myBooking = currentCustomerPhone.length >= 9 && (allFutureBookings || []).find(b => {
                               const bp = String(b.cleanPhone || b.customerPhone || b.phone || '').replace(/\D/g, '');
@@ -604,7 +643,7 @@ export default function BookingModal({
                              <ShieldCheck size={20} />
                              ยืนยันตัวตนสมาชิกด้วย OTP ก่อนจอง
                           </button>
-                       ) : (!customerData && bookingConfig?.requireRegistrationBeforeBooking) ? (
+                       ) : (isGuestUser && bookingConfig?.requireRegistrationBeforeBooking) ? (
                           <button
                              type="button"
                              onClick={() => {
@@ -682,6 +721,32 @@ export default function BookingModal({
 
                          <div className="mx-auto bg-white p-2 rounded-xl inline-block border border-gray-100 shadow-sm">
                              <QRCodeSVG value={generatedTicket.ticketNo} size={100} level="H" />
+                         </div>
+
+                         {/* 📍 ปุ่มนำทางมาร้านบนตั๋วจองคิว (E-Ticket) */}
+                         <div className="mt-4 grid grid-cols-2 gap-2">
+                             <a
+                                 href="https://maps.app.goo.gl/zqLgeQW5pTrRngPC6"
+                                 target="_blank"
+                                 rel="noopener noreferrer"
+                                 className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white font-black text-[11px] shadow-sm flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+                             >
+                                 <Navigation size={13} /> นำทาง Google Maps
+                             </a>
+                             <button
+                                 type="button"
+                                 onClick={() => {
+                                     if (onOpenLocation) {
+                                         closeBookingModal();
+                                         onOpenLocation();
+                                     } else {
+                                         window.open('https://maps.app.goo.gl/zqLgeQW5pTrRngPC6', '_blank', 'noopener,noreferrer');
+                                     }
+                                 }}
+                                 className="py-2.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-black text-[11px] flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                             >
+                                 <Car size={13} /> แผนที่ / การ์ดแท็กซี่
+                             </button>
                          </div>
                      </div>
 

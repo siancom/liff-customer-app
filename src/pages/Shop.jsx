@@ -33,6 +33,7 @@ const Shop = ({
     setIsCartModalOpen,
     onOpenSkinCheck,
     mySingleCourses,
+    pointsEnabled = true,
     onShowCourseQR,
     onOpenFacialTreatment,
     dbOrders = [],
@@ -1079,9 +1080,11 @@ const Shop = ({
                                                     <p className="text-white/60 text-xs line-through mb-0.5">฿{(Number(displayOriginalPrice) || 0).toLocaleString()}</p>
                                                 )}
                                                 <p className="text-white font-black text-3xl leading-none drop-shadow-md">฿{(Number(displayPrice) || 0).toLocaleString()}</p>
-                                                <span className="inline-flex items-center gap-0.5 bg-amber-400 text-amber-950 font-black text-[9px] px-2 py-0.5 rounded-full mt-1.5 shadow-sm border border-amber-300">
-                                                    <Star size={8} className="fill-amber-950 text-amber-950" /> +{Math.floor(displayPrice / 100)} แต้ม
-                                                </span>
+                                                {pointsEnabled && (
+                                                  <span className="inline-flex items-center gap-0.5 bg-amber-400 text-amber-950 font-black text-[9px] px-2 py-0.5 rounded-full mt-1.5 shadow-sm border border-amber-300">
+                                                      <Star size={8} className="fill-amber-950 text-amber-950" /> +{Math.floor(displayPrice / 100)} แต้ม
+                                                  </span>
+                                                )}
                                             </div>
                                             <button 
                                                 onClick={(e) => { 
@@ -1297,9 +1300,11 @@ const Shop = ({
                                             })()}
 
                                             <div className="flex items-center gap-1 mt-1.5 mb-2">
-                                                <span className="bg-amber-50 text-amber-700 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-200">
-                                                    <Star size={8} className="fill-amber-400 text-amber-500" /> +{Math.floor((Number(item.price) || 0) / 100)} แต้ม
-                                                </span>
+                                                {pointsEnabled && (
+                                                  <span className="bg-amber-50 text-amber-700 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-200">
+                                                      <Star size={8} className="fill-amber-400 text-amber-500" /> +{Math.floor((Number(item.price) || 0) / 100)} แต้ม
+                                                  </span>
+                                                )}
                                                 {item.stock <= 0 && (
                                                     <span className="text-[9px] font-bold text-red-500 ml-auto bg-red-50 px-1 rounded border border-red-100">หมดชั่วคราว</span>
                                                 )}
@@ -1436,11 +1441,13 @@ const Shop = ({
                                             );
                                         })()}
 
-                                        <div className="flex items-center gap-1 mt-1.5 flex-wrap">
-                                            <span className="bg-amber-50 text-amber-700 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-200">
-                                                <Star size={8} className="fill-amber-400 text-amber-500" /> +{Math.floor((Number(item.price) || 0) / 100)} แต้ม
-                                            </span>
-                                        </div>
+                                        {pointsEnabled && (
+                                          <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                                              <span className="bg-amber-50 text-amber-700 text-[8px] font-black px-1.5 py-0.5 rounded flex items-center gap-0.5 border border-amber-200">
+                                                  <Star size={8} className="fill-amber-400 text-amber-500" /> +{Math.floor((Number(item.price) || 0) / 100)} แต้ม
+                                              </span>
+                                          </div>
+                                        )}
 
                                         <div className="absolute bottom-1.5 right-1.5 flex flex-col gap-1.5 items-end">
                                             <button 

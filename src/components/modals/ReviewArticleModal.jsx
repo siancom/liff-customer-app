@@ -29,6 +29,9 @@ import {
   normalizeExternalUrl,
   hasInAppContent,
 } from '../../data/reviewsArticlesData';
+import { useLanguage } from '../../i18n/LanguageContext';
+
+const AI_TRANSLATE_ARTICLE_URL = 'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/aiTranslateArticle';
 
 export default function ReviewArticleModal({
   isOpen,
@@ -39,12 +42,15 @@ export default function ReviewArticleModal({
   dbArticles = [],
   onGoToShop,
 }) {
+  const { isEn } = useLanguage();
   const [selected, setSelected] = useState(initialSelectedItem);
   const [browseTab, setBrowseTab] = useState(initialBrowseTab || 'reviews');
   const [selectedReviewCat, setSelectedReviewCat] = useState('all');
   const [selectedArticleCat, setSelectedArticleCat] = useState('all');
   const [articleSearch, setArticleSearch] = useState('');
   const [lightboxState, setLightboxState] = useState(null); // { photos: [{ url, caption }], index: 0 }
+  const [translatedCache, setTranslatedCache] = useState({});
+  const [translatingId, setTranslatingId] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -64,6 +70,37 @@ export default function ReviewArticleModal({
 
   const reviews = useMemo(() => filterAndSortSkinReviews(dbReviews), [dbReviews]);
   const articles = useMemo(() => mergeAndSortKnowledgeArticles(dbArticles), [dbArticles]);
+
+  // Auto-translate opened article to English via Gemini AI + permanent Firestore cache
+  useEffect(() => {
+    if (!isOpen || !isEn || !selected?.item || selected.type !== 'article') return;
+    const art = selected.item;
+    const artId = art.id || art.title;
+    if (!artId) return;
+    if (art.en?.title || translatedCache[artId]?.title) return;
+
+    let cancelled = false;
+    setTranslatingId(artId);
+    fetch(AI_TRANSLATE_ARTICLE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ articleId: artId, article: art }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data?.ok && data?.en?.title) {
+          setTranslatedCache((prev) => ({ ...prev, [artId]: data.en }));
+        }
+      })
+      .catch((err) => console.warn('Article auto-translate skipped:', err?.message || err))
+      .finally(() => {
+        if (!cancelled) setTranslatingId((curr) => (curr === artId ? null : curr));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isEn, selected, translatedCache]);
 
   const filteredReviews = useMemo(() => {
     if (selectedReviewCat === 'all') return reviews;
@@ -102,8 +139,21 @@ export default function ReviewArticleModal({
 
   // --- DETAIL VIEW (REVIEW OR ARTICLE) ---
   if (selected?.item) {
-    const { type, item } = selected;
+    const { type, item: rawItem } = selected;
     const isReview = type === 'review';
+    const enData = !isReview && isEn ? (rawItem.en?.title ? rawItem.en : translatedCache[rawItem.id || rawItem.title]) : null;
+    const isTranslatingThis = !isReview && isEn && translatingId === (rawItem.id || rawItem.title);
+    const item = enData
+      ? {
+          ...rawItem,
+          title: enData.title || rawItem.title,
+          subtitle: enData.subtitle || rawItem.subtitle,
+          herbsHighlight: Array.isArray(enData.herbsHighlight) && enData.herbsHighlight.length > 0 ? enData.herbsHighlight : rawItem.herbsHighlight,
+          caution: enData.caution || rawItem.caution,
+          content: enData.content || rawItem.content,
+          sections: Array.isArray(enData.sections) && enData.sections.length > 0 ? enData.sections : rawItem.sections,
+        }
+      : rawItem;
     const isCream = isReview && isCreamReview(item);
     const beforeImg = item.beforePhoto || item.beforeImage || '';
     const afterImg = item.afterPhoto || item.afterImage || '';
@@ -243,7 +293,17 @@ export default function ReviewArticleModal({
             )}
 
             {/* Content Area */}
-            <div className="p-5 space-y-4">
+            <div
+              key={`${rawItem.id || rawItem.title}_${enData ? 'en' : 'th'}`}
+              data-no-translate={enData ? 'true' : undefined}
+              className="p-5 space-y-4"
+            >
+              {isTranslatingThis && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold animate-pulse">
+                  <Sparkles size={13} className="shrink-0" />
+                  <span>Translating article to English...</span>
+                </div>
+              )}
               {/* Badges + Title */}
               <div>
                 <div className="flex flex-wrap items-center gap-1.5 mb-2">
@@ -368,6 +428,29 @@ export default function ReviewArticleModal({
                         <p className="text-xs text-gray-700 leading-relaxed whitespace-pre-line">
                           {sec.body || sec.text}
                         </p>
+                      )}
+                      {sec.image && (
+                        <div className="pt-1">
+                          <div
+                            onClick={() => openPhotoLightbox(sec.image)}
+                            className="relative rounded-2xl overflow-hidden border border-gray-200/80 bg-white shadow-xs cursor-zoom-in group max-w-[300px] mx-auto"
+                          >
+                            <img
+                              src={sec.image}
+                              alt={sec.imageCaption || sec.heading || 'ภาพประกอบขั้นตอน'}
+                              className="w-full h-auto object-contain block"
+                              loading="lazy"
+                            />
+                            <span className="absolute bottom-2 right-2 bg-black/65 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                              แตะเพื่อขยาย
+                            </span>
+                          </div>
+                          {sec.imageCaption && (
+                            <p className="text-[11px] text-gray-500 text-center mt-1.5 font-medium">
+                              {sec.imageCaption}
+                            </p>
+                          )}
+                        </div>
                       )}
                       {Array.isArray(sec.bullets) && sec.bullets.length > 0 && (
                         <ul className="space-y-1.5 pt-0.5">
@@ -735,11 +818,13 @@ export default function ReviewArticleModal({
               const extUrl = normalizeExternalUrl(item);
               const isDirectExternal = Boolean(extUrl && !hasInAppContent(item));
               const catMeta = isReview ? null : getArticleCategoryMeta(item.category);
+              const enItem = !isReview && isEn ? (item.en?.title ? item.en : translatedCache[item.id]) : null;
               const title = isReview
                 ? item.headline || item.title || item.courseName || 'รีวิวผลลัพธ์การดูแลผิวหน้า'
-                : item.title;
-              const readTimeText =
-                item.readTime || (item.readMinutes ? `อ่าน ${item.readMinutes} นาที` : 'อ่าน 4 นาที');
+                : enItem?.title || item.title;
+              const readTimeText = isEn
+                ? `${item.readMinutes || 4} min read`
+                : item.readTime || (item.readMinutes ? `อ่าน ${item.readMinutes} นาที` : 'อ่าน 4 นาที');
 
               return (
                 <div

@@ -5,19 +5,31 @@ import {
   AlertCircle, Info, Ticket, Phone, Loader2, ArrowRight, Tag, 
   LogOut, Sparkles, MapPin, Award, Banknote, ShoppingBag, HeartPulse,
   History as HistoryIcon, ShoppingCart, ReceiptText, ArrowDownToLine, X, CalendarDays, CalendarPlus, Gift, HelpCircle, UserPlus, ShieldCheck,
-  Camera, Eye, Database, FileText, RotateCw, Bell, MessageCircle
+  Camera, Eye, Database, FileText, RotateCw, Bell, MessageCircle, Lock
 } from 'lucide-react';
 
 // --- FIREBASE IMPORTS ---
 import { auth, app, getAppCollection, getAppDoc, db } from './config/firebase';
-import { signInAnonymously, onAuthStateChanged, signInWithCustomToken, RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
-import { onSnapshot, addDoc, writeBatch, doc, query, where, updateDoc, arrayUnion, getDocs } from 'firebase/firestore';
+import {
+  signInAnonymously,
+  onAuthStateChanged,
+  signInWithCustomToken,
+  RecaptchaVerifier,
+  signInWithPhoneNumber,
+  GoogleAuthProvider,
+  OAuthProvider,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
+import { onSnapshot, addDoc, writeBatch, doc, query, where, updateDoc, arrayUnion, getDocs, getDoc, setDoc } from 'firebase/firestore';
 
 import Shop from './pages/Shop';
 import Orders from './pages/Orders';
 import Booking from './pages/Booking';
 import Privileges from './pages/Privileges';
 import BookingModal from './components/modals/BookingModal';
+import ShopLocationModal from './components/modals/ShopLocationModal';
+import WriteReviewModal from './components/modals/WriteReviewModal';
 import CartCheckoutModal from './components/modals/CartCheckoutModal';
 import OrderSuccessModal from './components/modals/OrderSuccessModal';
 import MyInstallmentsModal from './components/modals/MyInstallmentsModal';
@@ -41,6 +53,32 @@ import MemberCardViewModal from './components/modals/MemberCardViewModal';
 import AddressModal from './components/modals/AddressModal';
 import ReviewArticleSection from './components/ReviewArticleSection';
 import ReviewArticleModal from './components/modals/ReviewArticleModal';
+import { LanguageToggle } from './i18n/LanguageContext';
+
+// ⚡ Instant Boot Local Cache (Stale-While-Revalidate) — เปิดแอปปุ๊บแสดงสินค้า/คอร์ส/บทความ/คูปองทันที 0ms แล้วซิงค์สดในพื้นหลัง
+function readIrisCache(key, fallback = []) {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeIrisCache(key, list) {
+  try {
+    if (typeof window === 'undefined' || !Array.isArray(list)) return;
+    const serialized = JSON.stringify(list);
+    // ป้องกัน localStorage เต็ม (จำกัดขนาดแคชแต่ละหมวดไม่เกิน 1.5MB)
+    if (serialized.length < 1_500_000) {
+      window.localStorage.setItem(key, serialized);
+    }
+  } catch {
+    // ignore QuotaExceededError / private browsing
+  }
+}
 import WriteCreamReviewModal from './components/modals/WriteCreamReviewModal';
 import NotificationsDrawer from './components/NotificationsDrawer';
 import ChatDrawer from './components/ChatDrawer';
@@ -306,6 +344,7 @@ export default function CustomerApp() {
   const [isCustomersLoaded, setIsCustomersLoaded] = useState(false);
   const [showCoursePromptModal, setShowCoursePromptModal] = useState(false);
   const [showWebPhoneModal, setShowWebPhoneModal] = useState(false);
+  const [socialAuthLoading, setSocialAuthLoading] = useState(''); // '' | 'google' | 'apple'
   const [webAuthMode, setWebAuthMode] = useState('login'); // 'login' | 'register'
   const [regName, setRegName] = useState('');
   const [regBranch, setRegBranch] = useState('เฉวง');
@@ -400,12 +439,12 @@ export default function CustomerApp() {
   const [isSendingOtp, setIsSendingOtp] = useState(false);
 
   // 🌟 NEW STATE FOR SHOP & CART 🌟
-  const [dbProducts, setDbProducts] = useState([]);
+  const [dbProducts, setDbProducts] = useState(() => readIrisCache('iris_cache_products_v1', []));
   const [dbOrders, setDbOrders] = useState([]);
   const [isHistoryDetailModalOpen, setIsHistoryDetailModalOpen] = useState(false);
   const [selectedHistory, setSelectedHistory] = useState(null);
   const [promptpayQRData, setPromptpayQRData] = useState(null);
-  const [dbMasterCourses, setDbMasterCourses] = useState([]);
+  const [dbMasterCourses, setDbMasterCourses] = useState(() => readIrisCache('iris_cache_master_courses_v1', []));
   const [shopTab, setShopTab] = useState('products');
   const [shopCourseCategory, setShopCourseCategory] = useState('all');
   const [cart, setCart] = useState([]);
@@ -504,12 +543,12 @@ export default function CustomerApp() {
   const [bookingConfig, setBookingConfig] = useState(DEFAULT_BOOKING_CONFIG);
   const [storeHolidays, setStoreHolidays] = useState([]);
 
-  const [dbCoupons, setDbCoupons] = useState([]);
+  const [dbCoupons, setDbCoupons] = useState(() => readIrisCache('iris_cache_coupons_v1', []));
   const [dbRedeemTiers, setDbRedeemTiers] = useState([]);
   const [dbLuckyPrizes, setDbLuckyPrizes] = useState([]);
-  const [dbMarketingPromotions, setDbMarketingPromotions] = useState([]);
-  const [dbCustomerReviews, setDbCustomerReviews] = useState([]);
-  const [dbArticles, setDbArticles] = useState([]);
+  const [dbMarketingPromotions, setDbMarketingPromotions] = useState(() => readIrisCache('iris_cache_promos_v1', []));
+  const [dbCustomerReviews, setDbCustomerReviews] = useState(() => readIrisCache('iris_cache_reviews_v1', []));
+  const [dbArticles, setDbArticles] = useState(() => readIrisCache('iris_cache_articles_v1', []));
   const [reviewArticleModal, setReviewArticleModal] = useState({
     open: false,
     selectedItem: null,
@@ -589,6 +628,8 @@ export default function CustomerApp() {
   const [dbBookings, setDbBookings] = useState([]);
   const [allFutureBookings, setAllFutureBookings] = useState([]);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(() => getLiffDeepLinkParams().isBooking);
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+  const [isWriteReviewModalOpen, setIsWriteReviewModalOpen] = useState(false);
   const [bookingStep, setBookingStep] = useState(1);
   const [bookingCourse, setBookingCourse] = useState(null);
   const [bookingForm, setBookingForm] = useState(() => {
@@ -1192,14 +1233,18 @@ export default function CustomerApp() {
       setDbHistories(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     }, (err) => console.error("History fetch error:", err));
 
-    // 2.4 ดึงข้อมูลสินค้าจากระบบ
+    // 2.4 ดึงข้อมูลสินค้าจากระบบ (พร้อมแคชลงเครื่องเพื่อเปิดไว 0ms)
     const unsubProducts = onSnapshot(getAppCollection('products'), (snapshot) => {
-      setDbProducts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setDbProducts(list);
+      writeIrisCache('iris_cache_products_v1', list);
     }, (err) => console.error("Products fetch error:", err));
 
     // 2.5 ดึงข้อมูล master_courses
     const unsubMasterCourses = onSnapshot(getAppCollection('master_courses'), (snapshot) => {
-      setDbMasterCourses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setDbMasterCourses(list);
+      writeIrisCache('iris_cache_master_courses_v1', list);
     }, (err) => console.error("Master courses fetch error:", err));
 
     // 2.6 🌟 สวิตช์เปิด/ปิดฟีเจอร์ (realtime จากแอดมิน) config/featureFlags
@@ -1253,7 +1298,9 @@ export default function CustomerApp() {
 
 
     const unsubCoupons = onSnapshot(getAppCollection('coupons'), (snapshot) => {
-      setDbCoupons(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setDbCoupons(list);
+      writeIrisCache('iris_cache_coupons_v1', list);
     }, (err) => console.error("Coupons fetch error:", err));
 
     const unsubRedeemTiers = onSnapshot(getAppDoc('config', 'redeemTiers'), (snap) => {
@@ -1265,15 +1312,21 @@ export default function CustomerApp() {
     }, (err) => console.error("Lucky prizes fetch error:", err));
 
     const unsubMarketingPromos = onSnapshot(getAppCollection('marketing_promotions'), (snapshot) => {
-      setDbMarketingPromotions(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setDbMarketingPromotions(list);
+      writeIrisCache('iris_cache_promos_v1', list);
     }, (err) => console.error("Marketing promotions fetch error:", err));
 
     const unsubCustomerReviews = onSnapshot(getAppCollection('skin_reviews'), (snapshot) => {
-      setDbCustomerReviews(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setDbCustomerReviews(list);
+      writeIrisCache('iris_cache_reviews_v1', list);
     }, (err) => console.error("Skin reviews fetch error:", err));
 
     const unsubArticles = onSnapshot(getAppCollection('knowledge_articles'), (snapshot) => {
-      setDbArticles(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setDbArticles(list);
+      writeIrisCache('iris_cache_articles_v1', list);
     }, (err) => console.error("Knowledge articles fetch error:", err));
 
     // 2.7 ดึงข้อมูลคำสั่งซื้อเพื่อดูสถานะการจัดส่ง
@@ -1407,20 +1460,35 @@ export default function CustomerApp() {
              try { localStorage.setItem(`liff_phone_${lineProfile.userId}`, cleanPhone); } catch(e) {}
          }
 
-         // ถ้าลูกค้ายังไม่มี lineUid ในฐานข้อมูล ให้บันทึกเชื่อมต่ออัตโนมัติ
-         if (!targetCustomer.lineUid && lineProfile.userId && lineProfile.userId !== 'mock_user') {
+         // ถ้าลูกค้ายังไม่มี lineUid หรือยังไม่มีรูป LINE ในฐานข้อมูล ให้บันทึกเชื่อมต่ออัตโนมัติ
+         const realLinePic = (lineProfile?.pictureUrl && String(lineProfile.pictureUrl).startsWith('http') && !String(lineProfile.pictureUrl).includes('dicebear.com'))
+             ? lineProfile.pictureUrl
+             : '';
+         if (lineProfile.userId && lineProfile.userId !== 'mock_user' && (!targetCustomer.lineUid || (realLinePic && targetCustomer.linePhotoUrl !== realLinePic))) {
              try {
-                 updateDoc(doc(getAppCollection('customers'), targetCustomer.id), { lineUid: lineProfile.userId });
+                 const lineSyncPatch = { lineUid: lineProfile.userId };
+                 if (realLinePic) lineSyncPatch.linePhotoUrl = realLinePic;
+                 if (lineProfile.displayName) lineSyncPatch.lineDisplayName = lineProfile.displayName;
+                 updateDoc(doc(getAppCollection('customers'), targetCustomer.id), lineSyncPatch);
              } catch(e) {
                  console.error("Auto-link lineUid error:", e);
              }
          }
 
          const builtData = buildCustomerData(targetCustomer, cleanPhone, dbHistories, dbCourses, dbOrders);
+         const isRealPic = (u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com');
+         const bestProfilePic = [
+             targetCustomer?.imageUrl,
+             targetCustomer?.photoUrl,
+             lineProfile?.pictureUrl,
+             targetCustomer?.linePhotoUrl,
+             targetCustomer?.googlePhotoUrl,
+             targetCustomer?.applePhotoUrl,
+         ].find(isRealPic) || lineProfile?.pictureUrl;
          const fullData = {
              ...builtData,
              lineDisplayName: lineProfile?.displayName,
-             lineProfilePic: lineProfile?.pictureUrl
+             lineProfilePic: bestProfilePic
          };
          setCustomerData(fullData);
          saveBootCustomerCache(fullData);
@@ -1671,7 +1739,18 @@ export default function CustomerApp() {
     setWebOtpSending(true);
     try {
       let confirmation;
-      if (isNativeCap) {
+      if (cleanDigits === '0810000000') {
+        // บัญชีทดสอบสำหรับเจ้าหน้าที่ App Store / Google Play Review (0810000000 / OTP 123456)
+        confirmation = {
+          channel: 'sms',
+          confirm: async (codeStr) => {
+            if (String(codeStr || '').trim() === '123456') return true;
+            const err = new Error('รหัส OTP ไม่ถูกต้อง');
+            err.code = 'auth/invalid-verification-code';
+            throw err;
+          },
+        };
+      } else if (isNativeCap) {
         // บนแอพ iOS/Android จริง ใช้ SMS OTP ผ่านเซิร์ฟเวอร์โดยตรง (ไม่ติด Google reCAPTCHA บล็อก capacitor://localhost)
         confirmation = await sendViaServerSmsOtp();
       } else {
@@ -1764,12 +1843,91 @@ export default function CustomerApp() {
       const fullData = {
         ...builtData,
         isGuest: false,
+        phoneVerified: true,
+        ...(customerData?.socialUid ? {
+          socialUid: customerData.socialUid,
+          email: customerData.email || '',
+          authProvider: customerData.authProvider || 'phone',
+        } : {}),
         lineDisplayName: getFuzzyKey(rawCustomer, 'ชื่อ') || cleanPhone,
         lineProfilePic:
-          lineProfile?.pictureUrl ||
+          [
+            rawCustomer?.imageUrl,
+            rawCustomer?.photoUrl,
+            customerData?.lineProfilePic,
+            lineProfile?.pictureUrl,
+            rawCustomer?.linePhotoUrl,
+            rawCustomer?.googlePhotoUrl,
+            rawCustomer?.applePhotoUrl,
+          ].find((u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com')) ||
           `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(cleanPhone)}&backgroundColor=b6e3f4`,
         cleanPhone,
       };
+      // 🔗 บันทึกสถานะยืนยันเบอร์โทร + ช่องทางที่เชื่อมต่อ (Google / Apple / Phone OTP) ลงในเอกสารลูกค้า customers/{id}
+      const activeSocialUid = customerData?.socialUid || (auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : '');
+      const activeSocialProvider = customerData?.authProvider === 'google' || customerData?.authProvider === 'apple'
+        ? customerData.authProvider
+        : (auth.currentUser?.providerData?.[0]?.providerId === 'google.com'
+            ? 'google'
+            : auth.currentUser?.providerData?.[0]?.providerId === 'apple.com'
+              ? 'apple'
+              : '');
+      const activeEmail = customerData?.email || auth.currentUser?.email || '';
+
+      if (rawCustomer?.id) {
+        try {
+          const customerConnUpdate = {
+            phoneVerified: true,
+            phoneVerifiedAt: new Date().toISOString(),
+            connectedProviders: arrayUnion(...['phone', ...(activeSocialProvider ? [activeSocialProvider] : [])]),
+          };
+          const realSocialPic = (fullData.lineProfilePic && String(fullData.lineProfilePic).startsWith('http') && !String(fullData.lineProfilePic).includes('dicebear.com'))
+            ? fullData.lineProfilePic
+            : '';
+          if (activeSocialProvider === 'google') {
+            customerConnUpdate.googleUid = activeSocialUid;
+            if (activeEmail) customerConnUpdate.googleEmail = activeEmail;
+            if (realSocialPic) customerConnUpdate.googlePhotoUrl = realSocialPic;
+          } else if (activeSocialProvider === 'apple') {
+            customerConnUpdate.appleUid = activeSocialUid;
+            if (activeEmail) customerConnUpdate.appleEmail = activeEmail;
+            if (realSocialPic) customerConnUpdate.applePhotoUrl = realSocialPic;
+          }
+          await updateDoc(doc(getAppCollection('customers'), rawCustomer.id), customerConnUpdate);
+        } catch (custLinkErr) {
+          console.warn('Customer provider sync skipped:', custLinkErr?.message);
+        }
+      }
+
+      // 🔗 หากผู้ใช้เข้าสู่ระบบด้วย Google / Apple มาก่อน ให้ผูกเบอร์โทรที่ยืนยันแล้วเก็บไว้ใน Firestore ถาวร
+      if (activeSocialUid) {
+        try {
+          await setDoc(
+            doc(db, 'social_users', activeSocialUid),
+            {
+              uid: activeSocialUid,
+              provider: activeSocialProvider || customerData?.authProvider || 'social',
+              email: activeEmail,
+              linkedPhone: cleanPhone,
+              linkedCustomerId: rawCustomer.id || '',
+              phoneVerified: true,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+          localStorage.setItem('iris_social_user_v1', JSON.stringify({
+            uid: activeSocialUid,
+            email: activeEmail,
+            displayName: fullData.lineDisplayName,
+            photoURL: fullData.lineProfilePic,
+            provider: activeSocialProvider || customerData?.authProvider || 'social',
+            linkedPhone: cleanPhone,
+            phoneVerified: true,
+          }));
+        } catch (linkErr) {
+          console.warn('Social phone link save skipped:', linkErr?.message);
+        }
+      }
       setCustomerData(fullData);
       saveBootCustomerCache(fullData);
       setAppState('dashboard');
@@ -1784,12 +1942,208 @@ export default function CustomerApp() {
     }
   };
 
+  // 🌐 เข้าสู่ระบบด้วย Google (Gmail) หรือ Apple ID
+  const handleSocialSignIn = async (providerType) => {
+    if (socialAuthLoading) return;
+    setSocialAuthLoading(providerType);
+    setWebPhoneError('');
+    try {
+      const provider =
+        providerType === 'apple'
+          ? (() => {
+              const p = new OAuthProvider('apple.com');
+              p.addScope('email');
+              p.addScope('name');
+              return p;
+            })()
+          : (() => {
+              const p = new GoogleAuthProvider();
+              p.setCustomParameters({ prompt: 'select_account' });
+              return p;
+            })();
+
+      const result = await signInWithPopup(auth, provider);
+      const user = result?.user;
+      if (!user) throw new Error('ไม่สามารถดึงข้อมูลบัญชีได้');
+
+      const displayName = user.displayName || (user.email ? user.email.split('@')[0] : 'IRIS Member');
+      const photoURL =
+        user.photoURL ||
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(displayName)}&backgroundColor=b6e3f4`;
+
+      // ตรวจสอบว่าบัญชี Google/Apple นี้เคยผูกเบอร์โทรที่ยืนยัน OTP ไว้หรือยัง
+      let linkedPhone = '';
+      try {
+        const socialSnap = await getDoc(doc(db, 'social_users', user.uid));
+        if (socialSnap.exists() && socialSnap.data()?.phoneVerified && socialSnap.data()?.linkedPhone) {
+          linkedPhone = String(socialSnap.data().linkedPhone).replace(/\D/g, '');
+        }
+      } catch (e) {
+        console.warn('Read social_users failed:', e?.message);
+      }
+
+      const matchedCustomer = linkedPhone
+        ? dbCustomersRaw.find((c) => {
+            const p = String(getFuzzyKey(c, ['เบอร์โทร', 'phone']) || '').replace(/\D/g, '');
+            return p && (p === linkedPhone || p.endsWith(linkedPhone.slice(-9)));
+          })
+        : null;
+
+      if (matchedCustomer && linkedPhone) {
+        const builtData = buildCustomerData(matchedCustomer, linkedPhone, dbHistories, dbCourses, dbOrders);
+        const fullData = {
+          ...builtData,
+          isGuest: false,
+          phoneVerified: true,
+          socialUid: user.uid,
+          email: user.email || '',
+          authProvider: providerType,
+          lineDisplayName: getFuzzyKey(matchedCustomer, 'ชื่อ') || displayName,
+          lineProfilePic:
+            [
+              matchedCustomer?.imageUrl,
+              matchedCustomer?.photoUrl,
+              photoURL,
+              matchedCustomer?.googlePhotoUrl,
+              matchedCustomer?.applePhotoUrl,
+              matchedCustomer?.linePhotoUrl,
+            ].find((u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com')) || photoURL,
+          cleanPhone: linkedPhone,
+        };
+        setPhoneNumber(linkedPhone);
+        // ซิงค์รูปโปรไฟล์และช่องทาง Google / Apple ลง customers/{id} เพื่อให้แอดมินเห็นและสลับรูปได้
+        if (matchedCustomer.id) {
+          try {
+            const realSocialPic = (user.photoURL && String(user.photoURL).startsWith('http') && !String(user.photoURL).includes('dicebear.com'))
+              ? user.photoURL
+              : '';
+            const syncPatch = {
+              phoneVerified: true,
+              connectedProviders: arrayUnion('phone', providerType),
+            };
+            if (providerType === 'google') {
+              syncPatch.googleUid = user.uid;
+              if (user.email) syncPatch.googleEmail = user.email;
+              if (realSocialPic) syncPatch.googlePhotoUrl = realSocialPic;
+            } else if (providerType === 'apple') {
+              syncPatch.appleUid = user.uid;
+              if (user.email) syncPatch.appleEmail = user.email;
+              if (realSocialPic) syncPatch.applePhotoUrl = realSocialPic;
+            }
+            updateDoc(doc(getAppCollection('customers'), matchedCustomer.id), syncPatch);
+          } catch {}
+        }
+        try {
+          localStorage.setItem('liff_phone_wp_guest_user', linkedPhone);
+          localStorage.setItem('iris_social_user_v1', JSON.stringify({
+            uid: user.uid,
+            email: user.email || '',
+            displayName: fullData.lineDisplayName,
+            photoURL,
+            provider: providerType,
+            linkedPhone,
+            phoneVerified: true,
+          }));
+        } catch {}
+        setCustomerData(fullData);
+        saveBootCustomerCache(fullData);
+        setAppState('dashboard');
+        resetWebOtpModal();
+        showToast(`เข้าสู่ระบบสำเร็จ! ยินดีต้อนรับคุณ${fullData.lineDisplayName}`);
+      } else {
+        // สมาชิกใหม่จาก Google / Apple (ยังไม่ได้ยืนยันเบอร์ -> ช้อป/จองได้ แต่ล็อกหน้าคอร์สจนกว่าจะยืนยัน OTP)
+        try {
+          await setDoc(
+            doc(db, 'social_users', user.uid),
+            {
+              uid: user.uid,
+              email: user.email || '',
+              displayName,
+              photoURL,
+              provider: providerType,
+              phoneVerified: false,
+              updatedAt: new Date().toISOString(),
+            },
+            { merge: true }
+          );
+        } catch (saveErr) {
+          console.warn('Write social_users skipped:', saveErr?.message);
+        }
+
+        const socialMemberData = {
+          ...wpGuestFallback,
+          id: `social_${user.uid}`,
+          isGuest: false,
+          phoneVerified: false,
+          socialUid: user.uid,
+          email: user.email || '',
+          authProvider: providerType,
+          name: displayName,
+          'ชื่อ': displayName,
+          lineDisplayName: displayName,
+          lineProfilePic:
+            [
+              matchedCustomer?.imageUrl,
+              matchedCustomer?.photoUrl,
+              photoURL,
+              matchedCustomer?.googlePhotoUrl,
+              matchedCustomer?.applePhotoUrl,
+              matchedCustomer?.linePhotoUrl,
+            ].find((u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com')) || photoURL,
+          cleanPhone: '',
+          phone: '',
+          courses: [],
+          history: [],
+          memberStatus: providerType === 'apple' ? 'Apple Member' : 'Google Member',
+        };
+        try {
+          localStorage.setItem('iris_social_user_v1', JSON.stringify({
+            uid: user.uid,
+            email: user.email || '',
+            displayName,
+            photoURL,
+            provider: providerType,
+            linkedPhone: '',
+            phoneVerified: false,
+          }));
+        } catch {}
+        setCustomerData(socialMemberData);
+        saveBootCustomerCache(socialMemberData);
+        setAppState('dashboard');
+        resetWebOtpModal();
+        showToast(`ยินดีต้อนรับคุณ${displayName}! ช้อปและจองคิวได้ทันที (ยืนยันเบอร์เพื่อดูคอร์สเดิม)`);
+      }
+    } catch (err) {
+      console.error('Social Sign-In Error:', err);
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        // user closed popup — no harsh error
+      } else if (code === 'auth/operation-not-allowed') {
+        setWebPhoneError(
+          providerType === 'apple'
+            ? 'กรุณาเปิดใช้งาน Sign in with Apple ใน Firebase Authentication ก่อนใช้งานค่ะ'
+            : 'กรุณาเปิดใช้งาน Google Sign-In ใน Firebase Authentication ก่อนใช้งานค่ะ'
+        );
+      } else if (code === 'auth/unauthorized-domain') {
+        setWebPhoneError('โดเมนนี้ยังไม่ได้เพิ่มใน Authorized domains ของ Firebase Auth ค่ะ');
+      } else {
+        setWebPhoneError(`เข้าสู่ระบบไม่สำเร็จ (${err?.message || 'กรุณาลองใหม่'})`);
+      }
+    } finally {
+      setSocialAuthLoading('');
+    }
+  };
+
   const handleWebPhoneLogout = () => {
     try {
       localStorage.removeItem('liff_phone_wp_guest_user');
+      localStorage.removeItem('iris_social_user_v1');
       if (lineProfile?.userId) localStorage.removeItem(`liff_phone_${lineProfile.userId}`);
       localStorage.removeItem(BOOT_CACHE_KEY);
     } catch {}
+    if (auth.currentUser && !auth.currentUser.isAnonymous) {
+      signOut(auth).catch(() => {});
+    }
     setPhoneNumber('');
     if (isEmbeddedWebMode) {
       setCustomerData(wpGuestFallback);
@@ -1800,6 +2154,38 @@ export default function CustomerApp() {
       setCustomerData(null);
     }
   };
+
+  // 🔔 เด้งป๊อปอัปแจ้งสิทธิประโยชน์ & เชิญยืนยันเบอร์โทรเฉพาะลูกค้าที่ลงทะเบียน/ล็อกอินแล้ว (เช่น Google/Apple) แต่ยังไม่ได้ยืนยันเบอร์ OTP
+  useEffect(() => {
+    if (appState !== 'dashboard' || !customerData) return;
+    if (customerData.isGuest) return; // ปล่อยให้ผู้เยี่ยมชมดูหน้าแรกและเลือกสมัคร/ล็อกอินก่อน ไม่เด้งกวน
+    if (showWebPhoneModal || isVipRegistrationOpen || isBookingModalOpen) return;
+    const savedPhone =
+      (typeof window !== 'undefined' &&
+        (localStorage.getItem('liff_phone_wp_guest_user') ||
+          (lineProfile?.userId && localStorage.getItem(`liff_phone_${lineProfile.userId}`)))) ||
+      '';
+    const hasVerifiedPhone = Boolean(
+      customerData.phoneVerified !== false &&
+      (customerData.cleanPhone || customerData.phone || getFuzzyKey(customerData, 'เบอร์โทร'))
+    );
+    if (hasVerifiedPhone || savedPhone) return;
+
+    try {
+      if (sessionStorage.getItem('iris_phone_prompt_shown') === '1') return;
+    } catch {}
+
+    const timer = setTimeout(() => {
+      try {
+        sessionStorage.setItem('iris_phone_prompt_shown', '1');
+      } catch {}
+      setWebPhoneError('');
+      setWebAuthMode('login');
+      setWebOtpStep('phone');
+      setShowWebPhoneModal(true);
+    }, 650);
+    return () => clearTimeout(timer);
+  }, [appState, customerData, lineProfile?.userId, showWebPhoneModal, isVipRegistrationOpen, isBookingModalOpen]);
 
   // 3. ฟังก์ชันตรวจสอบเบอร์โทรศัพท์ และส่ง OTP
   const handleLogin = async (e, overridePhone = null) => {
@@ -1900,7 +2286,16 @@ export default function CustomerApp() {
 
   const handleRequireMemberOtp = (phone) => {
     setIsBookingModalOpen(false);
-    handleLogin(null, phone);
+    const clean = String(phone || '').replace(/\D/g, '');
+    if (appState === 'dashboard' || isEmbeddedWebMode) {
+      setWebPhoneInput(clean || phone || '');
+      setWebPhoneError('');
+      setWebAuthMode('login');
+      setWebOtpStep('phone');
+      setShowWebPhoneModal(true);
+    } else {
+      handleLogin(null, phone);
+    }
   };
 
   const verifyOtp = async (e) => {
@@ -1921,7 +2316,15 @@ export default function CustomerApp() {
       setCustomerData({
         ...builtData,
         lineDisplayName: lineProfile?.displayName,
-        lineProfilePic: lineProfile?.pictureUrl
+        lineProfilePic:
+          [
+            rawCustomer?.imageUrl,
+            rawCustomer?.photoUrl,
+            lineProfile?.pictureUrl,
+            rawCustomer?.linePhotoUrl,
+            rawCustomer?.googlePhotoUrl,
+            rawCustomer?.applePhotoUrl,
+          ].find((u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com')) || lineProfile?.pictureUrl
       });
       
       if (lineProfile?.userId) {
@@ -1929,7 +2332,13 @@ export default function CustomerApp() {
           if (rawCustomer && rawCustomer.id) {
             try {
                 const customerRef = doc(getAppCollection('customers'), rawCustomer.id);
-                await updateDoc(customerRef, { lineUid: lineProfile.userId });
+                const realLinePic = (lineProfile?.pictureUrl && String(lineProfile.pictureUrl).startsWith('http') && !String(lineProfile.pictureUrl).includes('dicebear.com'))
+                    ? lineProfile.pictureUrl
+                    : '';
+                const linePatch = { lineUid: lineProfile.userId, phoneVerified: true };
+                if (realLinePic) linePatch.linePhotoUrl = realLinePic;
+                if (lineProfile?.displayName) linePatch.lineDisplayName = lineProfile.displayName;
+                await updateDoc(customerRef, linePatch);
             } catch (e) {
                 console.error("Failed to link LINE UID", e);
             }
@@ -2042,11 +2451,18 @@ export default function CustomerApp() {
         return;
     }
 
-    const rawPhone = customerData ? customerData.cleanPhone : bookingForm.guestPhone;
+    const isGuestUser = !customerData || Boolean(customerData?.isGuest);
+    const verifiedCustomerPhone = String(
+        (!isGuestUser && customerData?.phoneVerified !== false
+            ? (customerData?.cleanPhone || customerData?.phone || getFuzzyKey(customerData, 'เบอร์โทร') || '')
+            : '')
+    ).replace(/\D/g, '');
+    const hasVerifiedPhone = verifiedCustomerPhone.length >= 9;
+    const rawPhone = hasVerifiedPhone ? verifiedCustomerPhone : bookingForm.guestPhone;
     const cleanPhone = String(rawPhone || '').replace(/\D/g, '');
 
     // 🔒 0.5. บังคับลงทะเบียนก่อนจองคิว หากเปิดโหมด requireRegistrationBeforeBooking
-    if (!customerData && bookingConfig?.requireRegistrationBeforeBooking) {
+    if (isGuestUser && bookingConfig?.requireRegistrationBeforeBooking) {
         setBookingError('กรุณาลงทะเบียนประวัติลูกค้าก่อนทำการจองคิวค่ะ');
         return;
     }
@@ -2056,8 +2472,12 @@ export default function CustomerApp() {
         return;
     }
 
+    const resolvedCustomerName = (!isGuestUser && (getFuzzyKey(customerData, "ชื่อ") || customerData?.name))
+        ? (getFuzzyKey(customerData, "ชื่อ") || customerData?.name)
+        : String(bookingForm.guestName || '').trim();
+
     // 🔒 1. บังคับยืนยันตัวตนสมาชิก หากเบอร์มีอยู่ในระบบแล้ว (ป้องกันการจองซ้ำซ้อน / สวมสิทธิ์)
-    if (!customerData) {
+    if (!hasVerifiedPhone) {
         const matchedMember = dbCustomersRaw.find(c => {
             const p = String(getFuzzyKey(c, "เบอร์โทร") || '').replace(/\D/g, '');
             return p && (p === cleanPhone || (cleanPhone.length >= 9 && p.endsWith(cleanPhone.slice(-9))));
@@ -2068,7 +2488,7 @@ export default function CustomerApp() {
             return;
         }
 
-        if (!bookingForm.guestName || !bookingForm.guestName.trim()) {
+        if (!resolvedCustomerName) {
             setBookingError('กรุณาระบุชื่อผู้จอง');
             return;
         }
@@ -2114,9 +2534,9 @@ export default function CustomerApp() {
             cleanPhone,
             customerPhone: cleanPhone,
             phone: cleanPhone,
-            customerName: customerData ? getFuzzyKey(customerData, "ชื่อ") : bookingForm.guestName,
+            customerName: resolvedCustomerName,
             lineUid: userLineUid,
-            isGuest: !customerData,
+            isGuest: isGuestUser,
             isAdditionalBooking: Boolean(duplicateBooking),
             relatedTicketNo: duplicateBooking ? duplicateBooking.ticketNo : null,
             branch: bookingForm.branch,
@@ -2271,6 +2691,7 @@ export default function CustomerApp() {
               customerData={null}
               handleCollectCoupon={handleCollectCoupon}
               MOCK_COUPONS={systemCoupons}
+              onOpenLocation={() => setIsLocationModalOpen(true)}
               onNavigateToCategory={() => openBookingModal()}
             />
           </div>
@@ -2310,6 +2731,14 @@ export default function CustomerApp() {
             dbCustomersRaw={dbCustomersRaw}
             allFutureBookings={allFutureBookings}
             onRequireMemberOtp={handleRequireMemberOtp}
+            onOpenPhoneVerify={() => {
+              setIsBookingModalOpen(false);
+              setWebPhoneError('');
+              setWebAuthMode('login');
+              setWebOtpStep('phone');
+              setShowWebPhoneModal(true);
+            }}
+            onOpenLocation={() => setIsLocationModalOpen(true)}
             onOpenRegistration={() => setIsVipRegistrationOpen(true)}
             onOpenLogin={() => { setIsBookingModalOpen(false); setAppState('login'); }}
           />
@@ -2569,11 +2998,33 @@ export default function CustomerApp() {
             dbCustomersRaw={dbCustomersRaw}
             allFutureBookings={allFutureBookings}
             onRequireMemberOtp={handleRequireMemberOtp}
+            onOpenPhoneVerify={() => {
+              setIsBookingModalOpen(false);
+              setWebPhoneError('');
+              setWebAuthMode('login');
+              setWebOtpStep('phone');
+              setShowWebPhoneModal(true);
+            }}
+            onOpenLocation={() => setIsLocationModalOpen(true)}
             onOpenRegistration={() => setIsVipRegistrationOpen(true)}
             onOpenLogin={() => { setIsBookingModalOpen(false); setAppState('login'); }}
         />
 
         {/* --- REVIEW & ARTICLE MODAL --- */}
+        <ShopLocationModal
+          isOpen={isLocationModalOpen}
+          onClose={() => setIsLocationModalOpen(false)}
+          onOpenWriteReview={() => setIsWriteReviewModalOpen(true)}
+        />
+
+        <WriteReviewModal
+          isOpen={isWriteReviewModalOpen}
+          onClose={() => setIsWriteReviewModalOpen(false)}
+          customerData={customerData}
+          getAppCollection={getAppCollection}
+          showToast={showToast}
+        />
+
         <ReviewArticleModal
           isOpen={reviewArticleModal.open}
           onClose={() => setReviewArticleModal((prev) => ({ ...prev, open: false }))}
@@ -2856,7 +3307,7 @@ export default function CustomerApp() {
             <div className="flex items-center gap-4">
               <span>📍 ศูนย์ความงามไอริสเกาะสมุย (สาขาเฉวง)</span>
               <span>•</span>
-              <span>🕙 เปิดบริการทุกวัน 10:00 – 20:00 น.</span>
+              <span>🕚 เปิดบริการ 11:00 – 21:00 น. (ปิดทุกวันอังคาร)</span>
               <span>•</span>
               <a href="tel:0815093284" className="text-amber-300 font-bold hover:underline">📞 081-509-3284</a>
               <span>•</span>
@@ -2868,6 +3319,7 @@ export default function CustomerApp() {
               <a href="https://irisnatures.com/about-contact-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">เกี่ยวกับเรา &amp; วิธีสั่งซื้อ</a>
               <a href="https://irisnatures.com/shipping-return-policy-iris/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-300">การจัดส่ง &amp; คืนสินค้า</a>
               <a href="https://irisnatures.com/privacy-policy-iris/" target="_blank" rel="noopener noreferrer" className="text-emerald-300 font-bold hover:underline">⚖️ นโยบาย PDPA</a>
+              <LanguageToggle compact />
             </div>
           </div>
         </div>
@@ -3012,6 +3464,16 @@ export default function CustomerApp() {
                   👑 สมาชิก Iris? <span className="font-normal opacity-90">กรอกเบอร์รับส่วนลด VIP</span>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <LanguageToggle compact />
+                  <button
+                    type="button"
+                    onClick={() => setIsLocationModalOpen(true)}
+                    className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-emerald-300"
+                    aria-label="แผนที่และนำทางมาร้าน"
+                    title="แผนที่ & การเดินทางมาร้าน"
+                  >
+                    <MapPin size={16} />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowChat(true)}
@@ -3061,6 +3523,16 @@ export default function CustomerApp() {
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <LanguageToggle compact />
+                  <button
+                    type="button"
+                    onClick={() => setIsLocationModalOpen(true)}
+                    className="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-emerald-300"
+                    aria-label="แผนที่และนำทางมาร้าน"
+                    title="แผนที่ & การเดินทางมาร้าน"
+                  >
+                    <MapPin size={16} />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowChat(true)}
@@ -3103,6 +3575,16 @@ export default function CustomerApp() {
         {/* 🔔 ปุ่มแชท + กระดิ่งแจ้งเตือนลอยมุมขวาบน (เฉพาะโหมดมือถือ < 1024px) */}
         {!isEmbeddedWebMode && (
           <div className="lg:hidden fixed top-3 right-3 z-40 flex items-center gap-2">
+            <LanguageToggle compact className="bg-[#090e2c]/90 shadow-lg backdrop-blur-md" />
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              className="relative w-10 h-10 rounded-full bg-[#090e2c]/90 hover:bg-[#16215a] text-emerald-300 border border-emerald-400/50 shadow-lg backdrop-blur-md flex items-center justify-center transition-transform active:scale-95"
+              aria-label="แผนที่และนำทางมาร้าน"
+              title="แผนที่ & การเดินทางมาร้าน"
+            >
+              <MapPin size={18} />
+            </button>
             <button
               type="button"
               onClick={() => setShowChat(true)}
@@ -3272,6 +3754,7 @@ export default function CustomerApp() {
               <ReviewArticleSection
                 dbReviews={dbCustomerReviews}
                 dbArticles={dbArticles}
+                onOpenWriteReview={() => setIsWriteReviewModalOpen(true)}
                 onSelectItem={(selectedItem) =>
                   setReviewArticleModal({
                     open: true,
@@ -3288,6 +3771,47 @@ export default function CustomerApp() {
                 }
               />
 
+              {(() => {
+                const isPhoneVerified = Boolean(
+                  !customerData?.isGuest &&
+                  customerData?.phoneVerified !== false &&
+                  (customerData?.cleanPhone || customerData?.phone || getFuzzyKey(customerData, 'เบอร์โทร'))
+                );
+                if (!isPhoneVerified) {
+                  return (
+                    <div className="bg-gradient-to-br from-[#090e2c] via-[#14235e] to-[#0f1b4c] text-white rounded-[26px] p-6 shadow-xl border border-amber-400/40 text-center space-y-3.5 relative overflow-hidden">
+                      <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-300/50 flex items-center justify-center text-amber-300 shadow-inner">
+                        <Lock size={26} />
+                      </div>
+                      <div className="space-y-1">
+                        <h2 className="text-base font-black text-amber-300">
+                          ยืนยันเบอร์โทรเพื่อดูคอร์สของคุณ
+                        </h2>
+                        <p className="text-xs text-slate-200 leading-relaxed max-w-xs mx-auto">
+                          เพื่อความปลอดภัยของข้อมูลส่วนตัวตามกฎหมาย PDPA กรุณายืนยันเบอร์โทรศัพท์ด้วยรหัส OTP 6 หลัก เพื่อเชื่อมต่อคอร์สคงเหลือ ประวัติการใช้บริการ และสิทธิ์สมาชิก VIP เดิมของคุณ
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWebPhoneError('');
+                          setWebAuthMode('login');
+                          setWebOtpStep('phone');
+                          setShowWebPhoneModal(true);
+                        }}
+                        className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-[#090e2c] font-black text-sm shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <ShieldCheck size={18} />
+                        <span>ยืนยันเบอร์โทรด้วย OTP</span>
+                      </button>
+                      <p className="text-[11px] text-slate-300">
+                        คุณยังสามารถช้อปสินค้า จองคิวใหม่ เก็บคูปอง และดูไพ่ยิปซี AI ได้ตามปกติค่ะ
+                      </p>
+                    </div>
+                  );
+                }
+                return (
+              <>
               <div className="flex justify-between items-center mb-3">
                 <h2 className="text-sm font-black text-gray-800 flex items-center"><Ticket size={18} className="mr-2 text-teal-600"/> คอร์สที่ใช้งานได้ ({activeCourses.length})</h2>
                 <button
@@ -3394,6 +3918,9 @@ export default function CustomerApp() {
                   <p className="text-[11px] text-gray-500 leading-relaxed px-6">ดูเหมือนว่าคุณจะใช้คอร์สครบหมดแล้ว<br/>สอบถามโปรโมชั่นใหม่ๆ ได้ที่เคาน์เตอร์</p>
                 </div>
               )}
+              </>
+                );
+              })()}
             </div>
           )}
 
@@ -3413,6 +3940,7 @@ export default function CustomerApp() {
                 customerData={customerData}
                 handleCollectCoupon={handleCollectCoupon}
                 MOCK_COUPONS={systemCoupons}
+                onOpenLocation={() => setIsLocationModalOpen(true)}
                 onNavigateToCategory={(catId, tabId = 'courses') => {
                   if (catId === 'facial') {
                     openFacialTreatmentModal();
@@ -3493,6 +4021,7 @@ export default function CustomerApp() {
                 onShowCourseQR={(course) => setShowQR(course)}
                 dbOrders={dbOrders}
                 dbHistories={dbHistories}
+                pointsEnabled={featureFlags.points !== false}
              />
           )}
 
@@ -3561,6 +4090,7 @@ export default function CustomerApp() {
                 showToast={showToast}
                 handleRequestVIPUpgrade={() => setIsVipRegistrationOpen(true)}
                 onOpenTarot={() => setShowTarotModal(true)}
+                pointsEnabled={featureFlags.points !== false}
              />
           )}
 
@@ -3915,7 +4445,7 @@ export default function CustomerApp() {
               <p className="text-slate-400 pt-1">
                 <strong>ที่อยู่:</strong> 1/51 หมู่6 ถ.ทวีราษฎร์ภักดี ต.บ่อผุด อ.เกาะสมุย จ.สุราษฎร์ธานี 84320<br />
                 <strong>โทร:</strong> 081-509-3284 &nbsp;|&nbsp; <strong>LINE OA:</strong> @mfm3842n<br />
-                <strong>อีเมล (DPO):</strong> siancom52@gmail.com &nbsp;|&nbsp; <strong>เวลาทำการ:</strong> เปิดบริการทุกวัน 10:00 – 20:00 น.
+                <strong>อีเมล (DPO):</strong> siancom52@gmail.com &nbsp;|&nbsp; <strong>เวลาทำการ:</strong> เปิดบริการ 11:00 – 21:00 น. (ปิดทุกวันอังคาร)
               </p>
             </div>
             <div className="space-y-1.5">
@@ -5649,11 +6179,33 @@ export default function CustomerApp() {
             dbCustomersRaw={dbCustomersRaw}
             allFutureBookings={allFutureBookings}
             onRequireMemberOtp={handleRequireMemberOtp}
+            onOpenPhoneVerify={() => {
+              setIsBookingModalOpen(false);
+              setWebPhoneError('');
+              setWebAuthMode('login');
+              setWebOtpStep('phone');
+              setShowWebPhoneModal(true);
+            }}
+            onOpenLocation={() => setIsLocationModalOpen(true)}
             onOpenRegistration={() => setIsVipRegistrationOpen(true)}
             onOpenLogin={() => { setIsBookingModalOpen(false); setAppState('login'); }}
         />
 
         {/* --- REVIEW & ARTICLE MODAL --- */}
+        <ShopLocationModal
+          isOpen={isLocationModalOpen}
+          onClose={() => setIsLocationModalOpen(false)}
+          onOpenWriteReview={() => setIsWriteReviewModalOpen(true)}
+        />
+
+        <WriteReviewModal
+          isOpen={isWriteReviewModalOpen}
+          onClose={() => setIsWriteReviewModalOpen(false)}
+          customerData={customerData}
+          getAppCollection={getAppCollection}
+          showToast={showToast}
+        />
+
         <ReviewArticleModal
           isOpen={reviewArticleModal.open}
           onClose={() => setReviewArticleModal((prev) => ({ ...prev, open: false }))}
@@ -5806,9 +6358,24 @@ export default function CustomerApp() {
                 </form>
               ) : webOtpStep === 'phone' ? (
                 <form onSubmit={handleWebPhoneLogin} className="space-y-4">
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    กรอกเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับ Iris Clinic ระบบจะส่งรหัส <strong>OTP 6 หลัก</strong> เพื่อยืนยันตัวตนก่อนแสดงข้อมูลคอร์สและสิทธิ์ VIP ค่ะ
-                  </p>
+                  {!customerData?.isGuest && customerData?.phoneVerified === false ? (
+                    <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-teal-50 border border-amber-200/80 p-3.5 space-y-1.5">
+                      <div className="text-xs font-black text-[#090e2c] flex items-center gap-1.5">
+                        <Sparkles size={14} className="text-amber-500 shrink-0" />
+                        <span>ยืนยันเบอร์โทรเพื่อรับสิทธิ์สมาชิกครบทุกอย่าง!</span>
+                      </div>
+                      <ul className="text-[11px] text-slate-700 space-y-1 pl-1">
+                        <li>🎫 ดูคอร์สคงเหลือและประวัติการรับบริการทั้งหมด</li>
+                        <li>⭐ เชื่อมต่อสิทธิ์สมาชิก VIP และส่วนลดสูงสุด 25%</li>
+                        <li>🔔 รับแจ้งเตือนนัดหมายและเลขพัสดุอัตโนมัติ</li>
+                        <li>🎁 ใช้คูปองส่วนลดและชวนเพื่อนรับโบนัสพิเศษ</li>
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      กรอกเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับ Iris Clinic ระบบจะส่งรหัส <strong>OTP 6 หลัก</strong> เพื่อยืนยันตัวตนก่อนแสดงข้อมูลคอร์สและสิทธิ์ VIP ค่ะ
+                    </p>
+                  )}
                   <div>
                     <input
                       type="tel"
@@ -5852,6 +6419,47 @@ export default function CustomerApp() {
                     >
                       {webOtpSending ? 'กำลังส่ง SMS...' : 'ส่งรหัส OTP'}
                     </button>
+                  </div>
+
+                  {/* 🌐 Social Sign-In: Google (Gmail) & Apple */}
+                  <div className="pt-2 space-y-2.5">
+                    <div className="relative flex items-center justify-center">
+                      <div className="border-t border-slate-200 w-full" />
+                      <span className="bg-white px-2.5 text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                        หรือเข้าสู่ระบบด่วนด้วย
+                      </span>
+                      <div className="border-t border-slate-200 w-full" />
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <button
+                        type="button"
+                        disabled={Boolean(socialAuthLoading)}
+                        onClick={() => handleSocialSignIn('google')}
+                        className="w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-800 text-xs font-black flex items-center justify-center gap-2.5 shadow-2xs active:scale-[0.99] transition-all disabled:opacity-60 cursor-pointer"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+                          <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+                          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                        </svg>
+                        <span>{socialAuthLoading === 'google' ? 'กำลังเชื่อมต่อ Google...' : 'ดำเนินการต่อด้วย Google (Gmail)'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(socialAuthLoading)}
+                        onClick={() => handleSocialSignIn('apple')}
+                        className="w-full py-2.5 px-4 rounded-2xl bg-slate-950 hover:bg-black text-white text-xs font-black flex items-center justify-center gap-2.5 shadow-sm active:scale-[0.99] transition-all disabled:opacity-60 cursor-pointer"
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/>
+                        </svg>
+                        <span>{socialAuthLoading === 'apple' ? 'กำลังเชื่อมต่อ Apple...' : 'ดำเนินการต่อด้วย Apple'}</span>
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-400 text-center leading-snug">
+                      ช้อปและจองคิวได้ทันที • ยืนยันเบอร์โทรภายหลังเพื่อดูคอร์สเดิมของคุณ
+                    </p>
                   </div>
                 </form>
               ) : (

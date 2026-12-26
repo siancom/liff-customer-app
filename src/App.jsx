@@ -92,6 +92,9 @@ import SamuiWeatherModal from './components/modals/SamuiWeatherModal';
 import IrisTvVideoModal from './components/modals/IrisTvVideoModal';
 import DailyGlowCheckInModal from './components/modals/DailyGlowCheckInModal';
 import SamuiQuickHubModal from './components/modals/SamuiQuickHubModal';
+import DailyLuckyColorModal from './components/modals/DailyLuckyColorModal';
+import DailyMysteryDealModal from './components/modals/DailyMysteryDealModal';
+import GlowDiaryModal from './components/modals/GlowDiaryModal';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -483,6 +486,9 @@ export default function CustomerApp() {
   const [showTvModal, setShowTvModal] = useState(false);
   const [showDailyGlowModal, setShowDailyGlowModal] = useState(false);
   const [showSamuiHubModal, setShowSamuiHubModal] = useState(false);
+  const [showLuckyColorModal, setShowLuckyColorModal] = useState(false);
+  const [showMysteryDealModal, setShowMysteryDealModal] = useState(false);
+  const [showGlowDiaryModal, setShowGlowDiaryModal] = useState(false);
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4213,6 +4219,9 @@ export default function CustomerApp() {
                 onOpenTvVideo={() => setShowTvModal(true)}
                 onOpenDailyGlow={() => setShowDailyGlowModal(true)}
                 onOpenSamuiHub={() => setShowSamuiHubModal(true)}
+                onOpenLuckyColor={() => setShowLuckyColorModal(true)}
+                onOpenMysteryDeal={() => setShowMysteryDealModal(true)}
+                onOpenGlowDiary={() => setShowGlowDiaryModal(true)}
                 pointsEnabled={featureFlags.points !== false}
              />
           )}
@@ -4264,6 +4273,28 @@ export default function CustomerApp() {
           <SamuiQuickHubModal
             isOpen={showSamuiHubModal}
             onClose={() => setShowSamuiHubModal(false)}
+          />
+
+          <DailyLuckyColorModal
+            isOpen={showLuckyColorModal}
+            onClose={() => setShowLuckyColorModal(false)}
+            onGoToBooking={() => setActiveNav('booking')}
+          />
+
+          <DailyMysteryDealModal
+            isOpen={showMysteryDealModal}
+            onClose={() => setShowMysteryDealModal(false)}
+            customerData={customerData}
+            showToast={showToast}
+            onNavigateShop={() => setActiveNav('shop')}
+            onGoToBooking={() => setActiveNav('booking')}
+          />
+
+          <GlowDiaryModal
+            isOpen={showGlowDiaryModal}
+            onClose={() => setShowGlowDiaryModal(false)}
+            customerData={customerData}
+            showToast={showToast}
           />
 
           {activeNav === 'profile' && (

@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, pointsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, pointsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -401,6 +401,84 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
           <span className="bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
             เช็กอิน ✨
+          </span>
+        </div>
+      )}
+
+      {/* 🎁 แบนเนอร์กล่องสุ่มดีลลับรายวัน (Daily Mystery Deal) */}
+      {onOpenMysteryDeal && (
+        <div
+          onClick={onOpenMysteryDeal}
+          className="bg-gradient-to-r from-[#fdf4ff] via-[#fff1f2] to-[#fffbeb] border border-fuchsia-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-fuchsia-500 via-pink-500 to-amber-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              🎁
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-fuchsia-900 flex items-center gap-1.5">
+                <span>กล่องสุ่มดีลลับประจำวัน</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-700 font-black">วันละ 1 ครั้ง</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                เปิดกล่องลุ้นส่วนลด ฿30–฿100 หรือฟรีมาส์กหน้าใส ใช้ได้ใน 24 ชม.
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            เปิดกล่อง 🎉
+          </span>
+        </div>
+      )}
+
+      {/* 👕 แบนเนอร์สีเสื้อมงคล & ฤกษ์สวยประจำวัน */}
+      {onOpenLuckyColor && (
+        <div
+          onClick={onOpenLuckyColor}
+          className="bg-gradient-to-r from-[#f5f3ff] via-[#fdf4ff] to-[#fff7ed] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-500 to-pink-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              👕
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+                <span>สีเสื้อมงคล &amp; ฤกษ์สวยประจำวัน</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-black">อัปเดตทุกวัน</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                สีมงคลการงาน-การเงิน-เสน่ห์ • สีกาลกิณี • สีลิป/สีเล็บเสริมดวง
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-violet-500 to-pink-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            ดูสีวันนี้ 🎨
+          </span>
+        </div>
+      )}
+
+      {/* 📸 แบนเนอร์ไดอารี่ผิวใส 30 วัน (Before - After ส่วนตัว) */}
+      {onOpenGlowDiary && (
+        <div
+          onClick={onOpenGlowDiary}
+          className="bg-gradient-to-r from-[#f0fdfa] via-[#f0fdf4] to-[#fff1f2] border border-teal-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 via-emerald-500 to-pink-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              📸
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-teal-900 flex items-center gap-1.5">
+                <span>ไดอารี่ผิวใส 30 วัน (Glow Diary)</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-700 font-black">ส่วนตัว</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                เก็บภาพผิวหน้าส่วนตัว + เลื่อนแถบเทียบ Before–After ดูความใสเอง
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            บันทึกผิว 📷
           </span>
         </div>
       )}

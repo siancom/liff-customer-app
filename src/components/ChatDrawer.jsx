@@ -13,7 +13,9 @@ import {
   MapPin,
   Star,
   ExternalLink,
+  Smile,
 } from 'lucide-react';
+import { IRIS_STICKERS, STICKER_CATEGORIES, getStickerById } from '../data/irisStickers';
 import {
   addDoc,
   collection,
@@ -63,6 +65,8 @@ export default function ChatDrawer({
   const [sending, setSending] = useState(false);
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showOrderPicker, setShowOrderPicker] = useState(false);
+  const [showStickerPicker, setShowStickerPicker] = useState(false);
+  const [stickerCategory, setStickerCategory] = useState('all');
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
   const lastMsgCountRef = useRef(0);
@@ -131,6 +135,8 @@ export default function ChatDrawer({
         ? `🛍️ สอบถามสินค้า: ${card?.name || ''}`
         : type === 'order'
         ? `📦 สอบถามออเดอร์: ${card?.orderNo || ''}`
+        : type === 'sticker'
+        ? `${card?.emoji || '✨'} สติกเกอร์: ${card?.label || ''}`
         : text;
 
     await setDoc(
@@ -300,6 +306,29 @@ export default function ChatDrawer({
 
           {messages.map((m) => {
             const isMe = m.sender === 'customer';
+            const stickerObj = m.type === 'sticker' ? (m.card || getStickerById(m.stickerId)) : null;
+            if (m.type === 'sticker' && stickerObj) {
+              return (
+                <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
+                  {!isMe && (
+                    <span className="text-[10px] font-bold text-slate-500 mb-0.5 ml-1">
+                      ✨ {m.senderName || 'เจ้าหน้าที่ IRIS'}
+                    </span>
+                  )}
+                  <div
+                    className={`w-36 rounded-3xl p-3.5 text-center text-white shadow-md border-2 bg-gradient-to-br ${stickerObj.gradient || 'from-teal-500 to-emerald-600'} ${stickerObj.ring || 'border-white/40'} relative overflow-hidden`}
+                  >
+                    <span className="absolute top-1.5 right-2 text-sm opacity-90">{stickerObj.accent || '✨'}</span>
+                    <div className="text-4xl leading-none drop-shadow-sm mb-1.5">{stickerObj.emoji || '✨'}</div>
+                    <div className="text-xs font-black leading-tight drop-shadow-xs">{stickerObj.label}</div>
+                    {stickerObj.sub && (
+                      <div className="text-[9.5px] text-white/90 font-semibold mt-0.5 truncate">{stickerObj.sub}</div>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-slate-400 mt-1 px-1">{formatTime(m.createdAtIso)}</span>
+                </div>
+              );
+            }
             return (
               <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                 {!isMe && (
@@ -475,6 +504,61 @@ export default function ChatDrawer({
           </div>
         )}
 
+        {/* Sticker Picker Drawer (20 Custom IRIS Stickers) */}
+        {showStickerPicker && (
+          <div className="bg-white border-t border-slate-200 p-2.5 max-h-60 overflow-y-auto shrink-0 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {STICKER_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setStickerCategory(cat.id)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
+                      stickerCategory === cat.id
+                        ? 'bg-[#0f1b4c] text-amber-300'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => setShowStickerPicker(false)} className="text-slate-400 text-xs font-bold shrink-0">
+                ปิด
+              </button>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {IRIS_STICKERS.filter((s) => stickerCategory === 'all' || s.category === stickerCategory).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={async () => {
+                    setShowStickerPicker(false);
+                    await sendPayload({
+                      type: 'sticker',
+                      text: `${s.emoji} ${s.label}`,
+                      card: {
+                        id: s.id,
+                        emoji: s.emoji,
+                        accent: s.accent,
+                        label: s.label,
+                        sub: s.sub,
+                        gradient: s.gradient,
+                        ring: s.ring,
+                      },
+                    });
+                  }}
+                  className={`rounded-2xl p-2 text-center text-white bg-gradient-to-br ${s.gradient} shadow-xs active:scale-95 transition-all cursor-pointer`}
+                >
+                  <div className="text-2xl leading-none mb-1">{s.emoji}</div>
+                  <div className="text-[9.5px] font-black leading-tight line-clamp-1">{s.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Input Composer */}
         <form onSubmit={handleSendText} className="bg-white border-t border-slate-200 px-2.5 py-2.5 pb-safe flex items-center gap-1.5 shrink-0">
           <input
@@ -495,13 +579,29 @@ export default function ChatDrawer({
           </button>
           <button
             type="button"
-            onClick={() => setShowOrderPicker((v) => !v)}
+            onClick={() => {
+              setShowStickerPicker(false);
+              setShowOrderPicker((v) => !v);
+            }}
             className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
               showOrderPicker ? 'bg-orange-500 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
             }`}
             title="ส่งการ์ดคำสั่งซื้อ"
           >
             <Package size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowOrderPicker(false);
+              setShowStickerPicker((v) => !v);
+            }}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              showStickerPicker ? 'bg-amber-400 text-[#090e2c]' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+            }`}
+            title="ส่งสติกเกอร์ IRIS (20 แบบ)"
+          >
+            <Smile size={17} />
           </button>
           <input
             type="text"

@@ -199,29 +199,29 @@ export default function TarotReadingModal({
 
   return (
     <div
-      className="fixed inset-0 z-[120] bg-slate-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
+      className="fixed inset-0 z-[120] bg-slate-900/45 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg max-h-[94vh] bg-gradient-to-b from-[#090e2c] via-[#111948] to-[#0b1030] text-white rounded-t-[32px] sm:rounded-[32px] border border-amber-400/30 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-8 sm:zoom-in-95"
+        className="w-full sm:max-w-lg max-h-[94vh] bg-gradient-to-b from-[#fff9fc] via-[#f7f3ff] to-[#eefaf7] text-slate-800 rounded-t-[32px] sm:rounded-[32px] border border-purple-200/80 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-8 sm:zoom-in-95"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Royal Header */}
-        <div className="px-5 py-4 border-b border-amber-400/20 flex items-center justify-between shrink-0 bg-[#090e2c]/90">
+        {/* Top Modern Pastel Header */}
+        <div className="px-5 py-4 border-b border-purple-100 flex items-center justify-between shrink-0 bg-white/85 backdrop-blur-sm">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-600 text-[#090e2c] flex items-center justify-center shadow-lg shadow-amber-500/20">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-400 via-fuchsia-500 to-purple-500 text-white flex items-center justify-center shadow-md shadow-purple-200">
               <Sparkles size={20} />
             </div>
             <div>
-              <h2 className="text-base font-black text-amber-200 leading-tight flex items-center gap-1.5">
-                ไพ่ยิปซีเสริมออร่า IRIS
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 font-bold">
-                  AI Tarot
+              <h2 className="text-base font-black text-slate-900 leading-tight flex items-center gap-1.5">
+                {mode === 'lottery' ? 'ตรวจผลสลากกินแบ่งฯ' : 'ไพ่ยิปซีเสริมออร่า IRIS'}
+                <span className="text-[9px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-black">
+                  {mode === 'lottery' ? 'GLO Official' : 'AI Tarot'}
                 </span>
               </h2>
-              <p className="text-[11px] text-indigo-200/80">
+              <p className="text-[11px] text-slate-500">
                 {mode === 'lottery'
-                  ? 'ตรวจผลสลากกินแบ่งรัฐบาลอ้างอิงจากสำนักงานสลากฯ (glo.or.th)'
+                  ? 'สแกนบาร์โค้ด 2D หรือกรอกเลข 6 หลัก ตรวจผลจากกองสลาก'
                   : 'ตั้งจิตอธิษฐานแล้วเลือกไพ่ที่ดึงดูดใจคุณมากที่สุด'}
               </p>
             </div>
@@ -229,7 +229,7 @@ export default function TarotReadingModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer"
+            className="w-9 h-9 rounded-full bg-purple-50 hover:bg-purple-100 flex items-center justify-center text-slate-600 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -237,14 +237,14 @@ export default function TarotReadingModal({
 
         {/* Mode Switcher */}
         <div className="px-5 pt-3.5 pb-2 shrink-0">
-          <div className="grid grid-cols-3 gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+          <div className="grid grid-cols-3 gap-1.5 bg-white/90 p-1.5 rounded-2xl border border-purple-100 shadow-2xs">
             <button
               type="button"
               onClick={() => handleSelectMode('daily')}
               className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
                 mode === 'daily'
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090e2c] shadow-md'
-                  : 'text-indigo-200 hover:text-white'
+                  ? 'bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-purple-50'
               }`}
             >
               🔮 ไพ่ 1 ใบ
@@ -254,8 +254,8 @@ export default function TarotReadingModal({
               onClick={() => handleSelectMode('three')}
               className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                 mode === 'three'
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090e2c] shadow-md'
-                  : 'text-indigo-200 hover:text-white'
+                  ? 'bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-purple-50'
               }`}
             >
               {isGuest && <Lock size={11} />}
@@ -266,8 +266,8 @@ export default function TarotReadingModal({
               onClick={() => handleSelectMode('lottery')}
               className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
                 mode === 'lottery'
-                  ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090e2c] shadow-md'
-                  : 'text-indigo-200 hover:text-white'
+                  ? 'bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-purple-50'
               }`}
             >
               🎫 ตรวจสลากฯ
@@ -289,12 +289,12 @@ export default function TarotReadingModal({
           {phase === 'pick' && (
             <>
               {isGuest && guestUsedTrial ? (
-                <div className="bg-gradient-to-br from-amber-500/20 to-purple-500/20 border border-amber-400/40 rounded-3xl p-6 text-center space-y-3 my-4">
+                <div className="bg-gradient-to-br from-rose-50 via-purple-50 to-amber-50 border border-purple-200 rounded-3xl p-6 text-center space-y-3 my-4 shadow-sm">
                   <div className="text-4xl">🎁</div>
-                  <h3 className="text-base font-black text-amber-200">
+                  <h3 className="text-base font-black text-purple-900">
                     ปลดล็อกเปิดไพ่ยิปซี AI ไม่จำกัด!
                   </h3>
-                  <p className="text-xs text-indigo-100/90 leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     คุณใช้สิทธิ์ทดลองเปิดไพ่สำหรับแขกครบ 1 ครั้งแล้ว<br />
                     สมัครสมาชิก IRIS ฟรีวันนี้ เพื่อเปิดไพ่ประจำวัน + ถามเจาะลึก 3 ใบ พร้อมรับคูปองส่วนลดและสิทธิพิเศษมากมาย!
                   </p>
@@ -305,7 +305,7 @@ export default function TarotReadingModal({
                         onClose();
                         onOpenRegister();
                       }}
-                      className="w-full py-3.5 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-[#090e2c] font-black text-sm rounded-2xl shadow-lg active:scale-95 transition-all cursor-pointer"
+                      className="w-full py-3.5 bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 text-white font-black text-sm rounded-2xl shadow-lg active:scale-95 transition-all cursor-pointer"
                     >
                       ✨ สมัครสมาชิกฟรี (รับสิทธิ์เลย)
                     </button>
@@ -315,7 +315,7 @@ export default function TarotReadingModal({
                 <>
                   {/* Question input (optional) */}
                   <div className="space-y-2">
-                    <label className="block text-[11px] font-bold text-amber-200/90">
+                    <label className="block text-[11px] font-black text-purple-800">
                       คำถามที่อยากให้แม่หมอไอริส AI ช่วยดู (ไม่บังคับ)
                     </label>
                     <input
@@ -323,7 +323,7 @@ export default function TarotReadingModal({
                       value={question}
                       onChange={(e) => setQuestion(e.target.value)}
                       placeholder="เช่น เดือนนี้จะมีโชคลาภหรือข่าวดีเรื่องงานไหม?"
-                      className="w-full bg-white/10 border border-amber-300/25 rounded-2xl px-3.5 py-2.5 text-xs text-white placeholder-indigo-200/50 focus:outline-none focus:border-amber-400"
+                      className="w-full bg-white border border-purple-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:outline-none focus:border-purple-400"
                     />
                     <div className="flex gap-1.5 overflow-x-auto pb-1 hide-scrollbar">
                       {QUICK_QUESTIONS.map((q, i) => (
@@ -331,7 +331,7 @@ export default function TarotReadingModal({
                           key={i}
                           type="button"
                           onClick={() => setQuestion(q)}
-                          className="shrink-0 px-2.5 py-1 rounded-full bg-white/10 hover:bg-amber-400/20 border border-white/10 text-[10px] text-indigo-100 cursor-pointer transition-colors"
+                          className="shrink-0 px-3 py-1.5 rounded-full bg-white hover:bg-purple-50 border border-purple-200/80 text-[10px] font-bold text-purple-700 cursor-pointer transition-colors shadow-2xs"
                         >
                           {q}
                         </button>
@@ -341,7 +341,7 @@ export default function TarotReadingModal({
 
                   {/* Instruction, Reversed Toggle & Circular Wheel Controls */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="text-xs font-black text-amber-300">
+                    <span className="text-xs font-black text-purple-800">
                       แตะเลือกไพ่จากวงกลม {pickedIndices.length} / {requiredPicks} ใบ
                     </span>
                     <div className="flex items-center gap-2">
@@ -352,8 +352,8 @@ export default function TarotReadingModal({
                         }}
                         className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-all cursor-pointer ${
                           allowReversed
-                            ? 'bg-purple-500/25 border-purple-300/60 text-purple-100'
-                            : 'bg-white/5 border-white/15 text-indigo-300'
+                            ? 'bg-purple-100 border-purple-300 text-purple-800'
+                            : 'bg-white border-slate-200 text-slate-500'
                         }`}
                         title="เปิด/ปิดการสุ่มไพ่กลับหัว (Reversed)"
                       >
@@ -362,27 +362,27 @@ export default function TarotReadingModal({
                       <button
                         type="button"
                         onClick={() => handleReset(mode)}
-                        className="text-[11px] font-bold text-indigo-200 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
                       >
                         <RefreshCw size={12} className={isShuffling ? 'animate-spin' : ''} /> สับไพ่
                       </button>
                     </div>
                   </div>
 
-                  {/* 🔮 360° REALISTIC CIRCULAR TAROT WHEEL (22 Major Arcana Cards) */}
+                  {/* 🔮 360° REALISTIC CIRCULAR TAROT WHEEL (Pastel Luxury Theme) */}
                   <div className="relative flex flex-col items-center justify-center py-2 select-none">
                     <div className="relative w-[310px] h-[310px] sm:w-[330px] sm:h-[330px] flex items-center justify-center">
-                      {/* Mystical outer glow ring */}
-                      <div className="absolute inset-5 rounded-full border border-amber-400/25 bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.12)_0%,rgba(15,23,66,0.35)_55%,transparent_75%)] pointer-events-none" />
-                      <div className="absolute inset-16 rounded-full border border-dashed border-amber-300/25 pointer-events-none" />
+                      {/* Pastel aura ring */}
+                      <div className="absolute inset-5 rounded-full border border-purple-200 bg-[radial-gradient(circle_at_center,rgba(244,114,182,0.16)_0%,rgba(167,139,250,0.14)_55%,transparent_75%)] pointer-events-none" />
+                      <div className="absolute inset-16 rounded-full border border-dashed border-purple-300/70 pointer-events-none" />
 
                       {/* Center Medallion */}
-                      <div className="relative z-10 w-24 h-24 rounded-full bg-gradient-to-b from-[#16215c] to-[#090e2c] border-2 border-amber-400/60 shadow-xl shadow-amber-500/15 flex flex-col items-center justify-center text-center px-2 pointer-events-none">
-                        <span className="text-lg">🌙</span>
-                        <span className="text-[10px] font-black text-amber-200 leading-tight mt-0.5">
+                      <div className="relative z-10 w-24 h-24 rounded-full bg-gradient-to-b from-white to-purple-50 border-2 border-purple-300 shadow-lg shadow-purple-200/70 flex flex-col items-center justify-center text-center px-2 pointer-events-none">
+                        <span className="text-lg">🌸</span>
+                        <span className="text-[10px] font-black text-purple-900 leading-tight mt-0.5">
                           ตั้งจิตอธิษฐาน
                         </span>
-                        <span className="text-[9px] text-indigo-200/80">
+                        <span className="text-[9px] font-bold text-rose-500">
                           เลือก {requiredPicks - pickedIndices.length} ใบ
                         </span>
                       </div>
@@ -416,8 +416,8 @@ export default function TarotReadingModal({
                               }}
                               className={`rounded-lg border transition-all duration-300 cursor-pointer overflow-hidden shadow-md ${
                                 isPicked
-                                  ? 'border-amber-300 ring-2 ring-amber-300 shadow-amber-400/50 bg-amber-100'
-                                  : 'border-amber-400/55 bg-gradient-to-b from-[#1a286e] via-[#10194a] to-[#090e2c] hover:border-amber-200 hover:brightness-125'
+                                  ? 'border-rose-400 ring-2 ring-rose-300 shadow-rose-300/60 bg-white'
+                                  : 'border-purple-300 bg-gradient-to-b from-violet-400 via-purple-400 to-fuchsia-400 hover:border-rose-300 hover:brightness-110'
                               }`}
                             >
                               {isPicked ? (
@@ -427,15 +427,15 @@ export default function TarotReadingModal({
                                     alt={card.name}
                                     className={`w-full h-full object-cover ${card.isReversed ? 'rotate-180' : ''}`}
                                   />
-                                  <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-amber-300 text-xs font-black">
+                                  <span className="absolute inset-0 flex items-center justify-center bg-purple-900/35 text-white text-xs font-black">
                                     {pickedOrder + 1}
                                   </span>
                                 </div>
                               ) : (
                                 <div className="w-full h-full p-0.5 flex items-center justify-center">
-                                  <div className="w-full h-full rounded-[5px] border border-amber-300/40 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_center,rgba(251,191,36,0.22),transparent_70%)]">
-                                    <span className="text-amber-300 text-[11px] leading-none">✦</span>
-                                    <span className="text-[6px] font-black tracking-widest text-amber-200/80 mt-0.5">IRIS</span>
+                                  <div className="w-full h-full rounded-[5px] border border-white/60 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.3),transparent_70%)]">
+                                    <span className="text-amber-100 text-[11px] leading-none">✦</span>
+                                    <span className="text-[6px] font-black tracking-widest text-white/95 mt-0.5">IRIS</span>
                                   </div>
                                 </div>
                               )}
@@ -450,14 +450,14 @@ export default function TarotReadingModal({
                       <button
                         type="button"
                         onClick={() => setWheelRotation((r) => r - 45)}
-                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 text-[11px] font-bold text-amber-200 flex items-center gap-1 cursor-pointer active:scale-95 transition-all"
+                        className="px-3.5 py-1.5 rounded-full bg-white hover:bg-purple-50 border border-purple-200 text-[11px] font-bold text-purple-700 flex items-center gap-1 cursor-pointer active:scale-95 transition-all shadow-2xs"
                       >
                         <RotateCcw size={12} /> หมุนซ้าย
                       </button>
                       <button
                         type="button"
                         onClick={() => setWheelRotation((r) => r + 45)}
-                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 text-[11px] font-bold text-amber-200 flex items-center gap-1 cursor-pointer active:scale-95 transition-all"
+                        className="px-3.5 py-1.5 rounded-full bg-white hover:bg-purple-50 border border-purple-200 text-[11px] font-bold text-purple-700 flex items-center gap-1 cursor-pointer active:scale-95 transition-all shadow-2xs"
                       >
                         หมุนขวา <RotateCw size={12} />
                       </button>
@@ -471,13 +471,13 @@ export default function TarotReadingModal({
           {/* PHASE 2: LOADING AI */}
           {phase === 'loading' && (
             <div className="py-14 text-center space-y-4">
-              <div className="w-20 h-20 mx-auto rounded-full bg-amber-400/15 border-2 border-amber-300/60 flex items-center justify-center animate-pulse shadow-lg shadow-amber-500/20">
-                <Wand2 size={32} className="text-amber-300 animate-bounce" />
+              <div className="w-20 h-20 mx-auto rounded-full bg-purple-100 border-2 border-purple-300 flex items-center justify-center animate-pulse shadow-lg shadow-purple-200">
+                <Wand2 size={32} className="text-purple-600 animate-bounce" />
               </div>
-              <h3 className="text-base font-black text-amber-200">
+              <h3 className="text-base font-black text-purple-900">
                 แม่หมอไอริส AI กำลังเปิดคำทำนายให้คุณ...
               </h3>
-              <p className="text-xs text-indigo-200/80">
+              <p className="text-xs text-slate-500">
                 กำลังอ่านพลังงานหน้าไพ่ {chosenCards.map((c) => c.name).join(' • ')}
               </p>
             </div>
@@ -486,23 +486,23 @@ export default function TarotReadingModal({
           {/* PHASE 3: RESULT */}
           {phase === 'result' && aiReading && (
             <div className="space-y-4 pb-4 animate-in fade-in">
-              {/* Revealed Real Rider-Waite Tarot Cards Row (with 180° Reversed support!) */}
+              {/* Revealed Real Rider-Waite Tarot Cards Row */}
               <div className={`grid ${chosenCards.length === 3 ? 'grid-cols-3' : 'grid-cols-1 max-w-[190px] mx-auto'} gap-2.5`}>
                 {chosenCards.map((card, idx) => (
                   <div
                     key={idx}
-                    className={`rounded-2xl border-2 p-2 text-center shadow-xl flex flex-col items-center ${
+                    className={`rounded-2xl border-2 p-2 text-center shadow-md flex flex-col items-center ${
                       card.isReversed
-                        ? 'border-purple-400/80 bg-gradient-to-b from-[#2b1754] via-[#171240] to-[#090e2c] shadow-purple-500/20'
-                        : 'border-amber-300 bg-gradient-to-b from-[#1e2b6e] via-[#121b4d] to-[#090e2c] shadow-amber-500/15'
+                        ? 'border-purple-300 bg-gradient-to-b from-purple-50 to-white'
+                        : 'border-rose-200 bg-gradient-to-b from-amber-50/70 to-white'
                     }`}
                   >
                     {chosenCards.length === 3 && (
-                      <div className="text-[9px] font-black text-amber-300 uppercase mb-1">
+                      <div className="text-[9px] font-black text-purple-700 uppercase mb-1">
                         {THREE_CARD_POSITIONS[idx]}
                       </div>
                     )}
-                    <div className="w-full aspect-[2/3.35] rounded-xl overflow-hidden border border-amber-300/60 bg-[#0b1030] shadow-inner mb-2">
+                    <div className="w-full aspect-[2/3.35] rounded-xl overflow-hidden border border-purple-200 bg-slate-100 shadow-inner mb-2">
                       <img
                         src={card.image}
                         alt={card.name}
@@ -514,74 +514,74 @@ export default function TarotReadingModal({
                     <span
                       className={`inline-flex items-center gap-0.5 text-[9px] font-black px-2 py-0.5 rounded-full mb-1 ${
                         card.isReversed
-                          ? 'bg-purple-500/30 text-purple-200 border border-purple-300/50'
-                          : 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
+                          ? 'bg-purple-100 text-purple-700'
+                          : 'bg-amber-100 text-amber-800'
                       }`}
                     >
                       {card.isReversed ? '🔄 กลับหัว (Reversed)' : '✨ หัวตั้ง (Upright)'}
                     </span>
-                    <div className="text-[11px] font-black text-white leading-tight">{card.name}</div>
-                    <div className="text-[9.5px] text-amber-200/90 mt-0.5 leading-snug line-clamp-2">{card.thaiName}</div>
+                    <div className="text-[11px] font-black text-slate-900 leading-tight">{card.name}</div>
+                    <div className="text-[9.5px] text-purple-700 mt-0.5 leading-snug line-clamp-2">{card.thaiName}</div>
                   </div>
                 ))}
               </div>
 
               {/* Headline & Overall */}
-              <div className="bg-white/10 border border-amber-300/30 rounded-2xl p-4 space-y-2">
-                <h3 className="text-sm font-black text-amber-300 leading-snug">
+              <div className="bg-white border border-purple-100 rounded-3xl p-4 space-y-2 shadow-2xs">
+                <h3 className="text-sm font-black text-purple-900 leading-snug">
                   {aiReading.headline}
                 </h3>
-                <p className="text-xs text-indigo-50/95 leading-relaxed">
+                <p className="text-xs text-slate-600 leading-relaxed">
                   {aiReading.overall}
                 </p>
               </div>
 
               {/* Lucky Badges */}
               <div className="grid grid-cols-2 gap-2">
-                <div className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-center">
-                  <div className="text-[10px] text-indigo-200">🎨 สีมงคลเสริมดวง</div>
-                  <div className="text-xs font-black text-amber-300 mt-0.5">{aiReading.luckyColor}</div>
+                <div className="bg-white border border-rose-100 rounded-2xl p-3 text-center shadow-2xs">
+                  <div className="text-[10px] font-bold text-slate-500">🎨 สีมงคลเสริมดวง</div>
+                  <div className="text-xs font-black text-rose-600 mt-0.5">{aiReading.luckyColor}</div>
                 </div>
-                <div className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-center">
-                  <div className="text-[10px] text-indigo-200">🔢 เลขมงคลนำโชค</div>
-                  <div className="text-xs font-black text-amber-300 mt-0.5">{aiReading.luckyNumber}</div>
+                <div className="bg-white border border-purple-100 rounded-2xl p-3 text-center shadow-2xs">
+                  <div className="text-[10px] font-bold text-slate-500">🔢 เลขมงคลนำโชค</div>
+                  <div className="text-xs font-black text-purple-700 mt-0.5">{aiReading.luckyNumber}</div>
                 </div>
               </div>
 
               {/* 4 Life & Beauty Aspects */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
-                  <div className="text-[11px] font-black text-sky-300 flex items-center gap-1.5 mb-1">
+                <div className="bg-sky-50/80 border border-sky-100 rounded-2xl p-3">
+                  <div className="text-[11px] font-black text-sky-700 flex items-center gap-1.5 mb-1">
                     <Briefcase size={13} /> การงาน
                   </div>
-                  <p className="text-[11px] text-indigo-100/90 leading-relaxed">{aiReading.work}</p>
+                  <p className="text-[11px] text-slate-700 leading-relaxed">{aiReading.work}</p>
                 </div>
-                <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
-                  <div className="text-[11px] font-black text-amber-300 flex items-center gap-1.5 mb-1">
+                <div className="bg-amber-50/80 border border-amber-100 rounded-2xl p-3">
+                  <div className="text-[11px] font-black text-amber-700 flex items-center gap-1.5 mb-1">
                     <Coins size={13} /> การเงิน &amp; โชคลาภ
                   </div>
-                  <p className="text-[11px] text-indigo-100/90 leading-relaxed">{aiReading.money}</p>
+                  <p className="text-[11px] text-slate-700 leading-relaxed">{aiReading.money}</p>
                 </div>
-                <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
-                  <div className="text-[11px] font-black text-pink-300 flex items-center gap-1.5 mb-1">
+                <div className="bg-pink-50/80 border border-pink-100 rounded-2xl p-3">
+                  <div className="text-[11px] font-black text-pink-700 flex items-center gap-1.5 mb-1">
                     <Heart size={13} /> ความรัก &amp; เสน่ห์
                   </div>
-                  <p className="text-[11px] text-indigo-100/90 leading-relaxed">{aiReading.love}</p>
+                  <p className="text-[11px] text-slate-700 leading-relaxed">{aiReading.love}</p>
                 </div>
-                <div className="bg-white/5 border border-amber-400/25 rounded-2xl p-3">
-                  <div className="text-[11px] font-black text-emerald-300 flex items-center gap-1.5 mb-1">
+                <div className="bg-emerald-50/80 border border-emerald-100 rounded-2xl p-3">
+                  <div className="text-[11px] font-black text-emerald-700 flex items-center gap-1.5 mb-1">
                     <Sun size={13} /> ออร่าผิว &amp; โหงวเฮ้ง
                   </div>
-                  <p className="text-[11px] text-indigo-100/90 leading-relaxed">{aiReading.beautyAura}</p>
+                  <p className="text-[11px] text-slate-700 leading-relaxed">{aiReading.beautyAura}</p>
                 </div>
               </div>
 
               {/* IRIS Beauty Soft-Sell Card */}
-              <div className="bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-amber-500/15 border border-emerald-400/35 rounded-2xl p-3.5 space-y-2">
-                <div className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
+              <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 border border-emerald-200 rounded-3xl p-4 space-y-2">
+                <div className="text-xs font-black text-emerald-800 flex items-center gap-1.5">
                   🌿 เคล็ดลับเสริมออร่าจาก IRIS Queen Nature
                 </div>
-                <p className="text-[11px] text-emerald-50/95 leading-relaxed">
+                <p className="text-[11px] text-emerald-900/80 leading-relaxed">
                   {aiReading.irisAdvice}
                 </p>
                 {onNavigateShop && !isGuest && (
@@ -591,7 +591,7 @@ export default function TarotReadingModal({
                       onClose();
                       onNavigateShop();
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-black text-amber-300 hover:text-amber-200 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-black text-teal-700 hover:text-teal-900 cursor-pointer"
                   >
                     <span>ดูคอร์ส &amp; ผลิตภัณฑ์เสริมออร่า</span>
                     <ChevronRight size={13} />
@@ -601,16 +601,16 @@ export default function TarotReadingModal({
 
               {/* Daily Affirmation */}
               {aiReading.affirmation && (
-                <div className="text-center px-3 py-2.5 rounded-xl bg-amber-400/10 border border-amber-300/20 text-[11px] italic text-amber-100">
+                <div className="text-center px-3.5 py-2.5 rounded-2xl bg-rose-50/80 border border-rose-100 text-[11px] italic text-rose-700 font-semibold">
                   “{aiReading.affirmation}”
                 </div>
               )}
 
               {/* Guest Signup Conversion Banner */}
               {isGuest && onOpenRegister && (
-                <div className="bg-gradient-to-r from-amber-400/25 to-purple-500/25 border border-amber-300/50 rounded-2xl p-3.5 text-center space-y-2">
-                  <div className="text-xs font-black text-amber-200 flex items-center justify-center gap-1.5">
-                    <Gift size={14} /> อยากเปิดไพ่เจาะลึก 3 ใบ + รับคูปองส่วนลดฟรีไหม?
+                <div className="bg-gradient-to-r from-rose-50 to-purple-50 border border-purple-200 rounded-2xl p-3.5 text-center space-y-2">
+                  <div className="text-xs font-black text-purple-900 flex items-center justify-center gap-1.5">
+                    <Gift size={14} className="text-rose-500" /> อยากเปิดไพ่เจาะลึก 3 ใบ + รับคูปองส่วนลดฟรีไหม?
                   </div>
                   <button
                     type="button"
@@ -618,7 +618,7 @@ export default function TarotReadingModal({
                       onClose();
                       onOpenRegister();
                     }}
-                    className="w-full py-2.5 bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090e2c] font-black text-xs rounded-xl shadow-md active:scale-95 transition-all cursor-pointer"
+                    className="w-full py-2.5 bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 text-white font-black text-xs rounded-xl shadow-md active:scale-95 transition-all cursor-pointer"
                   >
                     ✨ สมัครสมาชิก IRIS ฟรีเลยตอนนี้
                   </button>
@@ -630,7 +630,7 @@ export default function TarotReadingModal({
                 <button
                   type="button"
                   onClick={handleShareResult}
-                  className="flex-1 py-3 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-[#090e2c] font-black text-xs rounded-2xl shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                  className="flex-1 py-3 bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 hover:brightness-105 text-white font-black text-xs rounded-2xl shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
                 >
                   {copiedShare ? <Check size={15} /> : <Share2 size={15} />}
                   <span>{copiedShare ? 'คัดลอกแล้ว!' : 'แชร์ผลไพ่ชวนเพื่อน'}</span>
@@ -639,7 +639,7 @@ export default function TarotReadingModal({
                   <button
                     type="button"
                     onClick={() => handleReset(mode)}
-                    className="px-4 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-2xl flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                    className="px-4 py-3 bg-white hover:bg-purple-50 border border-purple-200 text-purple-700 font-bold text-xs rounded-2xl flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
                   >
                     <RefreshCw size={14} /> เปิดใหม่
                   </button>

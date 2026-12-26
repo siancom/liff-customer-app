@@ -10,6 +10,9 @@ import {
   Loader2,
   Sparkles,
   ChevronRight,
+  MapPin,
+  Star,
+  ExternalLink,
 } from 'lucide-react';
 import {
   addDoc,
@@ -31,8 +34,10 @@ import { playIrisNotificationSound } from '../utils/irisSound';
 const CUSTOMER_QUICK_CHIPS = [
   'สอบถามสินค้าแนะนำค่ะ',
   'ขอปรึกษาปัญหาผิวหน้าค่ะ',
+  'ขอแผนที่/เส้นทางมาร้านค่ะ',
   'เช็กสถานะพัสดุของฉัน',
   'สอบถามคิวว่างจองบริการ',
+  'สอบถามโปรโมชั่นวันนี้ค่ะ',
 ];
 
 const formatTime = (iso) => {
@@ -108,6 +113,17 @@ export default function ChatDrawer({
     const customerPhone = customerData?.isGuest
       ? ''
       : String(customerData?.phone || customerData?.['เบอร์โทร'] || customerData?.['เบอร์โทรศัพท์'] || '').replace(/\D/g, '');
+    const isRealPic = (u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com');
+    const customerPhoto = customerData?.isGuest
+      ? ''
+      : [
+          customerData?.imageUrl,
+          customerData?.photoUrl,
+          customerData?.lineProfilePic,
+          customerData?.linePhotoUrl,
+          customerData?.googlePhotoUrl,
+          customerData?.applePhotoUrl,
+        ].find(isRealPic) || '';
     const preview =
       type === 'image'
         ? '📷 ส่งรูปภาพ'
@@ -121,10 +137,12 @@ export default function ChatDrawer({
       doc(db, 'chat_rooms', roomId),
       {
         roomId,
+        status: 'open',
         customerId: customerData?.isGuest ? '' : String(customerData?.id || ''),
         customerName,
         customerPhone,
-        lineUserId: customerData?.isGuest ? '' : String(customerData?.lineUserId || ''),
+        ...(customerPhoto ? { customerPhoto } : {}),
+        lineUserId: customerData?.isGuest ? '' : String(customerData?.lineUserId || customerData?.lineUid || ''),
         isVip: Boolean(!customerData?.isGuest && customerData?.isApproved),
         branch: String(customerData?.branch || 'เฉวง'),
         lastMessage: preview.slice(0, 140),
@@ -338,6 +356,43 @@ export default function ChatDrawer({
                       </div>
                       <ChevronRight size={14} className="opacity-60 shrink-0" />
                     </button>
+                  )}
+
+                  {m.type === 'location' && m.card && (
+                    <div className="p-3 rounded-xl mb-1.5 bg-teal-50 border border-teal-200 text-slate-900 space-y-2">
+                      <div className="flex items-start gap-2">
+                        <MapPin size={16} className="text-teal-600 shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-teal-950">{m.card.name}</div>
+                          <div className="text-[10.5px] text-slate-600 mt-0.5">{m.card.address}</div>
+                          <div className="text-[10.5px] font-bold text-teal-700 mt-0.5">{m.card.hours}</div>
+                        </div>
+                      </div>
+                      <a
+                        href={m.card.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-black text-[11px] flex items-center justify-center gap-1.5"
+                      >
+                        <MapPin size={13} /> เปิดนำทาง Google Maps <ExternalLink size={11} />
+                      </a>
+                    </div>
+                  )}
+
+                  {m.type === 'review' && m.card && (
+                    <div className="p-3 rounded-xl mb-1.5 bg-amber-50 border border-amber-200 text-slate-900 space-y-2">
+                      <div className="text-xs font-black text-amber-950 flex items-center gap-1.5">
+                        <Star size={14} className="fill-amber-400 text-amber-500 shrink-0" /> {m.card.title}
+                      </div>
+                      <a
+                        href={m.card.reviewUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-black text-[11px] flex items-center justify-center gap-1.5"
+                      >
+                        <Star size={13} className="fill-white" /> เขียนรีวิวบน Google Maps <ExternalLink size={11} />
+                      </a>
+                    </div>
                   )}
 
                   {m.type === 'order' && m.card && (

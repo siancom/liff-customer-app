@@ -268,18 +268,116 @@ function playReelSlamLock(reelIndex = 0) {
   } catch {}
 }
 
-/** 🎰💥 MEGA SLOT-BREAK JACKPOT / WIN EXPLOSION (Siren + Brass Fanfare + Cascading Gold Coin Waterfall) */
-function playWinFanfare(isJackpot = false) {
+/** 😱🎉 Excited Happy Scream & Crowd Cheer SFX (Formant Vocal Glissando + Applause/Cheer Swell) */
+function playExcitedScreamCheer(winTier = 1) {
   try {
     const ctx = getLottoAudioCtx();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime + 0.04;
+    const duration = winTier === 3 ? 3.8 : winTier === 2 ? 2.8 : 2.0;
+
+    // 1. Happy high-pitched celebratory "วู้ววว / กรี๊ดดด!" vocal formant sweeps
+    const voiceCount = winTier === 3 ? 4 : winTier === 2 ? 3 : 2;
+    for (let v = 0; v < voiceCount; v++) {
+      const startT = now + v * 0.22;
+      const vDur = 0.65 + (v % 2) * 0.25;
+      const osc = ctx.createOscillator();
+      const formant1 = ctx.createBiquadFilter();
+      const formant2 = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc.type = 'sawtooth';
+      const baseF = 540 + v * 95;
+      osc.frequency.setValueAtTime(baseF, startT);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 1.48, startT + vDur * 0.45);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 1.22, startT + vDur);
+
+      formant1.type = 'bandpass';
+      formant1.frequency.setValueAtTime(1150 + v * 160, startT);
+      formant1.Q.setValueAtTime(4.5, startT);
+
+      formant2.type = 'bandpass';
+      formant2.frequency.setValueAtTime(2450 + v * 210, startT);
+      formant2.Q.setValueAtTime(5.5, startT);
+
+      gain.gain.setValueAtTime(0.001, startT);
+      gain.gain.linearRampToValueAtTime(0.075, startT + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, startT + vDur);
+
+      osc.connect(formant1);
+      osc.connect(formant2);
+      formant1.connect(gain);
+      formant2.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startT);
+      osc.stop(startT + vDur + 0.04);
+    }
+
+    // 2. Stadium crowd cheer & applause swell (layered filtered noise)
+    const noiseBuf = getNoiseBuffer(ctx, Math.min(4.0, duration));
+    const cheerSrc = ctx.createBufferSource();
+    cheerSrc.buffer = noiseBuf;
+    const cheerFilter = ctx.createBiquadFilter();
+    cheerFilter.type = 'bandpass';
+    cheerFilter.frequency.setValueAtTime(1400, now);
+    cheerFilter.frequency.linearRampToValueAtTime(2200, now + duration * 0.4);
+    cheerFilter.frequency.linearRampToValueAtTime(1200, now + duration);
+    cheerFilter.Q.setValueAtTime(1.1, now);
+
+    const cheerGain = ctx.createGain();
+    cheerGain.gain.setValueAtTime(0.001, now);
+    cheerGain.gain.linearRampToValueAtTime(winTier === 3 ? 0.16 : 0.11, now + 0.28);
+    cheerGain.gain.setValueAtTime(winTier === 3 ? 0.14 : 0.09, now + duration * 0.65);
+    cheerGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    cheerSrc.connect(cheerFilter);
+    cheerFilter.connect(cheerGain);
+    cheerGain.connect(ctx.destination);
+    cheerSrc.start(now);
+    cheerSrc.stop(now + duration + 0.05);
+  } catch {}
+}
+
+/** 🗣️ Thai Voice Announcement (Web Speech API) */
+function speakThaiLotteryResult(text, { excited = false } = {}) {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'th-TH';
+    utter.rate = excited ? 1.06 : 1.0;
+    utter.pitch = excited ? 1.24 : 1.05;
+    utter.volume = 1.0;
+
+    const voices = synth.getVoices?.() || [];
+    const thaiVoice =
+      voices.find((v) => /th/i.test(v.lang) && /kanya|premwadee|google|female/i.test(v.name)) ||
+      voices.find((v) => /th/i.test(v.lang));
+    if (thaiVoice) utter.voice = thaiVoice;
+
+    synth.speak(utter);
+  } catch {}
+}
+
+/** 🎰💥 MEGA SLOT-BREAK JACKPOT / WIN EXPLOSION (Tiered by Prize: 1=Normal, 2=Big, 3=Mega Jackpot) */
+function playWinFanfare(winTier = 1) {
+  try {
+    const ctx = getLottoAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const isJackpot = winTier >= 2;
+    const isMega = winTier >= 3;
     const now = ctx.currentTime + 0.02;
 
-    // 1. Classic Casino Bell / Siren Ring burst (for Jackpot / Slot Break!)
-    const bellRings = isJackpot ? 10 : 4;
+    // Trigger excited scream & crowd cheer right alongside the fanfare!
+    playExcitedScreamCheer(winTier);
+
+    // 1. Classic Casino Bell / Siren Ring burst
+    const bellRings = isMega ? 16 : isJackpot ? 11 : 6;
     for (let i = 0; i < bellRings; i++) {
-      const t = i * 0.075;
+      const t = i * 0.078;
       const b1 = ctx.createOscillator();
       const b2 = ctx.createOscillator();
       const bg = ctx.createGain();
@@ -288,36 +386,46 @@ function playWinFanfare(isJackpot = false) {
       b1.frequency.setValueAtTime(isJackpot ? 1760 : 1318.5, now + t);
       b2.frequency.setValueAtTime(isJackpot ? 2349.3 : 1760, now + t);
       bg.gain.setValueAtTime(0.065, now + t);
-      bg.gain.exponentialRampToValueAtTime(0.001, now + t + 0.068);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + t + 0.07);
       b1.connect(bg);
       b2.connect(bg);
       bg.connect(ctx.destination);
       b1.start(now + t);
       b2.start(now + t);
-      b1.stop(now + t + 0.072);
-      b2.stop(now + t + 0.072);
+      b1.stop(now + t + 0.075);
+      b2.stop(now + t + 0.075);
     }
 
-    // 2. Explosive Triumphant Brass/Organ Slot-Break Fanfare
+    // 2. Explosive Triumphant Brass/Organ Slot-Break Fanfare (with Encore for Big/Mega Wins)
     const fanfare = isJackpot
       ? [
           { f: 523.25, t: 0.02, d: 0.14, v: 0.2 },
           { f: 659.25, t: 0.13, d: 0.14, v: 0.2 },
           { f: 783.99, t: 0.24, d: 0.14, v: 0.21 },
-          { f: 1046.5, t: 0.36, d: 0.32, v: 0.24 },
-          { f: 783.99, t: 0.62, d: 0.12, v: 0.19 },
-          { f: 1046.5, t: 0.74, d: 0.75, v: 0.25 },
-          { f: 1318.5, t: 0.76, d: 0.75, v: 0.19 },
-          { f: 1567.98, t: 0.80, d: 0.75, v: 0.17 },
-          { f: 2093.0, t: 0.85, d: 0.75, v: 0.12 },
+          { f: 1046.5, t: 0.36, d: 0.34, v: 0.24 },
+          { f: 783.99, t: 0.64, d: 0.12, v: 0.19 },
+          { f: 1046.5, t: 0.76, d: 0.85, v: 0.25 },
+          { f: 1318.5, t: 0.78, d: 0.85, v: 0.19 },
+          { f: 1567.98, t: 0.82, d: 0.85, v: 0.17 },
+          { f: 2093.0, t: 0.86, d: 0.85, v: 0.12 },
+          ...(isMega
+            ? [
+                // Grand Encore Fanfare!
+                { f: 587.33, t: 2.2, d: 0.14, v: 0.18 },
+                { f: 739.99, t: 2.32, d: 0.14, v: 0.18 },
+                { f: 880.0, t: 2.44, d: 0.14, v: 0.2 },
+                { f: 1174.66, t: 2.58, d: 0.95, v: 0.24 },
+                { f: 1479.98, t: 2.62, d: 0.95, v: 0.18 },
+              ]
+            : []),
         ]
       : [
           { f: 523.25, t: 0.02, d: 0.12, v: 0.18 },
           { f: 659.25, t: 0.13, d: 0.12, v: 0.18 },
           { f: 783.99, t: 0.24, d: 0.14, v: 0.19 },
-          { f: 1046.5, t: 0.38, d: 0.48, v: 0.22 },
-          { f: 1318.5, t: 0.42, d: 0.44, v: 0.15 },
-          { f: 1567.98, t: 0.46, d: 0.40, v: 0.12 },
+          { f: 1046.5, t: 0.38, d: 0.55, v: 0.22 },
+          { f: 1318.5, t: 0.42, d: 0.52, v: 0.15 },
+          { f: 1567.98, t: 0.46, d: 0.48, v: 0.12 },
         ];
 
     fanfare.forEach(({ f, t, d, v }) => {
@@ -338,11 +446,11 @@ function playWinFanfare(isJackpot = false) {
       osc.stop(now + t + d + 0.03);
     });
 
-    // 3. Cascading Metallic Gold Coins Pouring into Slot Tray!
-    const coinCount = isJackpot ? 28 : 13;
-    const coinStart = isJackpot ? 0.42 : 0.32;
+    // 3. Cascading Metallic Gold Coins Pouring into Slot Tray (2x Extended!)
+    const coinCount = isMega ? 48 : isJackpot ? 34 : 22;
+    const coinStart = isJackpot ? 0.42 : 0.34;
     for (let i = 0; i < coinCount; i++) {
-      const t = coinStart + i * (isJackpot ? 0.078 : 0.088) + (Math.random() * 0.025);
+      const t = coinStart + i * (isMega ? 0.088 : 0.095) + Math.random() * 0.025;
       const baseF = 2400 + (i % 5) * 340 + Math.random() * 180;
       const c1 = ctx.createOscillator();
       const c2 = ctx.createOscillator();
@@ -352,7 +460,7 @@ function playWinFanfare(isJackpot = false) {
       c1.frequency.setValueAtTime(baseF, now + t);
       c1.frequency.exponentialRampToValueAtTime(baseF * 1.42, now + t + 0.055);
       c2.frequency.setValueAtTime(baseF * 2.1, now + t);
-      cg.gain.setValueAtTime(0.085, now + t);
+      cg.gain.setValueAtTime(0.082, now + t);
       cg.gain.exponentialRampToValueAtTime(0.001, now + t + 0.12);
       c1.connect(cg);
       c2.connect(cg);
@@ -415,7 +523,7 @@ function playMissSound() {
 }
 
 // ==================== FULL-SCREEN FIREWORKS + RIBBONS & CONFETTI CANVAS ====================
-function LotteryCelebrationOverlay({ active, isJackpot, soundEnabled, onBoomPulse, onDone }) {
+function LotteryCelebrationOverlay({ active, winTier = 1, soundEnabled, onBoomPulse, onDone }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -425,8 +533,11 @@ function LotteryCelebrationOverlay({ active, isJackpot, soundEnabled, onBoomPuls
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
+    const isBig = winTier >= 2;
+    const isMega = winTier >= 3;
     let cancelled = false;
     let rafId = 0;
+    const timers = [];
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const resize = () => {
@@ -457,20 +568,20 @@ function LotteryCelebrationOverlay({ active, isJackpot, soundEnabled, onBoomPuls
     const flashes = [];
 
     const spawnFireworkBurst = (x, y, colorA, colorB, count = 72) => {
-      flashes.push({ x, y, r: 10, maxR: 135, alpha: 0.55, color: colorA });
+      flashes.push({ x, y, r: 10, maxR: isMega ? 165 : 135, alpha: 0.58, color: colorA });
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
-        const speed = (2.4 + Math.random() * 6.4) * (isJackpot ? 1.15 : 1.0);
+        const speed = (2.4 + Math.random() * 6.6) * (isMega ? 1.25 : isBig ? 1.12 : 1.0);
         sparks.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           color: i % 3 === 0 ? '#FFF9C4' : i % 2 === 0 ? colorA : colorB,
-          size: 2 + Math.random() * 2.6,
+          size: 2 + Math.random() * 2.8,
           alpha: 1,
-          decay: 0.011 + Math.random() * 0.012,
-          twinkle: Math.random() > 0.45,
+          decay: 0.0095 + Math.random() * 0.011,
+          twinkle: Math.random() > 0.4,
           trail: [],
         });
       }
@@ -478,9 +589,9 @@ function LotteryCelebrationOverlay({ active, isJackpot, soundEnabled, onBoomPuls
     };
 
     const launchRocket = (delayMs, targetXRatio, targetYRatio, intensity = 1) => {
-      setTimeout(() => {
+      const tid = setTimeout(() => {
         if (cancelled) return;
-        const startX = W() * (0.2 + Math.random() * 0.6);
+        const startX = W() * (0.18 + Math.random() * 0.64);
         const startY = H() + 10;
         const tx = W() * targetXRatio;
         const ty = H() * targetYRatio;
@@ -502,60 +613,114 @@ function LotteryCelebrationOverlay({ active, isJackpot, soundEnabled, onBoomPuls
           playFireworkBurst(0, intensity);
         }
       }, delayMs);
+      timers.push(tid);
     };
 
-    // Launch rhythmic waves of fireworks!
-    const launchSchedule = isJackpot
+    const spawnRibbonWave = (count) => {
+      for (let i = 0; i < count; i++) {
+        const fromSide = i < count * 0.45;
+        const leftSide = i % 2 === 0;
+        const isStreamer = i % 3 === 0;
+        ribbons.push({
+          x: fromSide ? (leftSide ? -10 : W() + 10) : Math.random() * W(),
+          y: fromSide ? H() * (0.52 + Math.random() * 0.28) : -20 - Math.random() * H() * 0.65,
+          vx: fromSide
+            ? (leftSide ? 1 : -1) * (4.5 + Math.random() * 7.8)
+            : (Math.random() - 0.5) * 2.6,
+          vy: fromSide ? -(7.8 + Math.random() * 8.8) : 1.5 + Math.random() * 3.2,
+          w: isStreamer ? 5 + Math.random() * 4 : 7 + Math.random() * 6,
+          h: isStreamer ? 20 + Math.random() * 18 : 7 + Math.random() * 8,
+          color: palette[i % palette.length],
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          tilt: Math.random() * Math.PI * 2,
+          vTilt: 0.08 + Math.random() * 0.12,
+          swayPhase: Math.random() * Math.PI * 2,
+          isStreamer,
+          alpha: 1,
+        });
+      }
+    };
+
+    // Tiered 2x Longer Firework Schedules!
+    const launchSchedule = isMega
       ? [
-          [0, 0.25, 0.24, 1.1],
-          [160, 0.75, 0.22, 1.1],
-          [380, 0.5, 0.18, 1.25],
-          [760, 0.2, 0.3, 1.0],
-          [980, 0.8, 0.28, 1.0],
-          [1350, 0.42, 0.2, 1.15],
-          [1620, 0.62, 0.25, 1.15],
-          [2050, 0.3, 0.22, 1.1],
-          [2320, 0.72, 0.2, 1.15],
-          [2700, 0.5, 0.16, 1.3],
+          // Wave 1 (0–2.5s)
+          [0, 0.22, 0.24, 1.15],
+          [160, 0.78, 0.22, 1.15],
+          [380, 0.5, 0.18, 1.3],
+          [740, 0.28, 0.3, 1.05],
+          [1020, 0.72, 0.28, 1.05],
+          [1450, 0.42, 0.2, 1.2],
+          [1800, 0.62, 0.24, 1.2],
+          [2250, 0.2, 0.26, 1.1],
+          // Wave 2 (2.7–6.5s)
+          [2700, 0.8, 0.24, 1.15],
+          [3150, 0.5, 0.17, 1.3],
+          [3650, 0.3, 0.25, 1.1],
+          [4100, 0.7, 0.25, 1.1],
+          [4600, 0.45, 0.2, 1.2],
+          [5100, 0.6, 0.22, 1.2],
+          [5650, 0.25, 0.28, 1.1],
+          [6200, 0.75, 0.26, 1.15],
+          // Wave 3 (6.8–9.8s)
+          [6800, 0.5, 0.18, 1.25],
+          [7400, 0.32, 0.24, 1.15],
+          [8000, 0.68, 0.24, 1.15],
+          [8600, 0.5, 0.2, 1.25],
+          // Grand Finale 5-rocket simultaneous barrage! (9.3–10.2s)
+          [9300, 0.18, 0.26, 1.25],
+          [9450, 0.35, 0.2, 1.25],
+          [9600, 0.5, 0.16, 1.4],
+          [9750, 0.65, 0.2, 1.25],
+          [9900, 0.82, 0.26, 1.25],
         ]
-      : [
-          [0, 0.3, 0.25, 1.0],
-          [220, 0.72, 0.22, 1.0],
-          [560, 0.5, 0.19, 1.15],
-          [1050, 0.24, 0.28, 0.95],
-          [1380, 0.76, 0.26, 0.95],
-          [1850, 0.5, 0.2, 1.1],
-        ];
+      : isBig
+        ? [
+            [0, 0.25, 0.24, 1.1],
+            [200, 0.75, 0.22, 1.1],
+            [480, 0.5, 0.18, 1.25],
+            [920, 0.22, 0.28, 1.05],
+            [1300, 0.78, 0.26, 1.05],
+            [1800, 0.42, 0.2, 1.15],
+            [2300, 0.62, 0.24, 1.15],
+            [2900, 0.28, 0.25, 1.1],
+            [3500, 0.72, 0.23, 1.1],
+            [4150, 0.5, 0.18, 1.25],
+            [4850, 0.32, 0.26, 1.1],
+            [5550, 0.68, 0.26, 1.1],
+            [6300, 0.5, 0.2, 1.2],
+            // Finale trio
+            [7100, 0.26, 0.24, 1.2],
+            [7300, 0.74, 0.24, 1.2],
+            [7550, 0.5, 0.17, 1.3],
+          ]
+        : [
+            [0, 0.3, 0.25, 1.0],
+            [240, 0.72, 0.22, 1.0],
+            [620, 0.5, 0.19, 1.15],
+            [1150, 0.24, 0.28, 0.95],
+            [1620, 0.76, 0.26, 0.95],
+            [2250, 0.45, 0.2, 1.1],
+            [2950, 0.65, 0.24, 1.05],
+            [3700, 0.3, 0.25, 1.0],
+            [4450, 0.7, 0.23, 1.05],
+            [5250, 0.5, 0.18, 1.2],
+          ];
     launchSchedule.forEach(([d, xr, yr, inten]) => launchRocket(d, xr, yr, inten));
 
-    // Spawn dual side ribbon/confetti cannons + overhead falling ribbons
-    const totalRibbons = isJackpot ? 185 : 125;
-    for (let i = 0; i < totalRibbons; i++) {
-      const fromSide = i < totalRibbons * 0.45;
-      const leftSide = i % 2 === 0;
-      const isStreamer = i % 3 === 0;
-      ribbons.push({
-        x: fromSide ? (leftSide ? -10 : W() + 10) : Math.random() * W(),
-        y: fromSide ? H() * (0.55 + Math.random() * 0.25) : -20 - Math.random() * H() * 0.75,
-        vx: fromSide
-          ? (leftSide ? 1 : -1) * (4.5 + Math.random() * 7.5)
-          : (Math.random() - 0.5) * 2.4,
-        vy: fromSide ? -(7.5 + Math.random() * 8.5) : 1.6 + Math.random() * 3.4,
-        w: isStreamer ? 5 + Math.random() * 4 : 7 + Math.random() * 6,
-        h: isStreamer ? 20 + Math.random() * 18 : 7 + Math.random() * 8,
-        color: palette[i % palette.length],
-        rot: Math.random() * Math.PI * 2,
-        vRot: (Math.random() - 0.5) * 0.22,
-        tilt: Math.random() * Math.PI * 2,
-        vTilt: 0.08 + Math.random() * 0.12,
-        swayPhase: Math.random() * Math.PI * 2,
-        isStreamer,
-        alpha: 1,
-      });
+    // Multiple Ribbon & Confetti Cannon Waves!
+    spawnRibbonWave(isMega ? 150 : isBig ? 130 : 105);
+    timers.push(setTimeout(() => { if (!cancelled) spawnRibbonWave(isMega ? 130 : isBig ? 110 : 95); }, 2800));
+    if (isBig) {
+      timers.push(setTimeout(() => { if (!cancelled) spawnRibbonWave(isMega ? 130 : 95); }, 5800));
+    }
+    if (isMega) {
+      timers.push(setTimeout(() => { if (!cancelled) spawnRibbonWave(120); }, 8800));
     }
 
     const startTime = performance.now();
-    const maxDurationMs = isJackpot ? 5800 : 4800;
+    const maxDurationMs = isMega ? 14200 : isBig ? 11400 : 9200;
 
     const frame = (now) => {
       if (cancelled) return;
@@ -688,10 +853,11 @@ function LotteryCelebrationOverlay({ active, isJackpot, soundEnabled, onBoomPuls
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      timers.forEach((t) => clearTimeout(t));
       window.removeEventListener('resize', resize);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, isJackpot]);
+  }, [active, winTier]);
 
   if (!active) return null;
 
@@ -1264,7 +1430,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
   const [isSpinningCheck, setIsSpinningCheck] = useState(false);
   const [spinningTicketNum, setSpinningTicketNum] = useState('');
   const [checkSpinKey, setCheckSpinKey] = useState(0);
-  const [celebrationState, setCelebrationState] = useState({ active: false, isJackpot: false, key: 0 });
+  const [celebrationState, setCelebrationState] = useState({ active: false, winTier: 1, key: 0 });
   const [screenShake, setScreenShake] = useState(false);
 
   const triggerShake = useCallback((durationMs = 520) => {
@@ -1298,6 +1464,9 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
     return () => {
       window.removeEventListener('pointerdown', unlock);
       if (checkTimerRef.current) clearTimeout(checkTimerRef.current);
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch {}
+      }
     };
   }, []);
 
@@ -1319,24 +1488,47 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
       setIsSpinningCheck(false);
       setCheckResults(results);
       if (totalWin > 0) {
-        const isBigWin = totalWin >= 100000;
+        const winTier = totalWin >= 1000000 ? 3 : totalWin >= 80000 ? 2 : 1;
         // Auto-expand secondary prizes section if any matched win is in near1 or 2nd-5th prizes
         const hasSecondaryWin = results.some((r) =>
           r.wins.some((w) => ['near1', 'second', 'third', 'fourth', 'fifth'].includes(w.key))
         );
         if (hasSecondaryWin) setShowMorePrizes(true);
-        setCelebrationState((prev) => ({ active: true, isJackpot: isBigWin, key: prev.key + 1 }));
-        triggerShake(isBigWin ? 900 : 620);
+        setCelebrationState((prev) => ({ active: true, winTier, key: prev.key + 1 }));
+        triggerShake(winTier === 3 ? 1100 : winTier === 2 ? 850 : 620);
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
           try {
-            navigator.vibrate(isBigWin ? [120, 45, 200, 45, 280, 60, 160] : [100, 40, 160, 40, 140]);
+            navigator.vibrate(
+              winTier === 3
+                ? [140, 40, 220, 40, 300, 50, 240, 50, 300]
+                : winTier === 2
+                  ? [120, 45, 200, 45, 260, 60, 160]
+                  : [100, 40, 160, 40, 140]
+            );
           } catch {}
         }
         if (soundEnabledRef.current) {
-          playWinFanfare(isBigWin);
+          playWinFanfare(winTier);
+          const allWinTitles = [...new Set(results.flatMap((r) => r.wins.map((w) => w.title)))].join(' และ ');
+          const voiceLine =
+            winTier === 3
+              ? `กรี๊ดดดด! แจ็คพอตแตกแล้วค่ะ! ยินดีด้วยนะคะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท เฮงสุดๆ ไปเลยค่ะ!`
+              : winTier === 2
+                ? `กรี๊ดดด! ยินดีด้วยค่ะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท ปังมากเลยค่ะ!`
+                : `เย้! ยินดีด้วยค่ะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท เฮงรับทรัพย์แล้วนะคะ!`;
+          setTimeout(() => {
+            if (soundEnabledRef.current) speakThaiLotteryResult(voiceLine, { excited: true });
+          }, 550);
         }
       } else if (soundEnabledRef.current) {
         playMissSound();
+        const hasNear = results.some((r) => (r.nearMisses || []).length > 0);
+        const missVoice = hasNear
+          ? 'เสียดายจังค่ะ ยังไม่ถูกรางวัลในงวดนี้ แต่ดวงกำลังมาเลยนะคะ เฉียดนิดเดียวเอง งวดหน้าปังแน่นอนค่ะ!'
+          : 'ยังไม่ถูกรางวัลในงวดนี้ ไม่เป็นไรนะคะ เป็นกำลังใจให้ งวดหน้าเฮงๆ รับทรัพย์แน่นอนค่ะ!';
+        setTimeout(() => {
+          if (soundEnabledRef.current) speakThaiLotteryResult(missVoice, { excited: false });
+        }, 650);
       }
     }, 2280);
   }, [triggerShake]);
@@ -1595,7 +1787,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
       <LotteryCelebrationOverlay
         key={celebrationState.key}
         active={celebrationState.active}
-        isJackpot={celebrationState.isJackpot}
+        winTier={celebrationState.winTier}
         soundEnabled={soundEnabled}
         onBoomPulse={() => triggerShake(320)}
         onDone={() => setCelebrationState((prev) => ({ ...prev, active: false }))}

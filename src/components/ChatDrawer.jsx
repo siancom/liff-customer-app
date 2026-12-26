@@ -730,7 +730,7 @@ export default function ChatDrawer({
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSendText} className="bg-white border-t border-slate-200 px-2 py-2.5 pb-safe flex items-center gap-1 shrink-0">
+          <form onSubmit={handleSendText} className="bg-white border-t border-slate-200 px-2.5 py-2.5 pb-safe flex items-center gap-1.5 shrink-0">
             <input
               ref={fileInputRef}
               type="file"
@@ -742,10 +742,10 @@ export default function ChatDrawer({
               type="button"
               disabled={uploadingImg}
               onClick={() => fileInputRef.current?.click()}
-              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"
+              className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"
               title="ส่งรูปภาพ"
             >
-              {uploadingImg ? <Loader2 size={15} className="animate-spin" /> : <ImageIcon size={16} />}
+              {uploadingImg ? <Loader2 size={15} className="animate-spin" /> : <ImageIcon size={17} />}
             </button>
             <button
               type="button"
@@ -753,45 +753,45 @@ export default function ChatDrawer({
                 setShowStickerPicker(false);
                 setShowOrderPicker((v) => !v);
               }}
-              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                 showOrderPicker ? 'bg-orange-500 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
               }`}
               title="ส่งการ์ดคำสั่งซื้อ"
             >
-              <Package size={16} />
+              <Package size={17} />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowOrderPicker(false);
-                setShowStickerPicker((v) => !v);
-              }}
-              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                showStickerPicker ? 'bg-amber-400 text-[#090e2c]' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-              }`}
-              title="ส่งสติกเกอร์ IRIS (71 แบบ)"
-            >
-              <Smile size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={voiceTools.toggleDictation}
-              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                voiceTools.isDictating
-                  ? 'bg-rose-500 text-white animate-pulse'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-              }`}
-              title="พูดแปลงเป็นข้อความ"
-            >
-              <Mic size={16} />
-            </button>
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="พิมพ์ หรือแตะไมค์เพื่อพูด..."
-              className="flex-1 min-w-0 bg-slate-100 rounded-2xl px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f1b4c]/30"
-            />
+            <div className="flex-1 min-w-0 bg-slate-100 rounded-2xl pl-3.5 pr-1 py-1 flex items-center gap-0.5 focus-within:ring-2 focus-within:ring-[#0f1b4c]/30">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="พิมพ์ข้อความ..."
+                className="flex-1 min-w-0 bg-transparent py-1 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOrderPicker(false);
+                  setShowStickerPicker((v) => !v);
+                }}
+                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                  showStickerPicker ? 'bg-amber-400 text-[#090e2c]' : 'text-slate-500 hover:bg-slate-200/80'
+                }`}
+                title="ส่งสติกเกอร์ IRIS (71 แบบ)"
+              >
+                <Smile size={17} />
+              </button>
+              <button
+                type="button"
+                onClick={voiceTools.toggleDictation}
+                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                  voiceTools.isDictating ? 'bg-rose-500 text-white animate-pulse' : 'text-slate-500 hover:bg-slate-200/80'
+                }`}
+                title="พูดแปลงเป็นข้อความ"
+              >
+                <Mic size={16} />
+              </button>
+            </div>
             {input.trim() ? (
               <button
                 type="submit"

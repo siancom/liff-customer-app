@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, onOpenAiChat, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -381,6 +381,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
              })()}
          </div>
       </div>
+      {/* ✨ แบนเนอร์น้องไอริส AI แชต & ค้นหาสินค้าจากรูป 24 ชม. */}
+      {onOpenAiChat && (
+        <div
+          onClick={onOpenAiChat}
+          className="bg-gradient-to-r from-[#f5f3ff] via-[#fdf4ff] to-[#ecfeff] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-500 to-pink-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              ✨
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+                <span>น้องไอริส AI แชต &amp; ค้นหาจากรูป</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black">24 ชม.</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                ปรึกษาผิวฟรี • ถ่ายรูป/ส่งรูปครีมให้น้องไอริสช่วยหาสินค้าในร้านทันที
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-violet-500 to-pink-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            แชต AI 💬
+          </span>
+        </div>
+      )}
+
       {/* 🔥 แบนเนอร์เช็กอินผิวใสทุกวัน + สะสม Streak (Daily Glow Check-in) */}
       {onOpenDailyGlow && (
         <div

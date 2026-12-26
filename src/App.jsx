@@ -95,6 +95,7 @@ import SamuiQuickHubModal from './components/modals/SamuiQuickHubModal';
 import DailyLuckyColorModal from './components/modals/DailyLuckyColorModal';
 import DailyMysteryDealModal from './components/modals/DailyMysteryDealModal';
 import GlowDiaryModal from './components/modals/GlowDiaryModal';
+import IrisAiChatModal from './components/modals/IrisAiChatModal';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -489,6 +490,7 @@ export default function CustomerApp() {
   const [showLuckyColorModal, setShowLuckyColorModal] = useState(false);
   const [showMysteryDealModal, setShowMysteryDealModal] = useState(false);
   const [showGlowDiaryModal, setShowGlowDiaryModal] = useState(false);
+  const [showAiChatModal, setShowAiChatModal] = useState(false);
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4222,6 +4224,7 @@ export default function CustomerApp() {
                 onOpenLuckyColor={featureFlags.dailyLuckyColor !== false ? () => setShowLuckyColorModal(true) : null}
                 onOpenMysteryDeal={featureFlags.dailyMysteryDeal !== false ? () => setShowMysteryDealModal(true) : null}
                 onOpenGlowDiary={featureFlags.glowDiary !== false ? () => setShowGlowDiaryModal(true) : null}
+                onOpenAiChat={featureFlags.irisAiChat !== false ? () => setShowAiChatModal(true) : null}
                 pointsEnabled={featureFlags.points !== false}
                 gamificationEnabled={featureFlags.gamification !== false}
                 couponsEnabled={featureFlags.coupons !== false}
@@ -4298,6 +4301,19 @@ export default function CustomerApp() {
             isOpen={showGlowDiaryModal}
             onClose={() => setShowGlowDiaryModal(false)}
             customerData={customerData}
+            showToast={showToast}
+          />
+
+          <IrisAiChatModal
+            isOpen={showAiChatModal}
+            onClose={() => setShowAiChatModal(false)}
+            customerData={customerData}
+            dbProducts={dbProducts}
+            allShopMasterCourses={allShopMasterCourses}
+            onSelectProduct={(prod) => setSelectedProduct(prod)}
+            onOpenAdminChat={() => setShowChat(true)}
+            onGoToBooking={() => setActiveNav('booking')}
+            onNavigateShop={() => setActiveNav('shop')}
             showToast={showToast}
           />
 

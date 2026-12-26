@@ -39,14 +39,94 @@ function getLottoAudioCtx() {
   return _lottoAudioCtx;
 }
 
-function getNoiseBuffer(ctx) {
-  if (_noiseBuffer && _noiseBuffer.sampleRate === ctx.sampleRate) return _noiseBuffer;
-  const len = Math.floor(ctx.sampleRate * 0.15);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+function getNoiseBuffer(ctx, durationSec = 0.6) {
+  const neededLen = Math.floor(ctx.sampleRate * durationSec);
+  if (_noiseBuffer && _noiseBuffer.sampleRate === ctx.sampleRate && _noiseBuffer.length >= neededLen) {
+    return _noiseBuffer;
+  }
+  const buf = ctx.createBuffer(1, neededLen, ctx.sampleRate);
   const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  for (let i = 0; i < neededLen; i++) data[i] = Math.random() * 2 - 1;
   _noiseBuffer = buf;
   return buf;
+}
+
+/** 🎆 Realistic Firework Rocket Launch Whistle -> Deep Sky BOOM -> Sparkle Crackles */
+function playFireworkBurst(delaySec = 0, intensity = 1) {
+  try {
+    const ctx = getLottoAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime + delaySec;
+    const noiseBuf = getNoiseBuffer(ctx, 0.7);
+
+    // 1. Rocket launch "fwoooosh" whistle (0.00 -> 0.24s)
+    const whooshSrc = ctx.createBufferSource();
+    whooshSrc.buffer = noiseBuf;
+    const whooshFilter = ctx.createBiquadFilter();
+    whooshFilter.type = 'bandpass';
+    whooshFilter.Q.setValueAtTime(5, now);
+    whooshFilter.frequency.setValueAtTime(550, now);
+    whooshFilter.frequency.exponentialRampToValueAtTime(2900, now + 0.22);
+    const whooshGain = ctx.createGain();
+    whooshGain.gain.setValueAtTime(0.001, now);
+    whooshGain.gain.linearRampToValueAtTime(0.08 * intensity, now + 0.08);
+    whooshGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    whooshSrc.connect(whooshFilter);
+    whooshFilter.connect(whooshGain);
+    whooshGain.connect(ctx.destination);
+    whooshSrc.start(now);
+    whooshSrc.stop(now + 0.25);
+
+    // 2. Deep Sky Firework BOOM at +0.23s
+    const boomAt = now + 0.23;
+    const subOsc = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    subOsc.type = 'sine';
+    subOsc.frequency.setValueAtTime(115, boomAt);
+    subOsc.frequency.exponentialRampToValueAtTime(28, boomAt + 0.36);
+    subGain.gain.setValueAtTime(0.32 * intensity, boomAt);
+    subGain.gain.exponentialRampToValueAtTime(0.001, boomAt + 0.42);
+    subOsc.connect(subGain);
+    subGain.connect(ctx.destination);
+    subOsc.start(boomAt);
+    subOsc.stop(boomAt + 0.45);
+
+    // Wide lowpass explosion blast noise
+    const blastSrc = ctx.createBufferSource();
+    blastSrc.buffer = noiseBuf;
+    const blastFilter = ctx.createBiquadFilter();
+    blastFilter.type = 'lowpass';
+    blastFilter.frequency.setValueAtTime(1250, boomAt);
+    blastFilter.frequency.exponentialRampToValueAtTime(140, boomAt + 0.48);
+    const blastGain = ctx.createGain();
+    blastGain.gain.setValueAtTime(0.28 * intensity, boomAt);
+    blastGain.gain.exponentialRampToValueAtTime(0.001, boomAt + 0.52);
+    blastSrc.connect(blastFilter);
+    blastFilter.connect(blastGain);
+    blastGain.connect(ctx.destination);
+    blastSrc.start(boomAt);
+    blastSrc.stop(boomAt + 0.55);
+
+    // 3. Sparkling crackle pops ("เปรี๊ยะ-เปรี๊ยะ-แป๊ะ!") after burst
+    const crackleCount = Math.round(10 * intensity);
+    for (let i = 0; i < crackleCount; i++) {
+      const ct = boomAt + 0.14 + Math.random() * 0.48;
+      const cSrc = ctx.createBufferSource();
+      cSrc.buffer = noiseBuf;
+      const cFilter = ctx.createBiquadFilter();
+      cFilter.type = 'highpass';
+      cFilter.frequency.setValueAtTime(2400 + Math.random() * 2200, ct);
+      const cGain = ctx.createGain();
+      cGain.gain.setValueAtTime(0.065 * intensity, ct);
+      cGain.gain.exponentialRampToValueAtTime(0.001, ct + 0.028);
+      cSrc.connect(cFilter);
+      cFilter.connect(cGain);
+      cGain.connect(ctx.destination);
+      cSrc.start(ct);
+      cSrc.stop(ct + 0.032);
+    }
+  } catch {}
 }
 
 /** Mechanical slot reel ratchet click + rising suspense pulse */
@@ -332,6 +412,295 @@ function playMissSound() {
       osc.stop(now + t + d + 0.03);
     });
   } catch {}
+}
+
+// ==================== FULL-SCREEN FIREWORKS + RIBBONS & CONFETTI CANVAS ====================
+function LotteryCelebrationOverlay({ active, isJackpot, soundEnabled, onBoomPulse, onDone }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    let cancelled = false;
+    let rafId = 0;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const W = () => window.innerWidth;
+    const H = () => window.innerHeight;
+
+    const palette = [
+      '#FF2E93', // hot pink
+      '#FFD700', // bright gold
+      '#00E5FF', // electric cyan
+      '#FF6B00', // fiery orange
+      '#A855F7', // vivid purple
+      '#10B981', // emerald
+      '#FFF3A1', // champagne sparkle
+      '#F43F5E', // rose red
+    ];
+
+    const rockets = [];
+    const sparks = [];
+    const ribbons = [];
+    const flashes = [];
+
+    const spawnFireworkBurst = (x, y, colorA, colorB, count = 72) => {
+      flashes.push({ x, y, r: 10, maxR: 135, alpha: 0.55, color: colorA });
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+        const speed = (2.4 + Math.random() * 6.4) * (isJackpot ? 1.15 : 1.0);
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color: i % 3 === 0 ? '#FFF9C4' : i % 2 === 0 ? colorA : colorB,
+          size: 2 + Math.random() * 2.6,
+          alpha: 1,
+          decay: 0.011 + Math.random() * 0.012,
+          twinkle: Math.random() > 0.45,
+          trail: [],
+        });
+      }
+      onBoomPulse?.();
+    };
+
+    const launchRocket = (delayMs, targetXRatio, targetYRatio, intensity = 1) => {
+      setTimeout(() => {
+        if (cancelled) return;
+        const startX = W() * (0.2 + Math.random() * 0.6);
+        const startY = H() + 10;
+        const tx = W() * targetXRatio;
+        const ty = H() * targetYRatio;
+        const colorA = palette[Math.floor(Math.random() * palette.length)];
+        const colorB = palette[Math.floor(Math.random() * palette.length)];
+        const travelFrames = 14 + Math.floor(Math.random() * 6);
+        rockets.push({
+          x: startX,
+          y: startY,
+          vx: (tx - startX) / travelFrames,
+          vy: (ty - startY) / travelFrames,
+          framesLeft: travelFrames,
+          colorA,
+          colorB,
+          intensity,
+          trail: [],
+        });
+        if (soundEnabled) {
+          playFireworkBurst(0, intensity);
+        }
+      }, delayMs);
+    };
+
+    // Launch rhythmic waves of fireworks!
+    const launchSchedule = isJackpot
+      ? [
+          [0, 0.25, 0.24, 1.1],
+          [160, 0.75, 0.22, 1.1],
+          [380, 0.5, 0.18, 1.25],
+          [760, 0.2, 0.3, 1.0],
+          [980, 0.8, 0.28, 1.0],
+          [1350, 0.42, 0.2, 1.15],
+          [1620, 0.62, 0.25, 1.15],
+          [2050, 0.3, 0.22, 1.1],
+          [2320, 0.72, 0.2, 1.15],
+          [2700, 0.5, 0.16, 1.3],
+        ]
+      : [
+          [0, 0.3, 0.25, 1.0],
+          [220, 0.72, 0.22, 1.0],
+          [560, 0.5, 0.19, 1.15],
+          [1050, 0.24, 0.28, 0.95],
+          [1380, 0.76, 0.26, 0.95],
+          [1850, 0.5, 0.2, 1.1],
+        ];
+    launchSchedule.forEach(([d, xr, yr, inten]) => launchRocket(d, xr, yr, inten));
+
+    // Spawn dual side ribbon/confetti cannons + overhead falling ribbons
+    const totalRibbons = isJackpot ? 185 : 125;
+    for (let i = 0; i < totalRibbons; i++) {
+      const fromSide = i < totalRibbons * 0.45;
+      const leftSide = i % 2 === 0;
+      const isStreamer = i % 3 === 0;
+      ribbons.push({
+        x: fromSide ? (leftSide ? -10 : W() + 10) : Math.random() * W(),
+        y: fromSide ? H() * (0.55 + Math.random() * 0.25) : -20 - Math.random() * H() * 0.75,
+        vx: fromSide
+          ? (leftSide ? 1 : -1) * (4.5 + Math.random() * 7.5)
+          : (Math.random() - 0.5) * 2.4,
+        vy: fromSide ? -(7.5 + Math.random() * 8.5) : 1.6 + Math.random() * 3.4,
+        w: isStreamer ? 5 + Math.random() * 4 : 7 + Math.random() * 6,
+        h: isStreamer ? 20 + Math.random() * 18 : 7 + Math.random() * 8,
+        color: palette[i % palette.length],
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.22,
+        tilt: Math.random() * Math.PI * 2,
+        vTilt: 0.08 + Math.random() * 0.12,
+        swayPhase: Math.random() * Math.PI * 2,
+        isStreamer,
+        alpha: 1,
+      });
+    }
+
+    const startTime = performance.now();
+    const maxDurationMs = isJackpot ? 5800 : 4800;
+
+    const frame = (now) => {
+      if (cancelled) return;
+      const elapsed = now - startTime;
+      ctx.clearRect(0, 0, W(), H());
+
+      // 1. Radial firework light flashes
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const f = flashes[i];
+        f.r += (f.maxR - f.r) * 0.24;
+        f.alpha *= 0.84;
+        if (f.alpha < 0.015) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+        grad.addColorStop(0, `rgba(255,255,255,${f.alpha})`);
+        grad.addColorStop(0.45, `${f.color}55`);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Rising Firework Rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 7) r.trail.shift();
+        r.x += r.vx;
+        r.y += r.vy;
+        r.framesLeft -= 1;
+
+        for (let t = 0; t < r.trail.length; t++) {
+          const pt = r.trail[t];
+          ctx.fillStyle = `rgba(255, 226, 122, ${(t + 1) / r.trail.length})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (r.framesLeft <= 0) {
+          spawnFireworkBurst(r.x, r.y, r.colorA, r.colorB, Math.round(70 * r.intensity));
+          rockets.splice(i, 1);
+        }
+      }
+
+      // 3. Firework Sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.trail.push({ x: s.x, y: s.y });
+        if (s.trail.length > 5) s.trail.shift();
+        s.vx *= 0.965;
+        s.vy = s.vy * 0.965 + 0.085; // gravity
+        s.x += s.vx;
+        s.y += s.vy;
+        s.alpha -= s.decay;
+        if (s.alpha <= 0.02) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        const flicker = s.twinkle && Math.random() > 0.65 ? 0.35 : 1;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.alpha * flicker);
+        if (s.trail.length > 1) {
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = s.size * 0.7;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(s.trail[0].x, s.trail[0].y);
+          for (let t = 1; t < s.trail.length; t++) ctx.lineTo(s.trail[t].x, s.trail[t].y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. 3D Fluttering Ribbons & Confetti Shower
+      const fadeStart = maxDurationMs - 1100;
+      for (let i = ribbons.length - 1; i >= 0; i--) {
+        const p = ribbons[i];
+        p.vx *= 0.985;
+        p.vy = Math.min(4.2, p.vy + 0.14);
+        p.swayPhase += 0.07;
+        p.x += p.vx + Math.sin(p.swayPhase) * 1.1;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        p.tilt += p.vTilt;
+        if (elapsed > fadeStart) {
+          p.alpha = Math.max(0, 1 - (elapsed - fadeStart) / 1100);
+        }
+        if (p.y > H() + 40 || p.alpha <= 0.01) {
+          ribbons.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        const scaleY = Math.cos(p.tilt);
+        ctx.scale(1, Math.abs(scaleY) < 0.18 ? 0.18 : scaleY);
+        ctx.fillStyle = p.color;
+        if (p.isStreamer) {
+          // Wavy ribbon streamer
+          ctx.beginPath();
+          ctx.roundRect(-p.w / 2, -p.h / 2, p.w, p.h, 3);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+        ctx.restore();
+      }
+
+      if (elapsed < maxDurationMs || rockets.length > 0 || sparks.length > 0 || ribbons.length > 0) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        onDone?.();
+      }
+    };
+
+    rafId = requestAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, isJackpot]);
+
+  if (!active) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="fixed inset-0 z-[120] pointer-events-none w-full h-full"
+    />
+  );
 }
 
 // ==================== REAL VERTICAL-SCROLLING CASINO SLOT REELS ====================
@@ -734,6 +1103,16 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
   const [isSpinningCheck, setIsSpinningCheck] = useState(false);
   const [spinningTicketNum, setSpinningTicketNum] = useState('');
   const [checkSpinKey, setCheckSpinKey] = useState(0);
+  const [celebrationState, setCelebrationState] = useState({ active: false, isJackpot: false, key: 0 });
+  const [screenShake, setScreenShake] = useState(false);
+
+  const triggerShake = useCallback((durationMs = 520) => {
+    setScreenShake(false);
+    requestAnimationFrame(() => {
+      setScreenShake(true);
+      setTimeout(() => setScreenShake(false), durationMs);
+    });
+  }, []);
 
   // 2D Barcode Scanner & Anti-Tamper Check state
   const [showScanWarning, setShowScanWarning] = useState(false);
@@ -778,15 +1157,23 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
     checkTimerRef.current = setTimeout(() => {
       setIsSpinningCheck(false);
       setCheckResults(results);
-      if (soundEnabledRef.current) {
-        if (totalWin > 0) {
-          playWinFanfare(totalWin >= 100000);
-        } else {
-          playMissSound();
+      if (totalWin > 0) {
+        const isBigWin = totalWin >= 100000;
+        setCelebrationState((prev) => ({ active: true, isJackpot: isBigWin, key: prev.key + 1 }));
+        triggerShake(isBigWin ? 900 : 620);
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(isBigWin ? [120, 45, 200, 45, 280, 60, 160] : [100, 40, 160, 40, 140]);
+          } catch {}
         }
+        if (soundEnabledRef.current) {
+          playWinFanfare(isBigWin);
+        }
+      } else if (soundEnabledRef.current) {
+        playMissSound();
       }
     }, 2280);
-  }, []);
+  }, [triggerShake]);
 
   const drawOptions = useMemo(() => buildPastDrawOptions(latestDateIso), [latestDateIso]);
 
@@ -933,7 +1320,35 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
   const prizes = lotteryData?.prizes;
 
   return (
-    <div className="space-y-4 pb-6">
+    <>
+      <style>{`
+        @keyframes irisLottoShake {
+          0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+          10% { transform: translate3d(-6px, -4px, 0) rotate(-0.8deg); }
+          20% { transform: translate3d(7px, 3px, 0) rotate(0.8deg); }
+          30% { transform: translate3d(-7px, 4px, 0) rotate(-0.7deg); }
+          40% { transform: translate3d(6px, -4px, 0) rotate(0.7deg); }
+          50% { transform: translate3d(-5px, 3px, 0) rotate(-0.5deg); }
+          60% { transform: translate3d(5px, -2px, 0) rotate(0.5deg); }
+          70% { transform: translate3d(-3px, 2px, 0) rotate(-0.3deg); }
+          80% { transform: translate3d(3px, -1px, 0) rotate(0.2deg); }
+        }
+        .iris-lotto-shake {
+          animation: irisLottoShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+      `}</style>
+
+      {/* Full-Screen 60fps Fireworks + Fluttering Ribbons & Confetti Overlay */}
+      <LotteryCelebrationOverlay
+        key={celebrationState.key}
+        active={celebrationState.active}
+        isJackpot={celebrationState.isJackpot}
+        soundEnabled={soundEnabled}
+        onBoomPulse={() => triggerShake(320)}
+        onDone={() => setCelebrationState((prev) => ({ ...prev, active: false }))}
+      />
+
+      <div className={`space-y-4 pb-6 ${screenShake ? 'iris-lotto-shake' : ''}`}>
       {/* Draw Selector & Refresh Bar */}
       <div className="flex items-center gap-2">
         <select
@@ -1470,5 +1885,6 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
         </div>
       ) : null}
     </div>
+    </>
   );
 }

@@ -21,6 +21,8 @@ import {
   Sparkles,
   Award,
   ShieldAlert,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import {
   addDoc,
@@ -95,12 +97,67 @@ export default function RunForGlowModal({
   const [speedWarning, setSpeedWarning] = useState(false);
   const [gpsError, setGpsError] = useState('');
   const [savingGps, setSavingGps] = useState(false);
+  const [pocketDimMode, setPocketDimMode] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
 
   const watchIdRef = useRef(null);
   const lastPosRef = useRef(null);
   const timerRef = useRef(null);
+  const wakeLockRef = useRef(null);
+  const segmentStartMsRef = useRef(0);
+  const accumSecRef = useRef(0);
+  const distanceRef = useRef(0);
   const runStatusRef = useRef('idle');
   runStatusRef.current = runStatus;
+  distanceRef.current = gpsDistanceKm;
+
+  const ACTIVE_RUN_KEY = 'iris_active_gps_run_v1';
+
+  const persistRunState = (statusVal, distVal, accumSecVal, segStartMsVal, lastPosVal) => {
+    try {
+      if (statusVal === 'idle') {
+        localStorage.removeItem(ACTIVE_RUN_KEY);
+      } else {
+        localStorage.setItem(
+          ACTIVE_RUN_KEY,
+          JSON.stringify({
+            status: statusVal,
+            distanceKm: distVal,
+            accumSec: accumSecVal,
+            segmentStartMs: segStartMsVal,
+            lastPos: lastPosVal,
+            savedAtMs: Date.now(),
+          })
+        );
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const acquireWakeLock = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && 'wakeLock' in navigator && !wakeLockRef.current) {
+        const sentinel = await navigator.wakeLock.request('screen');
+        wakeLockRef.current = sentinel;
+        setWakeLockActive(true);
+        sentinel.addEventListener('release', () => {
+          wakeLockRef.current = null;
+          setWakeLockActive(false);
+        });
+      }
+    } catch {
+      setWakeLockActive(false);
+    }
+  };
+
+  const releaseWakeLock = () => {
+    if (wakeLockRef.current) {
+      wakeLockRef.current.release().catch(() => {});
+      wakeLockRef.current = null;
+    }
+    setWakeLockActive(false);
+  };
 
   // Proof Upload state
   const [uploadKm, setUploadKm] = useState('');
@@ -177,15 +234,83 @@ export default function RunForGlowModal({
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
+    releaseWakeLock();
   };
 
+  // Restore unfinished run session if user accidentally closed/reloaded while running
   useEffect(() => {
     if (!isOpen) {
       stopGpsWatch();
-      setRunStatus('idle');
+      setPocketDimMode(false);
+      return undefined;
+    }
+    try {
+      const raw = localStorage.getItem(ACTIVE_RUN_KEY);
+      if (raw && runStatusRef.current === 'idle') {
+        const saved = JSON.parse(raw);
+        if (saved && saved.savedAtMs && Date.now() - saved.savedAtMs < 4 * 60 * 60 * 1000) {
+          const dist = Number(saved.distanceKm || 0);
+          const extraSec =
+            saved.status === 'running' && saved.segmentStartMs
+              ? Math.max(0, Math.floor((Date.now() - saved.segmentStartMs) / 1000))
+              : 0;
+          const totalSec = Number(saved.accumSec || 0) + extraSec;
+          setGpsDistanceKm(dist);
+          distanceRef.current = dist;
+          accumSecRef.current = totalSec;
+          setGpsElapsedSec(totalSec);
+          lastPosRef.current = saved.lastPos || null;
+          setRunStatus('paused');
+        }
+      }
+    } catch {
+      // ignore
     }
     return () => stopGpsWatch();
   }, [isOpen]);
+
+  // Recover elapsed time, Wake Lock, and GPS distance when screen wakes back up from lock
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && runStatusRef.current === 'running') {
+        acquireWakeLock();
+        if (segmentStartMsRef.current) {
+          const elapsed = accumSecRef.current + Math.max(0, Math.floor((Date.now() - segmentStartMsRef.current) / 1000));
+          setGpsElapsedSec(elapsed);
+        }
+        // Immediately sample GPS on wake to bridge short screen-off gaps safely
+        if (navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              if (runStatusRef.current !== 'running') return;
+              const { latitude, longitude, accuracy } = pos.coords;
+              if (accuracy && accuracy > 80) return;
+              const now = pos.timestamp || Date.now();
+              if (lastPosRef.current) {
+                const dtSec = Math.max(1, (now - lastPosRef.current.ts) / 1000);
+                const deltaKm = haversineKm(lastPosRef.current.lat, lastPosRef.current.lon, latitude, longitude);
+                const avgKmh = (deltaKm / dtSec) * 3600;
+                const speedLimit = Number(config.maxSpeedKmh || 25);
+                if (deltaKm >= 0.01 && deltaKm <= 2.0 && avgKmh <= speedLimit) {
+                  const nextDist = Number((distanceRef.current + deltaKm).toFixed(3));
+                  distanceRef.current = nextDist;
+                  setGpsDistanceKm(nextDist);
+                  setCurrentSpeedKmh(Number(avgKmh.toFixed(1)));
+                }
+              }
+              lastPosRef.current = { lat: latitude, lon: longitude, ts: now };
+              persistRunState('running', distanceRef.current, accumSecRef.current, segmentStartMsRef.current, lastPosRef.current);
+            },
+            () => {},
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+          );
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [isOpen, config.maxSpeedKmh]);
 
   // Computed stats
   const mySubmissions = useMemo(() => {
@@ -273,13 +398,16 @@ export default function RunForGlowModal({
     }
     setGpsError('');
     setSpeedWarning(false);
-    lastPosRef.current = null;
+    segmentStartMsRef.current = Date.now();
     setRunStatus('running');
+    acquireWakeLock();
+    persistRunState('running', distanceRef.current, accumSecRef.current, segmentStartMsRef.current, lastPosRef.current);
 
     if (!timerRef.current) {
       timerRef.current = setInterval(() => {
-        if (runStatusRef.current === 'running') {
-          setGpsElapsedSec((s) => s + 1);
+        if (runStatusRef.current === 'running' && segmentStartMsRef.current) {
+          const total = accumSecRef.current + Math.max(0, Math.floor((Date.now() - segmentStartMsRef.current) / 1000));
+          setGpsElapsedSec(total);
         }
       }, 1000);
     }
@@ -299,18 +427,23 @@ export default function RunForGlowModal({
             setCurrentSpeedKmh(Number(calcSpeedKmh.toFixed(1)));
 
             const speedLimit = Number(config.maxSpeedKmh || 25);
-            if (calcSpeedKmh > speedLimit || deltaKm > 0.2) {
+            const maxStepKm = dtSec > 10 ? 2.0 : 0.25;
+            if (calcSpeedKmh > speedLimit || deltaKm > maxStepKm) {
               setSpeedWarning(true);
               lastPosRef.current = { lat: latitude, lon: longitude, ts: now };
               return;
             }
             setSpeedWarning(false);
             if (deltaKm >= 0.005) {
-              setGpsDistanceKm((prev) => Number((prev + deltaKm).toFixed(3)));
+              const nextDist = Number((distanceRef.current + deltaKm).toFixed(3));
+              distanceRef.current = nextDist;
+              setGpsDistanceKm(nextDist);
               lastPosRef.current = { lat: latitude, lon: longitude, ts: now };
+              persistRunState('running', nextDist, accumSecRef.current, segmentStartMsRef.current, lastPosRef.current);
             }
           } else {
             lastPosRef.current = { lat: latitude, lon: longitude, ts: now };
+            persistRunState('running', distanceRef.current, accumSecRef.current, segmentStartMsRef.current, lastPosRef.current);
           }
         },
         (err) => {
@@ -326,15 +459,31 @@ export default function RunForGlowModal({
   };
 
   const handlePauseGpsRun = () => {
+    if (segmentStartMsRef.current) {
+      accumSecRef.current += Math.max(0, Math.floor((Date.now() - segmentStartMsRef.current) / 1000));
+      segmentStartMsRef.current = 0;
+      setGpsElapsedSec(accumSecRef.current);
+    }
     setRunStatus('paused');
+    setPocketDimMode(false);
+    releaseWakeLock();
     lastPosRef.current = null;
+    persistRunState('paused', distanceRef.current, accumSecRef.current, 0, null);
   };
 
   const handleFinishGpsRun = async () => {
+    const finalSec =
+      accumSecRef.current +
+      (runStatusRef.current === 'running' && segmentStartMsRef.current
+        ? Math.max(0, Math.floor((Date.now() - segmentStartMsRef.current) / 1000))
+        : 0);
     stopGpsWatch();
-    const finalKm = Number(gpsDistanceKm.toFixed(2));
-    const finalSec = gpsElapsedSec;
+    const finalKm = Number(distanceRef.current.toFixed(2));
     setRunStatus('idle');
+    setPocketDimMode(false);
+    accumSecRef.current = 0;
+    segmentStartMsRef.current = 0;
+    persistRunState('idle', 0, 0, 0, null);
 
     if (finalKm < 0.1) {
       showToast?.('ระยะทางน้อยกว่า 0.10 กม. ยังไม่ถูกบันทึก ลองวิ่งต่ออีกนิดนะคะ 🏃‍♀️', 'info');
@@ -732,8 +881,24 @@ export default function RunForGlowModal({
                   </>
                 )}
               </div>
-              <p className="text-[10px] text-center text-slate-400">
-                แนะนำเปิดหน้าจอไว้ขณะวิ่ง หรือหากใช้นาฬิกาวิ่ง Garmin/Apple Watch สามารถใช้แท็บ &ldquo;ส่งรูปผลวิ่ง&rdquo; ได้เลยค่ะ
+              {runStatus === 'running' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    acquireWakeLock();
+                    setPocketDimMode(true);
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-900 border border-emerald-400/30 text-emerald-200 text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Moon size={14} className="text-amber-300" />
+                  โหมดจอดำใส่กระเป๋า (กันหน้าจอดับ &amp; ประหยัดแบต)
+                </button>
+              )}
+
+              <p className="text-[10px] text-center text-slate-400 leading-relaxed">
+                {wakeLockActive
+                  ? '🟢 เปิดระบบกันหน้าจอดับ (Wake Lock) แล้ว — แตะ "โหมดจอดำใส่กระเป๋า" เพื่อประหยัดแบตขณะวิ่งได้เลยค่ะ'
+                  : '💡 หากกดปุ่มล็อกหน้าจอ มือถือจะพัก GPS ชั่วคราว แนะนำกด "โหมดจอดำใส่กระเป๋า" หรือใช้นาฬิกาวิ่งแล้วส่งรูปผลวิ่งค่ะ'}
               </p>
             </div>
           )}
@@ -900,6 +1065,38 @@ export default function RunForGlowModal({
           )}
         </div>
       </div>
+
+      {/* Pocket Dim Mode (OLED Black Screen to keep GPS alive & save battery without OS locking screen) */}
+      {pocketDimMode && runStatus === 'running' && (
+        <div
+          className="fixed inset-0 z-[140] bg-black text-white flex flex-col items-center justify-center p-6 select-none"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="text-center space-y-3 opacity-75">
+            <div className="text-xs font-bold text-emerald-400 flex items-center justify-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              กำลังจับระยะ GPS (โหมดจอดำประหยัดแบต)
+            </div>
+            <div className="text-6xl font-black tabular-nums tracking-tight text-slate-100">
+              {gpsDistanceKm.toFixed(2)}
+            </div>
+            <div className="text-sm font-bold text-slate-400">
+              กม. • {fmtDuration(gpsElapsedSec)} • {currentSpeedKmh.toFixed(1)} กม./ชม.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPocketDimMode(false)}
+            className="mt-12 px-6 py-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-slate-200 text-xs font-black flex items-center gap-2 cursor-pointer"
+          >
+            <Sun size={15} className="text-amber-300" /> แตะเพื่อกลับหน้าจอปกติ
+          </button>
+          <p className="text-[10px] text-slate-500 mt-4 text-center max-w-xs">
+            ไม่ต้องกดปุ่มล็อกข้างเครื่อง วางใส่กระเป๋าได้เลย หน้าจอดำจะช่วยประหยัดแบตและไม่ตัดสัญญาณ GPS ค่ะ
+          </p>
+        </div>
+      )}
     </div>
   );
 }
+

@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, pointsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, pointsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -479,6 +479,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
           <span className="bg-gradient-to-r from-sky-500 to-teal-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
             เช็กเลย ☀️
+          </span>
+        </div>
+      )}
+
+      {/* 📺 แบนเนอร์ทีวีสด & ค้นหาคลิปในแอป (IRIS TV & Video Search) */}
+      {onOpenTvVideo && (
+        <div
+          onClick={onOpenTvVideo}
+          className="bg-gradient-to-r from-[#fff1f2] via-[#fef2f8] to-[#f3f0ff] border border-rose-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-pink-500 to-violet-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              📺
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+                <span>ทีวีสด &amp; ค้นหาคลิป (IRIS TV)</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">HD</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                ทีวีดิจิทัลไทย 9 ช่องสด • ค้นหาคลิป YouTube ดูในแอปได้ทันที
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-rose-500 to-violet-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            ดูเลย 🎬
           </span>
         </div>
       )}

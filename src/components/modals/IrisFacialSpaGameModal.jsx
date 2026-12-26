@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import {
   X,
   Volume2,
@@ -8,9 +9,10 @@ import {
   Calendar,
   Trophy,
   CheckCircle2,
+  Orbit,
 } from 'lucide-react';
 
-// 🎵 Realistic Synthesized ASMR Audio Engine
+// 🎵 Synthesized ASMR Web Audio SFX
 function createAsmrAudio() {
   let ctx = null;
   const getCtx = () => {
@@ -27,7 +29,6 @@ function createAsmrAudio() {
       const c = getCtx();
       if (!c) return;
       const now = c.currentTime;
-      // Wet organic pop + crisp release click
       const osc = c.createOscillator();
       const gain = c.createGain();
       osc.type = 'sine';
@@ -48,9 +49,7 @@ function createAsmrAudio() {
       const len = Math.floor(c.sampleRate * 0.055);
       const buf = c.createBuffer(1, len, c.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
-      }
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5);
       const src = c.createBufferSource();
       src.buffer = buf;
       const bp = c.createBiquadFilter();
@@ -121,190 +120,143 @@ function createAsmrAudio() {
   };
 }
 
+// 3D Sculpted Nose & Cheek Surface Heightfield z = f(x, y)
+// Coordinate domain: x in [-2.6, 2.6], y in [-2.6, 2.6]
+function skinSurfaceZ(x, y) {
+  // Base curved face/cheek dome
+  const faceDome = Math.max(0, 0.55 - 0.055 * (x * x + y * y * 0.7));
+  // Sculpted 3D nose bridge (elongated Gaussian ridge along x=0, y in [-0.7, 1.5])
+  const bridgeY = Math.max(0, 1 - Math.pow((y - 0.35) / 1.35, 2));
+  const bridge = 0.82 * Math.exp(-(x * x) / 0.34) * bridgeY;
+  // Rounded 3D nose tip at (0, -0.42)
+  const tip = 0.62 * Math.exp(-((x * x) / 0.32 + Math.pow(y + 0.42, 2) / 0.24));
+  // Left & Right 3D nose wings (alae)
+  const wingL = 0.34 * Math.exp(-(Math.pow(x + 0.66, 2) / 0.16 + Math.pow(y + 0.52, 2) / 0.16));
+  const wingR = 0.34 * Math.exp(-(Math.pow(x - 0.66, 2) / 0.16 + Math.pow(y + 0.52, 2) / 0.16));
+  // Soft rounded cheeks on both sides
+  const cheekL = 0.26 * Math.exp(-(Math.pow(x + 1.55, 2) / 0.9 + Math.pow(y + 0.15, 2) / 1.1));
+  const cheekR = 0.26 * Math.exp(-(Math.pow(x - 1.55, 2) / 0.9 + Math.pow(y + 0.15, 2) / 1.1));
+  return faceDome + bridge + tip + wingL + wingR + cheekL + cheekR;
+}
+
+// Generate realistic skin color & micro-pore bump textures on offscreen canvases
+function buildSkinMaps() {
+  const size = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d');
+
+  const g = cCtx.createRadialGradient(size * 0.5, size * 0.48, 24, size * 0.5, size * 0.5, size * 0.6);
+  g.addColorStop(0, '#f7d6c1');
+  g.addColorStop(0.5, '#eabca0');
+  g.addColorStop(1, '#d49d7e');
+  cCtx.fillStyle = g;
+  cCtx.fillRect(0, 0, size, size);
+
+  // Rosy cheek warmth
+  const blushL = cCtx.createRadialGradient(size * 0.22, size * 0.55, 10, size * 0.22, size * 0.55, size * 0.22);
+  blushL.addColorStop(0, 'rgba(244,114,148,0.22)');
+  blushL.addColorStop(1, 'rgba(244,114,148,0)');
+  cCtx.fillStyle = blushL;
+  cCtx.fillRect(0, 0, size, size);
+
+  const blushR = cCtx.createRadialGradient(size * 0.78, size * 0.55, 10, size * 0.78, size * 0.55, size * 0.22);
+  blushR.addColorStop(0, 'rgba(244,114,148,0.22)');
+  blushR.addColorStop(1, 'rgba(244,114,148,0)');
+  cCtx.fillStyle = blushR;
+  cCtx.fillRect(0, 0, size, size);
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d');
+  bCtx.fillStyle = '#888888';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Fine organic skin pores & micro-texture
+  for (let i = 0; i < 3500; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 0.8 + Math.random() * 1.4;
+    bCtx.fillStyle = Math.random() > 0.35 ? 'rgba(55,55,55,0.45)' : 'rgba(190,190,190,0.3)';
+    bCtx.beginPath();
+    bCtx.arc(x, y, r, 0, Math.PI * 2);
+    bCtx.fill();
+
+    cCtx.fillStyle = Math.random() > 0.5 ? 'rgba(140,78,52,0.06)' : 'rgba(255,245,235,0.06)';
+    cCtx.beginPath();
+    cCtx.arc(x, y, r, 0, Math.PI * 2);
+    cCtx.fill();
+  }
+
+  const colorTex = new THREE.CanvasTexture(colorCanvas);
+  colorTex.colorSpace = THREE.SRGBColorSpace;
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+  return { colorTex, bumpTex };
+}
+
 const STAGES = [
   {
     id: 'cleanse',
     step: 1,
-    title: 'โฟมล้างหน้าซูมรูขุมขน',
+    title: 'โฟมล้างหน้า 3D',
     icon: '🫧',
-    hint: 'ถูฟองโฟมละเอียดวนให้ทั่วผิวเพื่อสลายคราบมันและสิ่งอุดตัน',
+    hint: 'ถูฟองโฟม 3 มิติวนให้ทั่วสันจมูกและแก้มเพื่อล้างคราบมัน',
     accent: 'from-sky-400 to-cyan-500',
   },
   {
     id: 'peel',
     step: 2,
-    title: 'ลอกแผ่นสิวเสี้ยนจมูก (ซูมใกล้)',
+    title: 'ลอกแผ่นสิวเสี้ยน 3D',
     icon: '🩹',
-    hint: 'ลากนิ้วดึงแผ่นชาร์โคลขึ้นช้าๆ ดูหัวสิวเสี้ยน 36 ตอยืดหลุดจากรูขุมขน!',
+    hint: 'ลากนิ้วดึงขึ้นช้าๆ ดูแผ่นชาร์โคลม้วน 3 มิติพร้อมตอสิวเสี้ยน 36 ตอหลุดขึ้นมา!',
     accent: 'from-slate-700 to-teal-600',
   },
   {
     id: 'pop',
     step: 3,
-    title: 'กดสิวด้วยไม้กดสิวสเตนเลส',
+    title: 'กดสิว 3D ด้วยไม้กดสเตนเลส',
     icon: '🎯',
-    hint: 'กดค้างบนเม็ดสิวเพื่อบีบดันหัวสิวให้ค่อยๆ ยืดหลุดออกมาจน POP!',
+    hint: 'กดค้างที่เม็ดสิว 3 มิติ ไม้กดสิวจะบีบดันหัวสิวยืดออกมาจนดีด POP!',
     accent: 'from-rose-500 to-pink-500',
   },
   {
     id: 'serum',
     step: 4,
-    title: 'ลงเซรั่ม Glass Skin ฉ่ำโกลว์',
+    title: 'ลงเซรั่ม 3D Glass Skin',
     icon: '💎',
-    hint: 'ลากนิ้วเกลี่ยเซรั่มไข่มุก IRIS ให้ผิวฉ่ำเงาโกลว์ 100%',
+    hint: 'เกลี่ยเม็ดเซรั่มไข่มุก 3 มิติให้ผิวฉ่ำเงาสะท้อนแสง 100%',
     accent: 'from-violet-500 to-fuchsia-500',
   },
 ];
-
-const W = 340;
-const H = 400;
-
-// Pre-generate realistic organic skin micro-pores texture once onto an offscreen canvas
-function buildSkinTextureCanvas() {
-  const off = document.createElement('canvas');
-  off.width = W;
-  off.height = H;
-  const ctx = off.getContext('2d');
-
-  // Rich natural 3D skin lighting gradient (macro nose/cheek contour)
-  const bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 18, W * 0.5, H * 0.5, W * 0.85);
-  bg.addColorStop(0, '#fae0ce');
-  bg.addColorStop(0.45, '#efc4aa');
-  bg.addColorStop(0.8, '#dda687');
-  bg.addColorStop(1, '#c78c6d');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle organic micro-pores & fine skin grain
-  for (let i = 0; i < 650; i++) {
-    const x = Math.random() * W;
-    const y = Math.random() * H;
-    const r = 0.6 + Math.random() * 1.1;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(135,75,48,0.09)' : 'rgba(255,245,235,0.12)';
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Soft realistic nose bridge & nostril contour shading
-  const bridgeLight = ctx.createLinearGradient(W * 0.38, 0, W * 0.62, 0);
-  bridgeLight.addColorStop(0, 'rgba(155,95,65,0)');
-  bridgeLight.addColorStop(0.5, 'rgba(255,245,238,0.28)');
-  bridgeLight.addColorStop(1, 'rgba(155,95,65,0)');
-  ctx.fillStyle = bridgeLight;
-  ctx.fillRect(W * 0.36, 35, W * 0.28, H * 0.68);
-
-  // Subtle nose wing creases (left & right)
-  ctx.strokeStyle = 'rgba(145,86,58,0.26)';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(W * 0.26, H * 0.66, 36, -0.5, 0.9);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(W * 0.74, H * 0.66, 36, Math.PI - 0.9, Math.PI + 0.5);
-  ctx.stroke();
-
-  return off;
-}
-
-function createInitialGameState() {
-  // Stage 1: oily patches
-  const oils = [];
-  for (let i = 0; i < 14; i++) {
-    oils.push({
-      x: 60 + (i % 4) * 72 + (Math.random() * 20 - 10),
-      y: 70 + Math.floor(i / 4) * 76 + (Math.random() * 18 - 9),
-      r: 32 + Math.random() * 10,
-      alpha: 1,
-    });
-  }
-
-  // Stage 2: 36 realistic nose blackhead pores
-  const blackheads = [];
-  const rows = [
-    { y: 120, xs: [138, 158, 178, 198] },
-    { y: 146, xs: [122, 142, 162, 182, 202, 218] },
-    { y: 174, xs: [104, 126, 148, 170, 192, 214, 236] },
-    { y: 204, xs: [94, 118, 142, 166, 190, 214, 238, 250] },
-    { y: 234, xs: [102, 126, 150, 174, 198, 222, 240] },
-    { y: 262, xs: [126, 152, 178, 204] },
-  ];
-  rows.forEach((row, rIdx) => {
-    row.xs.forEach((x, cIdx) => {
-      blackheads.push({
-        id: `bh_${rIdx}_${cIdx}`,
-        x: x + (Math.random() * 8 - 4),
-        y: row.y + (Math.random() * 8 - 4),
-        r: 2.6 + Math.random() * 1.4,
-        plugLen: 12 + Math.random() * 11, // long realistic sebum filament!
-        snapped: false,
-      });
-    });
-  });
-
-  // Stage 3: 5 detailed macro pimples
-  const pimples = [
-    { id: 'pm1', x: 96, y: 118, r: 22, squeeze: 0, popped: false, calm: 0 },
-    { id: 'pm2', x: 244, y: 126, r: 20, squeeze: 0, popped: false, calm: 0 },
-    { id: 'pm3', x: 170, y: 196, r: 25, squeeze: 0, popped: false, calm: 0 },
-    { id: 'pm4', x: 108, y: 286, r: 21, squeeze: 0, popped: false, calm: 0 },
-    { id: 'pm5', x: 232, y: 278, r: 22, squeeze: 0, popped: false, calm: 0 },
-  ];
-
-  // Stage 4: serum droplets
-  const serums = [];
-  for (let i = 0; i < 10; i++) {
-    serums.push({
-      x: 68 + (i % 3) * 102 + (Math.random() * 16 - 8),
-      y: 82 + Math.floor(i / 3) * 86 + (Math.random() * 14 - 7),
-      absorbed: false,
-    });
-  }
-
-  return {
-    oils,
-    foamBubbles: [],
-    blackheads,
-    stripApplied: false,
-    peelPct: 0, // 0..100
-    pimples,
-    activePimpleId: null,
-    flyingPlugs: [],
-    serums,
-    sparkles: [],
-    pointer: null,
-    dragging: false,
-  };
-}
 
 export default function IrisFacialSpaGameModal({ isOpen, onClose, onGoToBooking, showToast }) {
   const sfxRef = useRef(null);
   if (!sfxRef.current) sfxRef.current = createAsmrAudio();
 
+  const mountRef = useRef(null);
   const [muted, setMuted] = useState(false);
   const [stageIdx, setStageIdx] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
   const [score, setScore] = useState(0);
   const [bestScore, setBestScore] = useState(() => {
     try {
-      return Number(window.localStorage.getItem('iris_spa_game_best_v2') || 0);
+      return Number(window.localStorage.getItem('iris_spa_3d_best_v1') || 0);
     } catch {
       return 0;
     }
   });
-  const [stripReadyUI, setStripReadyUI] = useState(false);
+  const [stripAppliedUI, setStripAppliedUI] = useState(false);
   const [peeledCountUI, setPeeledCountUI] = useState(0);
+  const [cameraSideAngle, setCameraSideAngle] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [resetTick, setResetTick] = useState(0);
 
-  const canvasRef = useRef(null);
-  const skinTexRef = useRef(null);
-  const gameRef = useRef(createInitialGameState());
   const stageRef = useRef(0);
   const mutedRef = useRef(false);
+  const sideCamRef = useRef(false);
   const startTimeRef = useRef(Date.now());
-  const lastSoundRef = useRef(0);
-  const lastPeelSoundRef = useRef(0);
 
   useEffect(() => {
     stageRef.current = stageIdx;
@@ -314,671 +266,675 @@ export default function IrisFacialSpaGameModal({ isOpen, onClose, onGoToBooking,
     mutedRef.current = muted;
   }, [muted]);
 
+  useEffect(() => {
+    sideCamRef.current = cameraSideAngle;
+  }, [cameraSideAngle]);
+
   const resetGame = useCallback(() => {
-    gameRef.current = createInitialGameState();
     stageRef.current = 0;
     setStageIdx(0);
     setProgressPct(0);
     setScore(0);
-    setStripReadyUI(false);
+    setStripAppliedUI(false);
     setPeeledCountUI(0);
-    startTimeRef.current = Date.now();
     setElapsedSec(0);
-    lastPeelSoundRef.current = 0;
+    startTimeRef.current = Date.now();
+    setResetTick((t) => t + 1);
   }, []);
 
+  // Build & run true 3D Three.js WebGL scene
   useEffect(() => {
-    if (isOpen) {
-      if (!skinTexRef.current) skinTexRef.current = buildSkinTextureCanvas();
-      resetGame();
+    if (!isOpen || !mountRef.current) return;
+    const container = mountRef.current;
+    const width = container.clientWidth || 330;
+    const height = container.clientHeight || 388;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#fce8f0');
+
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 50);
+    camera.position.set(0.65, -0.45, 5.25);
+    camera.lookAt(0, 0.05, 0.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    // Studio 3-Point Lighting
+    const hemi = new THREE.HemisphereLight('#fff5f0', '#d8a48f', 0.9);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight('#fffaf5', 1.45);
+    keyLight.position.set(2.8, 3.6, 5.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight('#ffd6e8', 1.2, 12);
+    rimLight.position.set(-3.2, 1.5, 2.5);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.PointLight('#e0f2fe', 0.55, 10);
+    fillLight.position.set(2.5, -2.5, 3.0);
+    scene.add(fillLight);
+
+    // 1. 3D Sculpted Skin Surface Mesh (High-res 80x80 vertex mesh!)
+    const { colorTex, bumpTex } = buildSkinMaps();
+    const skinGeo = new THREE.PlaneGeometry(5.2, 5.2, 76, 76);
+    const posAttr = skinGeo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      posAttr.setZ(i, skinSurfaceZ(x, y));
     }
-  }, [isOpen, resetGame]);
+    skinGeo.computeVertexNormals();
 
-  // 60 FPS Realistic Macro Render + Physics Loop
-  useEffect(() => {
-    if (!isOpen) return;
-    let rafId = null;
+    const skinMat = new THREE.MeshPhysicalMaterial({
+      map: colorTex,
+      bumpMap: bumpTex,
+      bumpScale: 0.032,
+      roughness: 0.52,
+      metalness: 0.0,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.45,
+    });
+    const skinMesh = new THREE.Mesh(skinGeo, skinMat);
+    skinMesh.receiveShadow = true;
+    scene.add(skinMesh);
 
-    const tick = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) {
-        rafId = requestAnimationFrame(tick);
+    // 2. STAGE 1: 3D Oily Patches + Glossy 3D Soap Bubbles
+    const oilGroup = new THREE.Group();
+    scene.add(oilGroup);
+    const oils = [];
+    const oilGeo = new THREE.CircleGeometry(0.42, 20);
+    for (let i = 0; i < 12; i++) {
+      const ox = -1.35 + (i % 4) * 0.9 + (Math.random() * 0.2 - 0.1);
+      const oy = -1.15 + Math.floor(i / 4) * 0.95 + (Math.random() * 0.2 - 0.1);
+      const oz = skinSurfaceZ(ox, oy) + 0.02;
+      const mat = new THREE.MeshStandardMaterial({
+        color: '#8f623d',
+        transparent: true,
+        opacity: 0.36,
+        roughness: 0.22,
+        depthWrite: false,
+      });
+      const m = new THREE.Mesh(oilGeo, mat);
+      m.position.set(ox, oy, oz);
+      oilGroup.add(m);
+      oils.push({ mesh: m, x: ox, y: oy, alpha: 1 });
+    }
+
+    const foamBubbles = [];
+    const bubbleGeo = new THREE.SphereGeometry(0.11, 14, 14);
+    const bubbleMat = new THREE.MeshPhysicalMaterial({
+      color: '#ffffff',
+      roughness: 0.08,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.85,
+    });
+
+    // 3. STAGE 2: 36 REAL 3D BLACKHEAD PLUGS + 3D CURLING CHARCOAL NOSE STRIP
+    const peelGroup = new THREE.Group();
+    peelGroup.visible = false;
+    scene.add(peelGroup);
+
+    const blackheads = [];
+    const plugRootGeo = new THREE.CylinderGeometry(0.018, 0.032, 0.24, 10);
+    plugRootGeo.rotateX(Math.PI / 2); // align along Z normal
+    const plugTipGeo = new THREE.SphereGeometry(0.032, 10, 10);
+    const plugRootMat = new THREE.MeshStandardMaterial({ color: '#fef08a', roughness: 0.35 });
+    const plugTipMat = new THREE.MeshStandardMaterial({ color: '#1c1512', roughness: 0.4 });
+
+    const bhRows = [
+      { y: 0.65, xs: [-0.35, -0.12, 0.12, 0.35] },
+      { y: 0.35, xs: [-0.52, -0.26, 0, 0.26, 0.52] },
+      { y: 0.02, xs: [-0.68, -0.42, -0.15, 0.15, 0.42, 0.68] },
+      { y: -0.3, xs: [-0.82, -0.56, -0.28, 0, 0.28, 0.56, 0.82] },
+      { y: -0.58, xs: [-0.74, -0.46, -0.18, 0.18, 0.46, 0.74] },
+      { y: -0.82, xs: [-0.45, -0.15, 0.15, 0.45] },
+    ];
+    bhRows.forEach((row) => {
+      row.xs.forEach((rx) => {
+        const bx = rx + (Math.random() * 0.07 - 0.035);
+        const by = row.y + (Math.random() * 0.07 - 0.035);
+        const bz = skinSurfaceZ(bx, by);
+        const plug = new THREE.Group();
+        const root = new THREE.Mesh(plugRootGeo, plugRootMat);
+        root.position.z = -0.11;
+        const tip = new THREE.Mesh(plugTipGeo, plugTipMat);
+        tip.position.z = 0.01;
+        plug.add(root);
+        plug.add(tip);
+        plug.position.set(bx, by, bz);
+        peelGroup.add(plug);
+        blackheads.push({ group: plug, x: bx, y: by, baseZ: bz });
+      });
+    });
+
+    // 3D Charcoal Nose Strip Mesh (subdivided so it physically curls in 3D!)
+    const stripW = 2.15;
+    const stripH = 1.95;
+    const stripYCenter = -0.08;
+    const stripGeo = new THREE.PlaneGeometry(stripW, stripH, 24, 28);
+    const stripBaseXY = [];
+    const sPos = stripGeo.attributes.position;
+    for (let i = 0; i < sPos.count; i++) {
+      const vx = sPos.getX(i);
+      const vy = sPos.getY(i) + stripYCenter;
+      stripBaseXY.push({ x: vx, y: vy });
+    }
+    const stripMat = new THREE.MeshStandardMaterial({
+      color: '#171c26',
+      roughness: 0.78,
+      metalness: 0.06,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.96,
+    });
+    const stripMesh = new THREE.Mesh(stripGeo, stripMat);
+    stripMesh.visible = false;
+    stripMesh.castShadow = true;
+    peelGroup.add(stripMesh);
+
+    // Helper: deform 3D nose strip & attached 3D blackhead plugs for peelPct (0..100)
+    const update3DStripPeel = (pct) => {
+      const bottomY = stripYCenter - stripH / 2; // -1.055
+      const topY = stripYCenter + stripH / 2; // +0.895
+      const peelLineY = bottomY + (pct / 100) * (stripH + 0.15);
+      const pos = stripGeo.attributes.position;
+
+      for (let i = 0; i < pos.count; i++) {
+        const { x, y } = stripBaseXY[i];
+        const baseZ = skinSurfaceZ(x, y) + 0.035;
+        if (y >= peelLineY) {
+          pos.setXYZ(i, x, y, baseZ);
+        } else {
+          // Physically curl the peeled portion UP and OUTWARD toward the 3D camera!
+          const d = peelLineY - y;
+          const R = 0.36; // 3D curl radius
+          const angle = Math.min(Math.PI * 0.92, d / R);
+          const extra = Math.max(0, d - R * Math.PI * 0.92);
+          const curledY = peelLineY + R * Math.sin(angle) + extra * 0.95;
+          const curledZ = baseZ + R * (1 - Math.cos(angle)) + extra * 0.32;
+          pos.setXYZ(i, x, curledY, curledZ);
+        }
+      }
+      pos.needsUpdate = true;
+      stripGeo.computeVertexNormals();
+
+      // Pull each 3D blackhead plug OUT of its nose pore and ride upward on the curled 3D strip!!
+      let peeledCount = 0;
+      blackheads.forEach((bh) => {
+        if (bh.y >= peelLineY) {
+          bh.group.position.set(bh.x, bh.y, bh.baseZ);
+          bh.group.rotation.set(0, 0, 0);
+        } else {
+          peeledCount++;
+          const d = peelLineY - bh.y;
+          const R = 0.36;
+          const angle = Math.min(Math.PI * 0.92, d / R);
+          const extra = Math.max(0, d - R * Math.PI * 0.92);
+          const cy = peelLineY + R * Math.sin(angle) + extra * 0.95;
+          const cz = bh.baseZ + 0.04 + R * (1 - Math.cos(angle)) + extra * 0.32;
+          bh.group.position.set(bh.x, cy, cz);
+          // Rotate plug so its creamy yellow sebum root points straight out of the curled underside!
+          bh.group.rotation.x = -angle;
+        }
+      });
+      setPeeledCountUI(peeledCount);
+    };
+
+    // 4. STAGE 3: 6 TRUE 3D PIMPLES + 3D CHROME COMEDONE EXTRACTOR
+    const pimpleGroup = new THREE.Group();
+    pimpleGroup.visible = false;
+    scene.add(pimpleGroup);
+
+    const pimples = [];
+    const pimpleCoords = [
+      { x: -1.25, y: 0.72, r: 0.25 },
+      { x: 1.22, y: 0.65, r: 0.23 },
+      { x: -0.05, y: -0.35, r: 0.27 },
+      { x: -1.15, y: -0.68, r: 0.24 },
+      { x: 1.18, y: -0.62, r: 0.25 },
+      { x: 0.12, y: 0.85, r: 0.22 },
+    ];
+    const domeGeo = new THREE.SphereGeometry(1, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.65);
+    domeGeo.rotateX(Math.PI / 2);
+    const coreGeo = new THREE.CapsuleGeometry(0.065, 0.22, 8, 12);
+    coreGeo.rotateX(Math.PI / 2);
+
+    pimpleCoords.forEach((pc, idx) => {
+      const pz = skinSurfaceZ(pc.x, pc.y);
+      const wrap = new THREE.Group();
+      wrap.position.set(pc.x, pc.y, pz - 0.04);
+
+      const domeMat = new THREE.MeshPhysicalMaterial({
+        color: '#e11d48',
+        roughness: 0.28,
+        clearcoat: 0.65,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const dome = new THREE.Mesh(domeGeo, domeMat);
+      dome.scale.set(pc.r, pc.r, pc.r * 0.85);
+      dome.castShadow = true;
+      wrap.add(dome);
+
+      const coreMat = new THREE.MeshPhysicalMaterial({
+        color: '#fef08a',
+        emissive: '#713f12',
+        emissiveIntensity: 0.15,
+        roughness: 0.22,
+        clearcoat: 0.9,
+      });
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      core.position.z = pc.r * 0.35;
+      core.scale.set(0.75, 0.75, 0.45);
+      wrap.add(core);
+
+      pimpleGroup.add(wrap);
+      pimples.push({
+        id: `p3d_${idx}`,
+        x: pc.x,
+        y: pc.y,
+        z: pz,
+        r: pc.r,
+        wrap,
+        dome,
+        domeMat,
+        core,
+        squeeze: 0,
+        popped: false,
+      });
+    });
+
+    // True 3D Metallic Chrome Comedone Extractor Tool
+    const extractor = new THREE.Group();
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: '#e2e8f0',
+      metalness: 0.95,
+      roughness: 0.12,
+    });
+    const loopMesh = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.032, 12, 28), chromeMat);
+    const handleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 2.2, 16), chromeMat);
+    handleMesh.position.set(0.95, -0.75, 0.35);
+    handleMesh.rotation.z = Math.PI * 0.32;
+    handleMesh.rotation.x = -0.28;
+    extractor.add(loopMesh);
+    extractor.add(handleMesh);
+    extractor.visible = false;
+    scene.add(extractor);
+
+    const flyingPlugs = [];
+
+    // 5. STAGE 4: 3D PEARL GLASS-SKIN SERUM SPHERES
+    const serumGroup = new THREE.Group();
+    serumGroup.visible = false;
+    scene.add(serumGroup);
+    const serums = [];
+    const serumGeo = new THREE.SphereGeometry(0.18, 20, 20);
+    const serumCoords = [
+      [-1.1, 0.75], [0, 0.85], [1.1, 0.75],
+      [-1.2, -0.05], [0, -0.15], [1.2, -0.05],
+      [-0.95, -0.85], [0, -0.8], [0.95, -0.85],
+    ];
+    serumCoords.forEach(([sx, sy]) => {
+      const sz = skinSurfaceZ(sx, sy) + 0.12;
+      const smat = new THREE.MeshPhysicalMaterial({
+        color: '#f5d0fe',
+        emissive: '#a855f7',
+        emissiveIntensity: 0.18,
+        roughness: 0.06,
+        clearcoat: 1.0,
+        transmission: 0.35,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const sm = new THREE.Mesh(serumGeo, smat);
+      sm.position.set(sx, sy, sz);
+      sm.castShadow = true;
+      serumGroup.add(sm);
+      serums.push({ mesh: sm, x: sx, y: sy, absorbed: false });
+    });
+
+    // Interaction state inside 3D closure
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    let isDragging = false;
+    let stripApplied = false;
+    let peelPct = 0;
+    let activePimple = null;
+    let lastFoamTime = 0;
+    let lastPeelSfx = 0;
+    let lastSqueezeSfx = 0;
+    let pointerNdcX = 0;
+    let pointerNdcY = 0;
+
+    const hitSkinPoint = (clientX, clientY) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      pointerNdcX = ndc.x;
+      pointerNdcY = ndc.y;
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(skinMesh);
+      return hits.length > 0 ? hits[0].point : null;
+    };
+
+    const handleMoveAt = (clientX, clientY) => {
+      const st = stageRef.current;
+      const pt = hitSkinPoint(clientX, clientY);
+      const now = Date.now();
+
+      if (st === 0 && pt) {
+        // Spawn 3D glossy foam bubble on skin
+        const b = new THREE.Mesh(bubbleGeo, bubbleMat.clone());
+        b.position.set(pt.x + (Math.random() * 0.16 - 0.08), pt.y + (Math.random() * 0.16 - 0.08), pt.z + 0.09);
+        const sc = 0.65 + Math.random() * 0.8;
+        b.scale.setScalar(sc);
+        scene.add(b);
+        foamBubbles.push({ mesh: b, life: 1 });
+
+        let hitOil = false;
+        oils.forEach((o) => {
+          if (o.alpha > 0 && Math.hypot(o.x - pt.x, o.y - pt.y) < 0.62) {
+            o.alpha = Math.max(0, o.alpha - 0.16);
+            o.mesh.material.opacity = 0.36 * o.alpha;
+            hitOil = true;
+          }
+        });
+        if (hitOil) {
+          if (!mutedRef.current && now - lastFoamTime > 95) {
+            sfxRef.current.playFoam();
+            lastFoamTime = now;
+          }
+          const avg = oils.reduce((a, o) => a + (1 - o.alpha), 0) / oils.length;
+          const pct = Math.min(100, Math.round(avg * 100));
+          setProgressPct(pct);
+          if (pct >= 96) {
+            if (!mutedRef.current) sfxRef.current.playChime();
+            setScore((s) => s + 200);
+            oilGroup.visible = false;
+            peelGroup.visible = true;
+            stageRef.current = 1;
+            setStageIdx(1);
+            setProgressPct(0);
+          }
+        }
+      } else if (st === 1 && stripApplied) {
+        // Use NDC y (-0.6 to +0.55) to smoothly drag the 3D charcoal strip upward!
+        const raw = ((ndc.y + 0.55) / 1.1) * 100;
+        const nextPct = Math.max(peelPct, Math.min(100, raw));
+        if (nextPct > peelPct) {
+          peelPct = nextPct;
+          update3DStripPeel(peelPct);
+          setProgressPct(Math.round(peelPct));
+          if (peelPct - lastPeelSfx >= 7) {
+            lastPeelSfx = peelPct;
+            if (!mutedRef.current) sfxRef.current.playPeelCrack();
+            if (navigator.vibrate) navigator.vibrate(14);
+            setScore((s) => s + 18);
+          }
+          if (peelPct >= 99) {
+            peelPct = 100;
+            update3DStripPeel(100);
+            setProgressPct(100);
+            if (!mutedRef.current) sfxRef.current.playChime();
+            setScore((s) => s + 350);
+            if (showToast) showToast('🩹 ลอกสิวเสี้ยน 3 มิติหลุดหมด 36 ตอ! จมูกเนียนกริบ ✨', 'success');
+            setTimeout(() => {
+              peelGroup.visible = false;
+              pimpleGroup.visible = true;
+              stageRef.current = 2;
+              setStageIdx(2);
+              setProgressPct(0);
+            }, 750);
+          }
+        }
+      } else if (st === 3 && pt) {
+        let absorbedAny = false;
+        serums.forEach((sr) => {
+          if (!sr.absorbed && Math.hypot(sr.x - pt.x, sr.y - pt.y) < 0.55) {
+            sr.absorbed = true;
+            sr.mesh.visible = false;
+            absorbedAny = true;
+          }
+        });
+        if (absorbedAny) {
+          if (!mutedRef.current) sfxRef.current.playFoam();
+          setScore((s) => s + 50);
+          const doneCnt = serums.filter((s) => s.absorbed).length;
+          const ratio = doneCnt / serums.length;
+          // Transform 3D skin material into shimmering Glass Skin!
+          skinMat.roughness = 0.52 - ratio * 0.36;
+          skinMat.clearcoat = 0.12 + ratio * 0.88;
+          skinMat.clearcoatRoughness = 0.45 - ratio * 0.35;
+          setProgressPct(Math.round(ratio * 100));
+
+          if (doneCnt === serums.length) {
+            if (!mutedRef.current) sfxRef.current.playChime();
+            const secs = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
+            setElapsedSec(secs);
+            const bonus = Math.max(60, 500 - secs * 6);
+            setScore((prev) => {
+              const total = prev + 400 + bonus;
+              setBestScore((b) => {
+                const nb = Math.max(b, total);
+                try { window.localStorage.setItem('iris_spa_3d_best_v1', String(nb)); } catch {}
+                return nb;
+              });
+              return total;
+            });
+            stageRef.current = 4;
+            setStageIdx(4);
+            if (showToast) showToast('✨ ผิว 3D Glass Skin ฉ่ำโกลว์ 100% แล้วค่ะ!', 'success');
+          }
+        }
+      }
+    };
+
+    const onDown = (e) => {
+      isDragging = true;
+      const st = stageRef.current;
+      const pt = hitSkinPoint(e.clientX, e.clientY);
+
+      if (st === 1 && !stripApplied) {
+        stripApplied = true;
+        stripMesh.visible = true;
+        update3DStripPeel(0);
+        setStripAppliedUI(true);
+        if (!mutedRef.current) sfxRef.current.playFoam();
         return;
       }
-      const ctx = canvas.getContext('2d');
-      const g = gameRef.current;
-      const st = stageRef.current;
 
-      // 1. Base Realistic Macro Skin Texture
-      ctx.clearRect(0, 0, W, H);
-      if (skinTexRef.current) {
-        ctx.drawImage(skinTexRef.current, 0, 0);
-      }
-
-      // Warm rosy radiance overlay as skin gets cleaner
-      const glowAlpha = st >= 4 ? 0.24 : st === 3 ? 0.14 : st === 2 ? 0.08 : 0;
-      if (glowAlpha > 0) {
-        const rad = ctx.createRadialGradient(W * 0.5, H * 0.42, 15, W * 0.5, H * 0.5, W * 0.72);
-        rad.addColorStop(0, `rgba(255,248,242,${glowAlpha})`);
-        rad.addColorStop(1, 'rgba(255,220,230,0)');
-        ctx.fillStyle = rad;
-        ctx.fillRect(0, 0, W, H);
-      }
-
-      // 2. STAGE 1: Oily film & Glossy Soap Foam
-      if (st === 0) {
-        g.oils.forEach((o) => {
-          if (o.alpha <= 0.04) return;
-          const og = ctx.createRadialGradient(o.x, o.y, 4, o.x, o.y, o.r);
-          og.addColorStop(0, `rgba(148,108,68,${0.48 * o.alpha})`);
-          og.addColorStop(0.65, `rgba(176,136,92,${0.25 * o.alpha})`);
-          og.addColorStop(1, 'rgba(176,136,92,0)');
-          ctx.fillStyle = og;
-          ctx.beginPath();
-          ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-          ctx.fill();
-        });
-
-        // Glossy 3D foam bubbles
-        for (let i = g.foamBubbles.length - 1; i >= 0; i--) {
-          const b = g.foamBubbles[i];
-          b.life -= 0.018;
-          b.y -= 0.25;
-          if (b.life <= 0) {
-            g.foamBubbles.splice(i, 1);
-            continue;
-          }
-          ctx.save();
-          ctx.globalAlpha = Math.min(0.92, b.life);
-          const bg = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, 1, b.x, b.y, b.r);
-          bg.addColorStop(0, '#ffffff');
-          bg.addColorStop(0.75, '#f0f9ff');
-          bg.addColorStop(1, 'rgba(186,230,253,0.45)');
-          ctx.fillStyle = bg;
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+      if (st === 2 && pt) {
+        const hit = pimples.find((p) => !p.popped && Math.hypot(p.x - pt.x, p.y - pt.y) < p.r + 0.35);
+        if (hit) {
+          activePimple = hit;
+          extractor.visible = true;
+          extractor.position.set(hit.x, hit.y, hit.z + 0.14);
         }
+        return;
       }
 
-      // 3. STAGE 2: PHOTOREALISTIC MACRO CHARCOAL NOSE STRIP PEEL-OFF
-      if (st === 1) {
-        const stripTop = 92;
-        const stripBottom = 292;
-        const peelLineY = stripBottom - (g.peelPct / 100) * (stripBottom - stripTop + 14);
-
-        // Draw all 36 realistic pore craters & blackheads
-        g.blackheads.forEach((bh) => {
-          const isUncovered = g.stripApplied && bh.y >= peelLineY;
-          if (isUncovered) {
-            // Freshly emptied clean pore! Soft indented highlight
-            ctx.fillStyle = 'rgba(165,105,78,0.22)';
-            ctx.beginPath();
-            ctx.arc(bh.x, bh.y, bh.r * 0.75, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = 'rgba(255,255,255,0.45)';
-            ctx.beginPath();
-            ctx.arc(bh.x - 0.7, bh.y - 0.7, bh.r * 0.35, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            // Shaded crater rim + dark oxidized blackhead plug inside
-            ctx.fillStyle = 'rgba(120,66,42,0.42)';
-            ctx.beginPath();
-            ctx.arc(bh.x, bh.y, bh.r + 1.4, 0, Math.PI * 2);
-            ctx.fill();
-            const pg = ctx.createRadialGradient(bh.x - 0.6, bh.y - 0.6, 0.3, bh.x, bh.y, bh.r);
-            pg.addColorStop(0, '#574238');
-            pg.addColorStop(0.6, '#261b17');
-            pg.addColorStop(1, '#0f0a08');
-            ctx.fillStyle = pg;
-            ctx.beginPath();
-            ctx.arc(bh.x, bh.y, bh.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        });
-
-        const drawStripPath = () => {
-          ctx.beginPath();
-          ctx.moveTo(74, 256);
-          ctx.quadraticCurveTo(84, 126, 170, 96);
-          ctx.quadraticCurveTo(256, 126, 266, 256);
-          ctx.quadraticCurveTo(222, 294, 170, 286);
-          ctx.quadraticCurveTo(118, 294, 74, 256);
-          ctx.closePath();
-        };
-
-        if (!g.stripApplied) {
-          // Dotted outline invite to apply charcoal strip
-          ctx.save();
-          drawStripPath();
-          ctx.fillStyle = 'rgba(15,23,42,0.16)';
-          ctx.fill();
-          ctx.setLineDash([7, 5]);
-          ctx.strokeStyle = '#0f766e';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.fillStyle = '#0f172a';
-          ctx.font = 'bold 14px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('แตะเพื่อแปะแผ่นลอกสิวเสี้ยนชาร์โคล 🩹', W / 2, 198);
-          ctx.restore();
-        } else if (g.peelPct < 100) {
-          // A. Remaining stuck part of strip (clipped above peelLineY)
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, 0, W, Math.max(0, peelLineY));
-          ctx.clip();
-          drawStripPath();
-          const sg = ctx.createLinearGradient(0, stripTop, 0, stripBottom);
-          sg.addColorStop(0, '#1e293b');
-          sg.addColorStop(0.5, '#0f172a');
-          sg.addColorStop(1, '#1e293b');
-          ctx.fillStyle = sg;
-          ctx.fill();
-          // Subtle matte fabric grain on charcoal strip
-          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-          ctx.restore();
-
-          // B. Elastic stretching sebum filaments RIGHT AT THE PEEL LINE (within 18px of peelLineY!)
-          g.blackheads.forEach((bh) => {
-            const distPast = bh.y - peelLineY;
-            if (distPast > -4 && distPast < 24) {
-              const stretch = Math.max(0, Math.min(1, (distPast + 4) / 22));
-              const tipY = bh.y - stretch * (bh.plugLen + 14);
-              // Glossy stretched sebum filament pulling out of pore!
-              ctx.strokeStyle = '#fef08a';
-              ctx.lineWidth = 2.6 - stretch * 0.7;
-              ctx.lineCap = 'round';
-              ctx.beginPath();
-              ctx.moveTo(bh.x, bh.y);
-              ctx.lineTo(bh.x, tipY);
-              ctx.stroke();
-              // Dark tip attached to underside
-              ctx.fillStyle = '#1e293b';
-              ctx.beginPath();
-              ctx.arc(bh.x, tipY, 1.8, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          });
-
-          // C. 3D Curling Peeled Underside Flap with Soft Cast Shadow!
-          if (g.peelPct > 1) {
-            const flapH = Math.min(115, g.peelPct * 1.15);
-            const curlTopY = peelLineY - flapH;
-
-            // Cast shadow onto the strip/skin
-            ctx.save();
-            ctx.fillStyle = 'rgba(15,23,42,0.32)';
-            ctx.beginPath();
-            ctx.ellipse(W / 2, peelLineY + 5, 88, 9, 0, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Rolled charcoal sticky underside
-            const ug = ctx.createLinearGradient(0, curlTopY, 0, peelLineY);
-            ug.addColorStop(0, '#334155');
-            ug.addColorStop(0.55, '#1e293b');
-            ug.addColorStop(1, '#090d16');
-            ctx.fillStyle = ug;
-            ctx.beginPath();
-            ctx.moveTo(78, peelLineY);
-            ctx.quadraticCurveTo(W / 2, peelLineY + 6, 262, peelLineY);
-            ctx.lineTo(252, curlTopY + 12);
-            ctx.quadraticCurveTo(W / 2, curlTopY - 8, 88, curlTopY + 12);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(148,163,184,0.35)';
-            ctx.lineWidth = 1.2;
-            ctx.stroke();
-
-            // Forest of REALISTIC PULLED-OUT BLACKHEAD PLUGS standing upright on the peeled strip!!
-            g.blackheads.forEach((bh) => {
-              const distPast = bh.y - peelLineY;
-              if (distPast >= 10) {
-                const mappedY = peelLineY - Math.min(flapH - 12, distPast * 0.72);
-                const len = bh.plugLen;
-                // Tapered 3D sebum root (creamy yellow-white)
-                const lg = ctx.createLinearGradient(bh.x, mappedY, bh.x, mappedY - len);
-                lg.addColorStop(0, '#fef9c3');
-                lg.addColorStop(0.7, '#fde047');
-                lg.addColorStop(1, '#334155');
-                ctx.strokeStyle = lg;
-                ctx.lineWidth = 2.8;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                ctx.moveTo(bh.x, mappedY);
-                ctx.lineTo(bh.x + (bh.x - W / 2) * 0.04, mappedY - len);
-                ctx.stroke();
-                // Glossy highlight dot on root
-                ctx.fillStyle = 'rgba(255,255,255,0.8)';
-                ctx.beginPath();
-                ctx.arc(bh.x - 0.6, mappedY - len * 0.35, 0.9, 0, Math.PI * 2);
-                ctx.fill();
-              }
-            });
-            ctx.restore();
-          }
-
-          // Floating drag handle pill
-          ctx.save();
-          const pillY = Math.min(H - 26, peelLineY + 26);
-          ctx.fillStyle = '#0d9488';
-          ctx.beginPath();
-          ctx.roundRect(W / 2 - 64, pillY - 13, 128, 26, 13);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 11px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('⬆️ ลากขึ้นช้าๆ เพื่อลอก', W / 2, pillY + 4);
-          ctx.restore();
-        }
-      }
-
-      // 4. STAGE 3: PHOTOREALISTIC MACRO SQUEEZE-TO-POP PIMPLES
-      if (st === 2) {
-        // Advance active squeezing smoothly at 60fps
-        if (g.activePimpleId) {
-          const pm = g.pimples.find((p) => p.id === g.activePimpleId && !p.popped);
-          if (pm) {
-            pm.squeeze = Math.min(1, pm.squeeze + 0.028);
-            const now = Date.now();
-            if (!mutedRef.current && now - lastSoundRef.current > 120) {
-              sfxRef.current.playSqueeze(pm.squeeze);
-              lastSoundRef.current = now;
-            }
-            if (pm.squeeze >= 1) {
-              pm.popped = true;
-              g.activePimpleId = null;
-              if (!mutedRef.current) sfxRef.current.playPop();
-              if (navigator.vibrate) navigator.vibrate(40);
-              setScore((s) => s + 100);
-              // Launch glossy extruded sebum plug flying out!
-              g.flyingPlugs.push({
-                x: pm.x,
-                y: pm.y - 14,
-                vx: (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 1.6),
-                vy: -4.8 - Math.random() * 2,
-                life: 1,
-              });
-              for (let k = 0; k < 6; k++) {
-                g.sparkles.push({
-                  x: pm.x + (Math.random() * 28 - 14),
-                  y: pm.y + (Math.random() * 28 - 14),
-                  life: 1,
-                });
-              }
-              const cleared = g.pimples.filter((x) => x.popped).length;
-              setProgressPct(Math.round((cleared / g.pimples.length) * 100));
-              if (cleared === g.pimples.length) {
-                if (!mutedRef.current) sfxRef.current.playChime();
-                setScore((s) => s + 250);
-                setTimeout(() => {
-                  setStageIdx(3);
-                  setProgressPct(0);
-                }, 650);
-              }
-            }
-          }
-        }
-
-        // Draw each realistic 3D macro pimple
-        g.pimples.forEach((pm) => {
-          if (pm.popped) {
-            pm.calm = Math.min(1, pm.calm + 0.025);
-            // Calming down into smooth clean pore
-            const redFade = 1 - pm.calm;
-            if (redFade > 0.05) {
-              const cg = ctx.createRadialGradient(pm.x, pm.y, 1, pm.x, pm.y, pm.r * 0.9);
-              cg.addColorStop(0, `rgba(244,63,94,${0.28 * redFade})`);
-              cg.addColorStop(1, 'rgba(244,63,94,0)');
-              ctx.fillStyle = cg;
-              ctx.beginPath();
-              ctx.arc(pm.x, pm.y, pm.r * 0.9, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.fillStyle = 'rgba(255,255,255,0.5)';
-            ctx.beginPath();
-            ctx.arc(pm.x, pm.y, 2, 0, Math.PI * 2);
-            ctx.fill();
-            return;
-          }
-
-          const sq = pm.squeeze;
-          // Skin inflammation base (swells & reddens under squeeze pressure)
-          const ig = ctx.createRadialGradient(pm.x, pm.y, 2, pm.x, pm.y, pm.r * (1.25 + sq * 0.2));
-          ig.addColorStop(0, `rgba(225,29,72,${0.62 + sq * 0.25})`);
-          ig.addColorStop(0.55, `rgba(244,63,94,${0.35 + sq * 0.2})`);
-          ig.addColorStop(1, 'rgba(244,63,94,0)');
-          ctx.fillStyle = ig;
-          ctx.beginPath();
-          ctx.arc(pm.x, pm.y, pm.r * (1.25 + sq * 0.2), 0, Math.PI * 2);
-          ctx.fill();
-
-          // 3D Raised Skin Dome
-          const dg = ctx.createRadialGradient(pm.x - 4, pm.y - 5, 2, pm.x, pm.y, pm.r * 0.72);
-          dg.addColorStop(0, '#fda4af');
-          dg.addColorStop(0.55, '#e11d48');
-          dg.addColorStop(1, '#9f1239');
-          ctx.fillStyle = dg;
-          ctx.beginPath();
-          ctx.arc(pm.x, pm.y, pm.r * (0.72 - sq * 0.14), 0, Math.PI * 2);
-          ctx.fill();
-
-          // Glossy Sebum Filament / Whitehead Core extruding UPWARD as you hold!
-          const extrudeH = 5 + sq * 22;
-          const coreW = 4.5 + sq * 2.2;
-          const coreG = ctx.createLinearGradient(pm.x - coreW, pm.y, pm.x + coreW, pm.y);
-          coreG.addColorStop(0, '#fef08a');
-          coreG.addColorStop(0.45, '#fffbeb');
-          coreG.addColorStop(1, '#eab308');
-          ctx.fillStyle = coreG;
-          ctx.beginPath();
-          ctx.ellipse(pm.x, pm.y - extrudeH * 0.55, coreW, extrudeH * 0.65, 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Specular wet sheen on dome
-          ctx.fillStyle = 'rgba(255,255,255,0.75)';
-          ctx.beginPath();
-          ctx.ellipse(pm.x - 2.5, pm.y - extrudeH * 0.7, 1.8, 3.2, -0.3, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Metallic Stainless-Steel Comedone Extractor Ring & Handle when squeezing!
-          if (sq > 0) {
-            ctx.save();
-            // Cast shadow on skin
-            ctx.strokeStyle = 'rgba(15,23,42,0.35)';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.arc(pm.x + 2, pm.y + 3, pm.r * 0.78, 0, Math.PI * 2);
-            ctx.stroke();
-
-            // Chrome ring
-            const mg = ctx.createLinearGradient(pm.x - 20, pm.y - 20, pm.x + 20, pm.y + 20);
-            mg.addColorStop(0, '#f8fafc');
-            mg.addColorStop(0.5, '#94a3b8');
-            mg.addColorStop(1, '#475569');
-            ctx.strokeStyle = mg;
-            ctx.lineWidth = 3.6;
-            ctx.beginPath();
-            ctx.arc(pm.x, pm.y, pm.r * 0.78, 0, Math.PI * 2);
-            ctx.stroke();
-
-            // Handle shaft
-            ctx.beginPath();
-            ctx.moveTo(pm.x + pm.r * 0.6, pm.y + pm.r * 0.5);
-            ctx.lineTo(pm.x + 56, pm.y + 44);
-            ctx.lineWidth = 6;
-            ctx.lineCap = 'round';
-            ctx.stroke();
-
-            // Pressure progress arc
-            ctx.strokeStyle = '#fb7185';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(pm.x, pm.y, pm.r + 6, -Math.PI / 2, -Math.PI / 2 + sq * Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          } else {
-            // Subtle target pulse ring
-            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([4, 4]);
-            ctx.beginPath();
-            ctx.arc(pm.x, pm.y, pm.r + 5, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
-        });
-
-        // Popped sebum plugs flying with gravity!
-        for (let i = g.flyingPlugs.length - 1; i >= 0; i--) {
-          const fp = g.flyingPlugs[i];
-          fp.x += fp.vx;
-          fp.y += fp.vy;
-          fp.vy += 0.28;
-          fp.life -= 0.025;
-          if (fp.life <= 0) {
-            g.flyingPlugs.splice(i, 1);
-            continue;
-          }
-          ctx.save();
-          ctx.globalAlpha = fp.life;
-          ctx.fillStyle = '#fef08a';
-          ctx.strokeStyle = '#eab308';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.ellipse(fp.x, fp.y, 4.5, 8.5, fp.vx * 0.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#e11d48';
-          ctx.font = 'bold 13px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('POP!', fp.x, fp.y - 12);
-          ctx.restore();
-        }
-      }
-
-      // 5. STAGE 4: GLASS-SKIN SERUM DROPLETS
-      if (st === 3) {
-        g.serums.forEach((s) => {
-          if (s.absorbed) {
-            // Wet glossy glass-skin specular sheen
-            const sg = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, 28);
-            sg.addColorStop(0, 'rgba(255,255,255,0.52)');
-            sg.addColorStop(1, 'rgba(255,255,255,0)');
-            ctx.fillStyle = sg;
-            ctx.beginPath();
-            ctx.arc(s.x, s.y, 28, 0, Math.PI * 2);
-            ctx.fill();
-            return;
-          }
-          // 3D glossy golden-pearl serum drop
-          const dg = ctx.createRadialGradient(s.x - 4, s.y - 5, 1, s.x, s.y, 13);
-          dg.addColorStop(0, '#ffffff');
-          dg.addColorStop(0.45, '#f5d0fe');
-          dg.addColorStop(1, '#c084fc');
-          ctx.fillStyle = dg;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.9)';
-          ctx.beginPath();
-          ctx.arc(s.x - 4, s.y - 4, 3, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-
-      // 6. Sparkle particles
-      for (let i = g.sparkles.length - 1; i >= 0; i--) {
-        const sp = g.sparkles[i];
-        sp.y -= 0.7;
-        sp.life -= 0.03;
-        if (sp.life <= 0) {
-          g.sparkles.splice(i, 1);
-          continue;
-        }
-        ctx.save();
-        ctx.globalAlpha = sp.life;
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '16px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('✨', sp.x, sp.y);
-        ctx.restore();
-      }
-
-      rafId = requestAnimationFrame(tick);
+      handleMoveAt(e.clientX, e.clientY);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isOpen]);
+    const onMove = (e) => {
+      if (!isDragging) return;
+      if (stageRef.current === 2) {
+        hitSkinPoint(e.clientX, e.clientY);
+        return;
+      }
+      handleMoveAt(e.clientX, e.clientY);
+    };
+
+    const onUp = () => {
+      isDragging = false;
+      activePimple = null;
+      extractor.visible = false;
+    };
+
+    const dom = renderer.domElement;
+    dom.addEventListener('pointerdown', onDown);
+    dom.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+
+    // 60 FPS Render & 3D Physics Animation Loop
+    let rafId = null;
+    const animate = () => {
+      const now = Date.now();
+      const t = now * 0.001;
+
+      // Smooth 3D camera orbit (Front 3/4 view vs Dramatic Side 3D View!)
+      const targetCamX = (sideCamRef.current ? 2.55 : 0.65) + pointerNdcX * 0.35;
+      const targetCamY = (sideCamRef.current ? -0.35 : -0.45) + pointerNdcY * 0.25;
+      const targetCamZ = sideCamRef.current ? 4.35 : 5.15;
+      camera.position.x += (targetCamX - camera.position.x) * 0.07;
+      camera.position.y += (targetCamY - camera.position.y) * 0.07;
+      camera.position.z += (targetCamZ - camera.position.z) * 0.07;
+      camera.lookAt(0, -0.05, 0.72);
+
+      // Animate 3D soap bubbles fading & rising
+      for (let i = foamBubbles.length - 1; i >= 0; i--) {
+        const b = foamBubbles[i];
+        b.life -= 0.022;
+        b.mesh.position.z += 0.006;
+        b.mesh.material.opacity = Math.max(0, b.life * 0.85);
+        if (b.life <= 0) {
+          scene.remove(b.mesh);
+          b.mesh.material.dispose();
+          foamBubbles.splice(i, 1);
+        }
+      }
+
+      // Stage 3: Smooth 3D Pimple Squeeze & Extrusion Physics
+      if (stageRef.current === 2 && activePimple && !activePimple.popped) {
+        activePimple.squeeze = Math.min(1, activePimple.squeeze + 0.032);
+        const sq = activePimple.squeeze;
+        // Press extractor slightly into skin & extrude 3D sebum core straight outward!
+        extractor.position.z = activePimple.z + 0.14 - sq * 0.08;
+        activePimple.dome.scale.set(
+          activePimple.r * (1 + sq * 0.18),
+          activePimple.r * (1 + sq * 0.18),
+          activePimple.r * (0.85 - sq * 0.25)
+        );
+        activePimple.core.scale.set(0.8 + sq * 0.3, 0.8 + sq * 0.3, 0.5 + sq * 2.2);
+        activePimple.core.position.z = activePimple.r * 0.35 + sq * 0.38;
+
+        if (!mutedRef.current && now - lastSqueezeSfx > 120) {
+          sfxRef.current.playSqueeze(sq);
+          lastSqueezeSfx = now;
+        }
+
+        if (sq >= 1) {
+          activePimple.popped = true;
+          activePimple.core.visible = false;
+          extractor.visible = false;
+          if (!mutedRef.current) sfxRef.current.playPop();
+          if (navigator.vibrate) navigator.vibrate(40);
+          setScore((s) => s + 120);
+
+          // Spawn 3D popped sebum plug flying toward camera with 3D gravity!
+          const fly = new THREE.Mesh(
+            coreGeo,
+            new THREE.MeshPhysicalMaterial({ color: '#fef08a', roughness: 0.2, clearcoat: 0.9 })
+          );
+          fly.position.set(activePimple.x, activePimple.y, activePimple.z + 0.45);
+          scene.add(fly);
+          flyingPlugs.push({
+            mesh: fly,
+            vx: (Math.random() - 0.5) * 0.06,
+            vy: 0.08 + Math.random() * 0.04,
+            vz: 0.12,
+            life: 1,
+          });
+
+          activePimple = null;
+          const doneCnt = pimples.filter((p) => p.popped).length;
+          setProgressPct(Math.round((doneCnt / pimples.length) * 100));
+          if (doneCnt === pimples.length) {
+            if (!mutedRef.current) sfxRef.current.playChime();
+            setScore((s) => s + 280);
+            setTimeout(() => {
+              pimpleGroup.visible = false;
+              serumGroup.visible = true;
+              stageRef.current = 3;
+              setStageIdx(3);
+              setProgressPct(0);
+            }, 700);
+          }
+        }
+      }
+
+      // Flatten popped 3D domes smoothly
+      pimples.forEach((p) => {
+        if (p.popped && p.domeMat.opacity > 0.02) {
+          p.dome.scale.z *= 0.9;
+          p.domeMat.opacity *= 0.92;
+        }
+      });
+
+      // Animate 3D flying popped plugs
+      for (let i = flyingPlugs.length - 1; i >= 0; i--) {
+        const fp = flyingPlugs[i];
+        fp.mesh.position.x += fp.vx;
+        fp.mesh.position.y += fp.vy;
+        fp.mesh.position.z += fp.vz;
+        fp.vy -= 0.006;
+        fp.mesh.rotation.x += 0.14;
+        fp.mesh.rotation.y += 0.11;
+        fp.life -= 0.024;
+        if (fp.life <= 0) {
+          scene.remove(fp.mesh);
+          fp.mesh.material.dispose();
+          flyingPlugs.splice(i, 1);
+        }
+      }
+
+      // Gentle float shimmer on 3D serum pearls
+      if (stageRef.current === 3) {
+        serums.forEach((sr, idx) => {
+          if (!sr.absorbed) {
+            sr.mesh.position.z = skinSurfaceZ(sr.x, sr.y) + 0.13 + Math.sin(t * 3 + idx) * 0.025;
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(animate);
+    };
+
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      dom.removeEventListener('pointerdown', onDown);
+      dom.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      renderer.dispose();
+      skinGeo.dispose();
+      skinMat.dispose();
+      colorTex.dispose();
+      bumpTex.dispose();
+    };
+  }, [isOpen, resetTick, showToast]);
 
   if (!isOpen) return null;
-
-  const getCanvasPoint = (clientX, clientY) => {
-    const c = canvasRef.current;
-    if (!c) return null;
-    const r = c.getBoundingClientRect();
-    return {
-      x: ((clientX - r.left) / r.width) * W,
-      y: ((clientY - r.top) / r.height) * H,
-    };
-  };
-
-  const handleInteraction = (x, y) => {
-    const g = gameRef.current;
-    const st = stageRef.current;
-    const now = Date.now();
-
-    if (st === 0) {
-      // Spawn soap foam & dissolve oil patches
-      g.foamBubbles.push({ x: x + (Math.random() * 14 - 7), y: y + (Math.random() * 14 - 7), r: 6 + Math.random() * 9, life: 1 });
-      let changed = false;
-      g.oils.forEach((o) => {
-        if (o.alpha > 0 && Math.hypot(o.x - x, o.y - y) < o.r + 16) {
-          o.alpha = Math.max(0, o.alpha - 0.14);
-          changed = true;
-        }
-      });
-      if (changed) {
-        if (!mutedRef.current && now - lastSoundRef.current > 95) {
-          sfxRef.current.playFoam();
-          lastSoundRef.current = now;
-        }
-        const cleaned = g.oils.reduce((acc, o) => acc + (1 - o.alpha), 0) / g.oils.length;
-        const pct = Math.min(100, Math.round(cleaned * 100));
-        setProgressPct(pct);
-        if (pct >= 96) {
-          if (!mutedRef.current) sfxRef.current.playChime();
-          setScore((s) => s + 200);
-          setStageIdx(1);
-          setProgressPct(0);
-        }
-      }
-    } else if (st === 1 && g.stripApplied) {
-      // Drag upward from y=292 to y=88 to peel the charcoal nose strip!
-      const raw = ((292 - y) / (292 - 88)) * 100;
-      const nextPct = Math.max(g.peelPct, Math.min(100, raw));
-      if (nextPct > g.peelPct) {
-        g.peelPct = nextPct;
-        const rounded = Math.round(nextPct);
-        setProgressPct(rounded);
-        const peelLineY = 292 - (nextPct / 100) * (292 - 92 + 14);
-        const peeledCnt = g.blackheads.filter((b) => b.y >= peelLineY).length;
-        setPeeledCountUI(peeledCnt);
-
-        if (nextPct - lastPeelSoundRef.current >= 7) {
-          lastPeelSoundRef.current = nextPct;
-          if (!mutedRef.current) sfxRef.current.playPeelCrack();
-          if (navigator.vibrate) navigator.vibrate(14);
-          setScore((s) => s + 18);
-        }
-        if (nextPct >= 99) {
-          g.peelPct = 100;
-          setProgressPct(100);
-          if (!mutedRef.current) sfxRef.current.playChime();
-          setScore((s) => s + 350);
-          if (showToast) showToast('🩹 ลอกสิวเสี้ยนหลุดหมด 36 ตอ! จมูกเนียนใสมาก ✨', 'success');
-          setTimeout(() => {
-            setStageIdx(2);
-            setProgressPct(0);
-          }, 700);
-        }
-      }
-    } else if (st === 3) {
-      let absorbedAny = false;
-      g.serums.forEach((s) => {
-        if (!s.absorbed && Math.hypot(s.x - x, s.y - y) < 30) {
-          s.absorbed = true;
-          absorbedAny = true;
-          g.sparkles.push({ x: s.x, y: s.y, life: 1 });
-        }
-      });
-      if (absorbedAny) {
-        if (!mutedRef.current) sfxRef.current.playFoam();
-        setScore((s) => s + 45);
-        const doneCnt = g.serums.filter((s) => s.absorbed).length;
-        const pct = Math.round((doneCnt / g.serums.length) * 100);
-        setProgressPct(pct);
-        if (doneCnt === g.serums.length) {
-          if (!mutedRef.current) sfxRef.current.playChime();
-          const secs = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
-          setElapsedSec(secs);
-          const bonus = Math.max(60, 500 - secs * 6);
-          setScore((prev) => {
-            const total = prev + 400 + bonus;
-            if (total > bestScore) {
-              setBestScore(total);
-              try {
-                window.localStorage.setItem('iris_spa_game_best_v2', String(total));
-              } catch {}
-            }
-            return total;
-          });
-          setStageIdx(4);
-          if (showToast) showToast('✨ เสร็จครบ 4 ขั้นตอน! ผิว Glass Skin ฉ่ำโกลว์ 100%', 'success');
-        }
-      }
-    }
-  };
-
-  const onPointerDown = (e) => {
-    const pt = getCanvasPoint(e.clientX, e.clientY);
-    if (!pt) return;
-    const g = gameRef.current;
-    const st = stageRef.current;
-    g.dragging = true;
-    g.pointer = pt;
-
-    if (st === 1 && !g.stripApplied) {
-      g.stripApplied = true;
-      setStripReadyUI(true);
-      if (!mutedRef.current) sfxRef.current.playFoam();
-      return;
-    }
-
-    if (st === 2) {
-      // Find pimple under pointer to start holding/squeezing!
-      const hit = g.pimples.find((p) => !p.popped && Math.hypot(p.x - pt.x, p.y - pt.y) < p.r + 16);
-      if (hit) {
-        g.activePimpleId = hit.id;
-      }
-      return;
-    }
-
-    handleInteraction(pt.x, pt.y);
-  };
-
-  const onPointerMove = (e) => {
-    const g = gameRef.current;
-    if (!g.dragging) return;
-    const pt = getCanvasPoint(e.clientX, e.clientY);
-    if (!pt) return;
-    g.pointer = pt;
-    if (stageRef.current !== 2) {
-      handleInteraction(pt.x, pt.y);
-    }
-  };
-
-  const onPointerUp = () => {
-    const g = gameRef.current;
-    g.dragging = false;
-    g.pointer = null;
-    if (g.activePimpleId) {
-      // Slightly relax if released early
-      g.activePimpleId = null;
-    }
-  };
 
   const currentStage = STAGES[stageIdx] || null;
   const isCompleted = stageIdx === 4;
 
   return (
     <div
-      className="fixed inset-0 z-[110] bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -990,11 +946,21 @@ export default function IrisFacialSpaGameModal({ isOpen, onClose, onGoToBooking,
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[10px] font-black text-pink-100 uppercase tracking-wider flex items-center gap-1">
-                <Sparkles size={11} /> IRIS Macro ASMR Skin Spa
+                <Sparkles size={11} /> IRIS True 3D WebGL Skin Spa
               </div>
-              <h2 className="text-lg font-black leading-tight">ซูมลอกสิวเสี้ยน &amp; กดสิวสมจริง</h2>
+              <h2 className="text-lg font-black leading-tight">สปาหน้าใส 3 มิติ ลอกสิวเสี้ยน &amp; กดสิว</h2>
             </div>
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCameraSideAngle((v) => !v)}
+                className={`px-2 py-1.5 rounded-full text-[10px] font-black flex items-center gap-1 active:scale-95 ${
+                  cameraSideAngle ? 'bg-amber-300 text-amber-950' : 'bg-white/20 text-white'
+                }`}
+                title="สลับมุมกล้อง 3 มิติ"
+              >
+                <Orbit size={13} /> 3D
+              </button>
               <button
                 type="button"
                 onClick={() => setMuted((m) => !m)}
@@ -1045,7 +1011,7 @@ export default function IrisFacialSpaGameModal({ isOpen, onClose, onGoToBooking,
           </div>
         </div>
 
-        {/* Step Hint & Progress */}
+        {/* Instruction & Progress Bar */}
         {!isCompleted && currentStage && (
           <div className="px-4 py-2.5 bg-white/95 border-b border-pink-100 shrink-0">
             <div className="flex items-center justify-between text-xs font-black text-slate-800 mb-1">
@@ -1058,10 +1024,10 @@ export default function IrisFacialSpaGameModal({ isOpen, onClose, onGoToBooking,
               <span className="text-pink-600">{progressPct}%</span>
             </div>
             <p className="text-[11px] text-slate-500 mb-1.5">
-              {stageIdx === 1 && !stripReadyUI
-                ? 'แตะที่จมูกเพื่อแปะแผ่นลอกสิวเสี้ยนชาร์โคลลงบนรูขุมขน!'
-                : stageIdx === 1 && stripReadyUI
-                ? `ลากนิ้วดึงขึ้นช้าๆ! ลอกสิวเสี้ยนหลุดแล้ว ${peeledCountUI}/36 ตอ`
+              {stageIdx === 1 && !stripAppliedUI
+                ? 'แตะที่จมูก 3 มิติเพื่อแปะแผ่นลอกสิวเสี้ยนชาร์โคล!'
+                : stageIdx === 1 && stripAppliedUI
+                ? `ลากนิ้วดึงขึ้นช้าๆ! (กดปุ่ม 3D ด้านบนดูมุมข้างได้) หลุดแล้ว ${peeledCountUI}/32 ตอ`
                 : currentStage.hint}
             </p>
             <div className="w-full h-2 rounded-full bg-pink-100 overflow-hidden">
@@ -1073,22 +1039,23 @@ export default function IrisFacialSpaGameModal({ isOpen, onClose, onGoToBooking,
           </div>
         )}
 
-        {/* Macro Skin Canvas */}
+        {/* True 3D WebGL Viewport */}
         <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center justify-center">
-          <div className="relative w-full max-w-[330px] aspect-[340/400] rounded-[30px] overflow-hidden shadow-xl border-2 border-pink-200 bg-[#e8bda3] touch-none select-none">
-            <canvas
-              ref={canvasRef}
-              width={W}
-              height={H}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerLeave={onPointerUp}
-              className="w-full h-full block cursor-pointer"
-            />
+          <div className="relative w-full max-w-[336px] aspect-[340/400] rounded-[30px] overflow-hidden shadow-xl border-2 border-pink-200 bg-[#fce8f0] touch-none select-none">
+            <div ref={mountRef} className="w-full h-full" />
             {!isCompleted && (
-              <div className="absolute top-2.5 left-2.5 bg-black/45 backdrop-blur-xs text-white text-[10px] font-black px-2.5 py-1 rounded-full pointer-events-none">
-                🔬 Macro Skin View 60fps
+              <div className="absolute top-2.5 left-2.5 bg-black/50 backdrop-blur-xs text-white text-[10px] font-black px-2.5 py-1 rounded-full pointer-events-none">
+                🧊 Real-Time 3D WebGL
+              </div>
+            )}
+            {stageIdx === 1 && !stripAppliedUI && (
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-teal-600/95 text-white text-xs font-black px-4 py-2 rounded-full shadow-lg pointer-events-none animate-bounce whitespace-nowrap">
+                แตะจมูกเพื่อแปะแผ่นลอก 🩹
+              </div>
+            )}
+            {stageIdx === 1 && stripAppliedUI && progressPct < 100 && (
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/85 text-white text-xs font-black px-4 py-2 rounded-full shadow-lg pointer-events-none whitespace-nowrap">
+                ⬆️ ลากขึ้นช้าๆ เพื่อลอก 3D ({progressPct}%)
               </div>
             )}
           </div>
@@ -1096,7 +1063,7 @@ export default function IrisFacialSpaGameModal({ isOpen, onClose, onGoToBooking,
           {isCompleted && (
             <div className="w-full mt-4 bg-white rounded-3xl p-4 shadow-md border border-pink-200 text-center space-y-3 animate-in zoom-in-95">
               <div className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-700 text-[11px] font-black px-3 py-1 rounded-full">
-                <CheckCircle2 size={13} /> ผิว Glass Skin ฉ่ำโกลว์ 100% ({elapsedSec} วินาที)
+                <CheckCircle2 size={13} /> ผิว 3D Glass Skin ฉ่ำโกลว์ 100% ({elapsedSec} วินาที)
               </div>
               <h3 className="text-base font-black text-slate-800">
                 🎉 ยอดเยี่ยม! ได้คะแนน {score.toLocaleString()} แต้ม

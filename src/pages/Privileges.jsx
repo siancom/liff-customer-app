@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, pointsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, pointsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -379,6 +379,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
              })()}
          </div>
       </div>
+      {/* 🔥 แบนเนอร์เช็กอินผิวใสทุกวัน + สะสม Streak (Daily Glow Check-in) */}
+      {onOpenDailyGlow && (
+        <div
+          onClick={onOpenDailyGlow}
+          className="bg-gradient-to-r from-[#fff1f2] via-[#fff5eb] to-[#fef9e7] border border-rose-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-400 via-pink-500 to-amber-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              🔥
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+                <span>เช็กอินผิวใสทุกวัน (Glow Streak)</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">รับคูปอง</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                เช็กอินดื่มน้ำ-ทากันแดด สะสมครบ 7/14/30 วัน แลกส่วนลดฟรี!
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            เช็กอิน ✨
+          </span>
+        </div>
+      )}
+
       {/* 🔮 แบนเนอร์ดูไพ่ยิปซีเสริมออร่า IRIS AI (อยู่ใกล้คูปองส่วนลดในหน้าสิทธิพิเศษ) */}
       {onOpenTarot && (
         <div
@@ -505,6 +531,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
           <span className="bg-gradient-to-r from-rose-500 to-violet-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
             ดูเลย 🎬
+          </span>
+        </div>
+      )}
+
+      {/* ⛴️ แบนเนอร์คู่มือคนสมุย (Samui Quick Hub: รอบเรือ, น้ำขึ้น-ลง, เบอร์ฉุกเฉิน) */}
+      {onOpenSamuiHub && (
+        <div
+          onClick={onOpenSamuiHub}
+          className="bg-gradient-to-r from-[#ecfeff] via-[#f0f9ff] to-[#f0fdf4] border border-cyan-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 via-sky-500 to-teal-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              ⛴️
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-cyan-900 flex items-center gap-1.5">
+                <span>คู่มือคนสมุย (Samui Hub)</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-100 text-cyan-700 font-black">LIVE</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                รอบเรือเฟอร์รี่ Seatran/Raja • น้ำขึ้น-ลงสด • เบอร์ฉุกเฉินบนเกาะ
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            เช็กเลย 🌊
           </span>
         </div>
       )}

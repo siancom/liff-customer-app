@@ -90,6 +90,8 @@ import RunForGlowModal from './components/modals/RunForGlowModal';
 import IrisRadioPlayer from './components/IrisRadioPlayer';
 import SamuiWeatherModal from './components/modals/SamuiWeatherModal';
 import IrisTvVideoModal from './components/modals/IrisTvVideoModal';
+import DailyGlowCheckInModal from './components/modals/DailyGlowCheckInModal';
+import SamuiQuickHubModal from './components/modals/SamuiQuickHubModal';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -479,6 +481,8 @@ export default function CustomerApp() {
   const [showRadioModal, setShowRadioModal] = useState(false);
   const [showWeatherModal, setShowWeatherModal] = useState(false);
   const [showTvModal, setShowTvModal] = useState(false);
+  const [showDailyGlowModal, setShowDailyGlowModal] = useState(false);
+  const [showSamuiHubModal, setShowSamuiHubModal] = useState(false);
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4207,6 +4211,8 @@ export default function CustomerApp() {
                 onOpenRadio={() => setShowRadioModal(true)}
                 onOpenWeather={() => setShowWeatherModal(true)}
                 onOpenTvVideo={() => setShowTvModal(true)}
+                onOpenDailyGlow={() => setShowDailyGlowModal(true)}
+                onOpenSamuiHub={() => setShowSamuiHubModal(true)}
                 pointsEnabled={featureFlags.points !== false}
              />
           )}
@@ -4244,6 +4250,20 @@ export default function CustomerApp() {
           <IrisTvVideoModal
             isOpen={showTvModal}
             onClose={() => setShowTvModal(false)}
+          />
+
+          <DailyGlowCheckInModal
+            isOpen={showDailyGlowModal}
+            onClose={() => setShowDailyGlowModal(false)}
+            customerData={customerData}
+            showToast={showToast}
+            onOpenWeather={() => setShowWeatherModal(true)}
+            onNavigateShop={() => setActiveNav('shop')}
+          />
+
+          <SamuiQuickHubModal
+            isOpen={showSamuiHubModal}
+            onClose={() => setShowSamuiHubModal(false)}
           />
 
           {activeNav === 'profile' && (

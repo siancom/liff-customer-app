@@ -21,10 +21,13 @@ import {
     Tag,
     MapPin,
     Navigation,
-    Car
+    Car,
+    LocateFixed,
+    Loader2
 } from 'lucide-react';
 import { getFuzzyKey } from '../utils/helpers';
 import BookingCountdown from '../components/BookingCountdown';
+import { useShopDistance } from '../utils/shopDistance';
 
 const COURSE_CATEGORY_BANNERS = [
     {
@@ -118,11 +121,7 @@ const Booking = ({
     onOpenLocation
 }) => {
     const [showPastTickets, setShowPastTickets] = useState(false);
-    const [showCrmPosterModal, setShowCrmPosterModal] = useState(false);
-
-    const collectedCodes = (customerData?.collectedCoupons || []).map(c => String(c).toUpperCase());
-    const isCrm20Collected = collectedCodes.includes('CRM20');
-    const isBook10Collected = collectedCodes.includes('BOOK10');
+    const { info: distanceInfo, loading: distanceLoading, requestDistance } = useShopDistance({ autoIfGranted: true });
 
     const todayStr = new Date().toLocaleDateString('en-CA'); // Gets YYYY-MM-DD
     const visibleBookings = myBookings.filter(bk => {
@@ -172,134 +171,65 @@ const Booking = ({
                     <ChevronRight size={24} className="opacity-70" />
                 </button>
 
-                {/* 📍 แถบนำทางมาร้านแบบ 1-Tap (Google Maps / Apple Maps / การ์ดแท็กซี่) */}
-                <div className="mt-3 p-3.5 rounded-[22px] bg-white border border-teal-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-200/80 text-teal-600 flex items-center justify-center shrink-0">
-                            <MapPin size={20} />
-                        </div>
-                        <div className="min-w-0">
-                            <p className="font-black text-xs text-slate-900 truncate">ศูนย์ความงามไอริส เกาะสมุย (เฉวง)</p>
-                            <p className="text-[10px] text-slate-500 truncate">1/51 ม.6 ถ.ทวีราษฎร์ภักดี ต.บ่อผุด • เปิด 11:00–21:00 (ปิดวันอังคาร)</p>
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-2 sm:flex items-center gap-1.5 shrink-0">
-                        <a
-                            href="https://maps.app.goo.gl/zqLgeQW5pTrRngPC6"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-xs active:scale-95 transition-all"
-                        >
-                            <Navigation size={13} /> นำทาง
-                        </a>
-                        <button
-                            type="button"
-                            onClick={() => onOpenLocation && onOpenLocation()}
-                            className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-[11px] flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
-                        >
-                            <Car size={13} /> แผนที่/แท็กซี่
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* 🌟 2. CRM HERO BANNER (ชวนใช้ระบบจองคิว & สะสมแต้มออนไลน์ ลดสูงสุด 20%) 🌟 */}
-            <div className="relative overflow-hidden rounded-[26px] border border-amber-400/40 shadow-xl shadow-indigo-950/20 bg-gradient-to-br from-[#0f172a] via-[#1e1b4b] to-[#312e81] p-4 text-white">
-                <div className="absolute -top-12 -right-12 w-40 h-40 bg-amber-400/10 rounded-full blur-2xl pointer-events-none"></div>
-                <div className="absolute -bottom-10 -left-10 w-36 h-36 bg-pink-500/10 rounded-full blur-2xl pointer-events-none"></div>
-
-                <div className="relative z-10">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-[9px] px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-xs uppercase tracking-wider">
-                            <Award size={10} className="fill-slate-950" /> สิทธิพิเศษ CRM • ถึง 31 ธ.ค. 69
-                        </span>
-                        <button 
-                            type="button"
-                            onClick={() => setShowCrmPosterModal(true)}
-                            className="text-[10px] text-amber-300 hover:text-white font-bold flex items-center gap-0.5 underline underline-offset-2 opacity-90 transition-opacity"
-                        >
-                            ดูโปสเตอร์เต็ม <ExternalLink size={10} />
-                        </button>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                        <div className="flex-1 min-w-0">
-                            <h3 className="text-[17px] sm:text-lg font-black text-white leading-tight drop-shadow-xs">
-                                ชวนใช้ระบบจองคิว & สะสมแต้ม
-                            </h3>
-                            <p className="text-amber-200/90 text-[11px] font-medium leading-snug mt-1">
-                                จองง่าย สะดวก ได้ส่วนลดทันที ไม่ต้องรอคิว
-                            </p>
-
-                            <div className="flex flex-wrap gap-1.5 mt-2.5">
-                                <span className="bg-white/10 backdrop-blur-xs text-amber-300 font-extrabold text-[10px] px-2 py-0.5 rounded-md border border-amber-400/30">
-                                    🏷️ ซื้อคอร์สออนไลน์: ลดทันที 20%*
-                                </span>
-                                <span className="bg-white/10 backdrop-blur-xs text-rose-300 font-extrabold text-[10px] px-2 py-0.5 rounded-md border border-rose-400/30">
-                                    🚶‍♂️ Walk-in หน้าร้าน: ลด 10%*
-                                </span>
+                {/* 📍 แถบนำทางมาร้านแบบ 1-Tap + คำนวณระยะทางจริงจากตำแหน่งลูกค้า */}
+                <div className="mt-3 p-3.5 rounded-[22px] bg-white border border-teal-100 shadow-sm space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-200/80 text-teal-600 flex items-center justify-center shrink-0">
+                                <MapPin size={20} />
                             </div>
-
-                            {/* 🎟️ 1-TAP COUPON COLLECT BUTTONS 🎟️ */}
-                            <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                                <button
-                                    type="button"
-                                    onClick={() => handleCollectCoupon && handleCollectCoupon('CRM20')}
-                                    disabled={isCrm20Collected}
-                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black flex items-center gap-1 transition-all shadow-xs ${
-                                        isCrm20Collected
-                                            ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 cursor-default'
-                                            : 'bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 text-slate-950 active:scale-95'
-                                    }`}
-                                >
-                                    <span>{isCrm20Collected ? '✓ เก็บแล้ว (ลด 20%)' : '🎁 เก็บโค้ดลด 20% ซื้อคอร์ส'}</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => handleCollectCoupon && handleCollectCoupon('BOOK10')}
-                                    disabled={isBook10Collected}
-                                    className={`px-2 py-1 rounded-lg text-[10px] font-extrabold flex items-center gap-1 transition-all ${
-                                        isBook10Collected
-                                            ? 'bg-white/10 text-slate-300 border border-white/20 cursor-default'
-                                            : 'bg-white/15 text-white hover:bg-white/25 active:scale-95 border border-white/30'
-                                    }`}
-                                >
-                                    <span>{isBook10Collected ? '✓ เก็บโค้ดจอง 10% แล้ว' : '🎟️ เก็บโค้ดจอง 10%'}</span>
-                                </button>
+                            <div className="min-w-0">
+                                <p className="font-black text-xs text-slate-900 truncate">ศูนย์ความงามไอริส เกาะสมุย (เฉวง)</p>
+                                <p className="text-[10px] text-slate-500 truncate">1/51 ม.6 ถ.ทวีราษฎร์ภักดี ต.บ่อผุด • เปิด 11:00–21:00 (ปิดวันอังคาร)</p>
                             </div>
                         </div>
-
-                        {/* Poster Thumbnail Clickable */}
-                        <div 
-                            onClick={() => setShowCrmPosterModal(true)}
-                            className="w-20 h-24 sm:w-24 sm:h-28 rounded-xl overflow-hidden shrink-0 border-2 border-amber-400/60 shadow-md relative group cursor-pointer bg-slate-900"
-                        >
-                            <img 
-                                src="/posters/crm_promo_poster.jpg" 
-                                alt="CRM Promotion" 
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
-                            />
-                            <div className="absolute inset-0 bg-black/30 group-hover:bg-black/10 transition-colors flex items-end justify-center p-1">
-                                <span className="bg-black/70 backdrop-blur-xs text-white text-[8px] font-black px-1.5 py-0.5 rounded-md w-full text-center">
-                                    แตะดูเต็มใบ
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Action row */}
-                    <div className="mt-3.5 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
-                        <span className="text-[10px] text-slate-300 font-medium truncate">
-                            🎁 ทุกบริการสะสมคะแนน แลกรับของรางวัล & คอร์สฟรี
-                        </span>
-                        {onNavigateToCategory && (
+                        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 shrink-0">
+                            <a
+                                href="https://maps.app.goo.gl/zqLgeQW5pTrRngPC6"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-xs active:scale-95 transition-all"
+                            >
+                                <Navigation size={13} /> นำทาง
+                            </a>
                             <button
                                 type="button"
-                                onClick={() => onNavigateToCategory('facial', 'courses')}
-                                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-xs flex items-center gap-1 shadow-md active:scale-95 transition-all shrink-0"
+                                onClick={() => onOpenLocation && onOpenLocation()}
+                                className="py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-[11px] flex items-center justify-center gap-1 active:scale-95 transition-all cursor-pointer"
                             >
-                                <span>ดูคอร์สลด 20%</span>
-                                <ArrowRight size={13} strokeWidth={3} />
+                                <Car size={13} /> แผนที่/แท็กซี่
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* ระยะห่างระหว่างร้านกับลูกค้า */}
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                        {distanceLoading ? (
+                            <span className="text-[11px] font-bold text-teal-700 flex items-center gap-1.5">
+                                <Loader2 size={12} className="animate-spin" /> กำลังคำนวณระยะทางจากคุณ...
+                            </span>
+                        ) : distanceInfo ? (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-teal-700 bg-teal-50 border border-teal-200/80 px-2.5 py-1 rounded-full">
+                                <LocateFixed size={12} className="text-teal-600 shrink-0" />
+                                <span>{distanceInfo.label}</span>
+                            </span>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={requestDistance}
+                                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-teal-700 hover:text-teal-800 bg-teal-50/80 hover:bg-teal-100/80 border border-teal-200/70 px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                            >
+                                <LocateFixed size={12} className="text-teal-600 shrink-0" />
+                                <span>เช็คระยะทางจากคุณ</span>
+                            </button>
+                        )}
+                        {distanceInfo && (
+                            <button
+                                type="button"
+                                onClick={requestDistance}
+                                className="text-[10px] font-bold text-slate-400 hover:text-teal-600 cursor-pointer"
+                            >
+                                อัปเดตตำแหน่ง
                             </button>
                         )}
                     </div>
@@ -473,60 +403,6 @@ const Booking = ({
                     </div>
                 )}
             </div>
-
-            {/* 🌟 6. POPUP MODAL: แสดงโปสเตอร์สิทธิพิเศษ CRM เต็มใบ 🌟 */}
-            {showCrmPosterModal && (
-                <div 
-                    className="fixed inset-0 bg-black/80 backdrop-blur-md z-[120] flex items-center justify-center p-3 animate-in fade-in duration-200"
-                    onClick={() => setShowCrmPosterModal(false)}
-                >
-                    <div 
-                        className="bg-slate-900 rounded-[28px] max-w-sm w-full overflow-hidden shadow-2xl border border-amber-400/40 relative flex flex-col max-h-[92vh]"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="p-3 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 border-b border-amber-400/30 flex items-center justify-between text-white">
-                            <div className="flex items-center gap-1.5 text-xs font-black text-amber-300">
-                                <Award size={16} /> สิทธิพิเศษระบบจองคิว & สะสมแต้มออนไลน์
-                            </div>
-                            <button 
-                                onClick={() => setShowCrmPosterModal(false)}
-                                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 hover:text-white transition-colors"
-                            >
-                                <X size={16} />
-                            </button>
-                        </div>
-
-                        <div className="p-2 overflow-y-auto flex-1 flex items-center justify-center bg-slate-950">
-                            <img 
-                                src="/posters/crm_promo_poster.jpg" 
-                                alt="CRM Promotion Full Poster" 
-                                className="w-full h-auto max-h-[72vh] object-contain rounded-xl"
-                            />
-                        </div>
-
-                        <div className="p-3 bg-slate-950 border-t border-slate-800 flex gap-2">
-                            <button
-                                onClick={() => setShowCrmPosterModal(false)}
-                                className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold text-xs hover:bg-slate-700 transition-colors"
-                            >
-                                ปิด
-                            </button>
-                            {onNavigateToCategory && (
-                                <button
-                                    onClick={() => {
-                                        setShowCrmPosterModal(false);
-                                        onNavigateToCategory('facial', 'courses');
-                                    }}
-                                    className="flex-[1.5] py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all"
-                                >
-                                    <ShoppingBag size={14} />
-                                    <span>ไปเลือกซื้อคอร์สเลย</span>
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 };

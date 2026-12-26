@@ -13,8 +13,11 @@ import {
   ArrowLeft,
   MessageCircle,
   Star,
+  LocateFixed,
+  Loader2,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useShopDistance } from '../../utils/shopDistance';
 
 export const SHOP_MAP_CONFIG = {
   nameTh: 'ศูนย์ความงามไอริส เกาะสมุย (เฉวง)',
@@ -40,6 +43,7 @@ export default function ShopLocationModal({ isOpen, onClose, onOpenWriteReview, 
   const [driverMode, setDriverMode] = useState(initialDriverCard);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const { info: distanceInfo, loading: distanceLoading, denied: distanceDenied, requestDistance } = useShopDistance({ autoIfGranted: true });
 
   if (!isOpen) return null;
 
@@ -173,6 +177,34 @@ export default function ShopLocationModal({ isOpen, onClose, onOpenWriteReview, 
 
         {/* Body */}
         <div className="overflow-y-auto p-4 sm:p-5 space-y-4">
+          {/* 📍 Live Distance & ETA Bar */}
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-teal-50/90 border border-teal-200/80">
+            <div className="flex items-center gap-2 min-w-0">
+              <LocateFixed size={16} className="text-teal-600 shrink-0" />
+              {distanceLoading ? (
+                <span className="text-xs font-bold text-teal-800 flex items-center gap-1.5">
+                  <Loader2 size={13} className="animate-spin" /> กำลังคำนวณระยะทางจากตำแหน่งคุณ...
+                </span>
+              ) : distanceInfo ? (
+                <span className="text-xs font-black text-teal-900 truncate">
+                  {distanceInfo.label}
+                </span>
+              ) : (
+                <span className="text-xs font-bold text-teal-800 truncate">
+                  {distanceDenied ? 'ไม่สามารถเข้าถึงตำแหน่ง GPS ได้' : 'เช็คระยะทางและเวลาเดินทางจากจุดที่คุณอยู่'}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={requestDistance}
+              disabled={distanceLoading}
+              className="px-2.5 py-1 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] shrink-0 active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+            >
+              {distanceInfo ? 'อัปเดต' : 'เช็คระยะทาง'}
+            </button>
+          </div>
+
           {/* Interactive Google Map */}
           <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100 h-52 sm:h-60">
             <iframe

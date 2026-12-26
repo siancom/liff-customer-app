@@ -20,7 +20,7 @@ import {
   PhoneCall,
   Trash2,
 } from 'lucide-react';
-import { IRIS_STICKERS, STICKER_CATEGORIES, getStickerById } from '../data/irisStickers';
+import { IRIS_STICKERS, STICKER_CATEGORIES, getStickerById, getRecentStickerIds, recordRecentSticker } from '../data/irisStickers';
 import IrisStickerArt from './IrisStickerArt';
 import ChatVoiceAudioBubble from './ChatVoiceAudioBubble';
 import ChatVoiceCallOverlay from './ChatVoiceCallOverlay';
@@ -75,15 +75,26 @@ export default function ChatDrawer({
   const [uploadingImg, setUploadingImg] = useState(false);
   const [showOrderPicker, setShowOrderPicker] = useState(false);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
-  const [stickerCategory, setStickerCategory] = useState('all');
+  const [stickerCategory, setStickerCategory] = useState(() => (getRecentStickerIds().length > 0 ? 'recent' : 'all'));
+  const [recentStickerIds, setRecentStickerIds] = useState(() => getRecentStickerIds());
   const [callTrigger, setCallTrigger] = useState(0);
   const [showCallMenu, setShowCallMenu] = useState(false);
   const [voiceAlert, setVoiceAlert] = useState('');
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
+  const textInputRef = useRef(null);
   const lastMsgCountRef = useRef(0);
   const inputRef = useRef('');
   inputRef.current = input;
+
+  // Auto-focus chat input when drawer opens so user can type right away
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const t = setTimeout(() => {
+      textInputRef.current?.focus();
+    }, 120);
+    return () => clearTimeout(t);
+  }, [isOpen]);
 
   const notifyVoiceError = (msg) => {
     setVoiceAlert(String(msg || ''));
@@ -619,11 +630,22 @@ export default function ChatDrawer({
           </div>
         )}
 
-        {/* Sticker Picker Drawer (20 Custom IRIS Stickers) */}
+        {/* Sticker Picker Drawer (Custom IRIS Stickers + Recent) */}
         {showStickerPicker && (
           <div className="bg-white border-t border-slate-200 p-2.5 max-h-60 overflow-y-auto shrink-0 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => setStickerCategory('recent')}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
+                    stickerCategory === 'recent'
+                      ? 'bg-[#0f1b4c] text-amber-300'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  🕒 ล่าสุด ({recentStickerIds.length})
+                </button>
                 {STICKER_CATEGORIES.map((cat) => (
                   <button
                     key={cat.id}
@@ -643,33 +665,50 @@ export default function ChatDrawer({
                 ปิด
               </button>
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {IRIS_STICKERS.filter((s) => stickerCategory === 'all' || s.category === stickerCategory).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={async () => {
-                    setShowStickerPicker(false);
-                    await sendPayload({
-                      type: 'sticker',
-                      text: `${s.emoji} ${s.label}`,
-                      card: {
-                        id: s.id,
-                        emoji: s.emoji,
-                        accent: s.accent,
-                        label: s.label,
-                        sub: s.sub,
-                        gradient: s.gradient,
-                        ring: s.ring,
-                      },
-                    });
-                  }}
-                  className="rounded-2xl p-1.5 bg-slate-50/90 hover:bg-amber-50 border border-slate-100 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
-                >
-                  <IrisStickerArt sticker={s} size="sm" />
-                </button>
-              ))}
-            </div>
+            {(() => {
+              const displayedStickers =
+                stickerCategory === 'recent'
+                  ? recentStickerIds.map((rid) => getStickerById(rid)).filter(Boolean)
+                  : IRIS_STICKERS.filter((s) => stickerCategory === 'all' || s.category === stickerCategory);
+              if (displayedStickers.length === 0) {
+                return (
+                  <div className="py-5 text-center text-xs text-slate-400">
+                    ยังไม่มีสติกเกอร์ที่ใช้ล่าสุด ลองเลือกส่งจากหมวดอื่นดูก่อนนะคะ ✨
+                  </div>
+                );
+              }
+              return (
+                <div className="grid grid-cols-4 gap-1.5">
+                  {displayedStickers.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={async () => {
+                        setShowStickerPicker(false);
+                        setRecentStickerIds(recordRecentSticker(s.id));
+                        await sendPayload({
+                          type: 'sticker',
+                          text: `${s.emoji} ${s.label}`,
+                          card: {
+                            id: s.id,
+                            emoji: s.emoji,
+                            accent: s.accent,
+                            label: s.label,
+                            sub: s.sub,
+                            gradient: s.gradient,
+                            ring: s.ring,
+                          },
+                        });
+                        textInputRef.current?.focus();
+                      }}
+                      className="rounded-2xl p-1.5 bg-slate-50/90 hover:bg-amber-50 border border-slate-100 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
+                    >
+                      <IrisStickerArt sticker={s} size="sm" />
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -762,6 +801,7 @@ export default function ChatDrawer({
             </button>
             <div className="flex-1 min-w-0 bg-slate-100 rounded-2xl pl-3.5 pr-1 py-1 flex items-center gap-0.5 focus-within:ring-2 focus-within:ring-[#0f1b4c]/30">
               <input
+                ref={textInputRef}
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}

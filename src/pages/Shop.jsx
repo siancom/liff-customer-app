@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { Image as ImageIcon, ArrowRight, Sparkles, ShoppingCart, Ticket, HeartPulse, ShoppingBag, Loader2, HistoryIcon, Star, Truck, Percent, Search, X, Gift, ShieldCheck, MessageCircle, CheckCircle2, Zap, LayoutGrid, Wallet, Package, ClipboardList, XCircle, ChevronRight, Award, ExternalLink, Flame } from 'lucide-react';
+import { Image as ImageIcon, ArrowRight, Sparkles, ShoppingCart, Ticket, HeartPulse, ShoppingBag, Loader2, HistoryIcon, Star, Truck, Percent, Search, X, Gift, ShieldCheck, MessageCircle, CheckCircle2, Zap, LayoutGrid, Wallet, Package, ClipboardList, XCircle, ChevronRight, Award, ExternalLink, Flame, Camera } from 'lucide-react';
 import { getFuzzyKey, parseNumber, parseThaiDate } from '../utils/helpers';
 import { computeFinalPrice } from '../utils/priceUtils';
 import { getBestCouponForItem } from '../utils/couponUtils';
@@ -34,6 +34,7 @@ const Shop = ({
     onOpenSkinCheck,
     mySingleCourses,
     pointsEnabled = true,
+    imageSearchEnabled = true,
     onShowCourseQR,
     onOpenFacialTreatment,
     dbOrders = [],
@@ -58,6 +59,98 @@ const Shop = ({
     const [activeProductCategory, setActiveProductCategory] = useState('all');
     const [localDisplayLimit, setLocalDisplayLimit] = useState(10);
     const observerTarget = useRef(null);
+
+    // 📸 Shopee-style Visual Photo Search AI
+    const imageSearchInputRef = useRef(null);
+    const [imageSearchPreview, setImageSearchPreview] = useState('');
+    const [isImageSearching, setIsImageSearching] = useState(false);
+    const [imageSearchResult, setImageSearchResult] = useState(null); // { detectedItem, reply, matchedItems, error }
+
+    const handleVisualImageSearch = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        e.target.value = '';
+        setIsImageSearching(true);
+        setImageSearchResult(null);
+
+        try {
+            const compressed = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = reject;
+                    img.onload = () => {
+                        const scale = Math.min(1, 768 / img.width);
+                        const w = Math.round(img.width * scale);
+                        const h = Math.round(img.height * scale);
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', 0.78));
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+            setImageSearchPreview(compressed);
+
+            const lookupMap = new Map();
+            const compactCatalog = [];
+            const allItems = [...(dbProducts || []), ...(dbMasterCourses || [])];
+            for (const item of allItems) {
+                const id = String(item.id || getFuzzyKey(item, ["รหัส", "รหัสคอส", "col_1"]) || '');
+                const name = String(item.name || getFuzzyKey(item, ["ชื่อสินค้า", "ชื่อคอส", "col_2", "col_4"]) || '').trim();
+                if (!id || !name || lookupMap.has(id)) continue;
+                const price = parseNumber(item.price || getFuzzyKey(item, ["ราคาขายเต็ม", "ราคาขาย", "ราคา", "col_6", "col_5"])) || 0;
+                const image = item.image || item["รูปภาพ"] || item.firebaseImageUrl || item.col_13 || (Array.isArray(item.images) ? item.images[0] : '') || '';
+                const category = String(item.category || item["ประเภท"] || item.itemCategory || 'สินค้า/คอร์ส IRIS');
+                lookupMap.set(id, { id, name, price, image, category, raw: item });
+                compactCatalog.push({ id, name: name.slice(0, 90), price, category: category.slice(0, 35) });
+            }
+
+            const res = await fetch('https://asia-southeast1-iris-clinic-app.cloudfunctions.net/irisAiChat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: 'ช่วยสแกนรูปภาพนี้และค้นหาสินค้าหรือคอร์สของร้าน IRIS ที่ตรงกันหรือใกล้เคียงที่สุด 1-4 รายการค่ะ',
+                    imageBase64: compressed,
+                    imageMimeType: 'image/jpeg',
+                    customerName: customerData?.nickname || customerData?.name || 'คุณลูกค้า',
+                    catalog: compactCatalog.slice(0, 90),
+                }),
+            });
+            const data = await res.json();
+            if (!data?.ok) throw new Error(data?.error || 'สแกนรูปไม่สำเร็จ');
+
+            const matchedItems = (data.matchedProductIds || [])
+                .map((id) => lookupMap.get(String(id)))
+                .filter(Boolean);
+
+            setImageSearchResult({
+                detectedItem: data.detectedItem || 'ผลิตภัณฑ์ความงาม',
+                reply: data.reply || '',
+                matchedItems,
+                error: '',
+            });
+        } catch (err) {
+            setImageSearchResult({
+                detectedItem: '',
+                reply: '',
+                matchedItems: [],
+                error: err.message || 'ไม่สามารถวิเคราะห์รูปภาพได้ในขณะนี้ กรุณาลองใหม่อีกครั้งค่ะ',
+            });
+        } finally {
+            setIsImageSearching(false);
+        }
+    };
+
+    const clearVisualImageSearch = () => {
+        setImageSearchPreview('');
+        setImageSearchResult(null);
+        setIsImageSearching(false);
+    };
 
     // Reset display limit on tab change
     useEffect(() => {
@@ -732,21 +825,155 @@ const Shop = ({
 
             {/* Search Bar & Filters */}
             <div className="px-1 mb-3">
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                <div className="relative flex items-center">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
                     <input 
                         type="text" 
-                        placeholder={shopTab === 'products' ? "ค้นหาสินค้า..." : "ค้นหาคอร์ส..."}
+                        placeholder={shopTab === 'products' ? "ค้นหาสินค้า หรือแตะกล้องค้นหาด้วยรูป..." : "ค้นหาคอร์ส หรือแตะกล้องค้นหาด้วยรูป..."}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full bg-white border border-gray-200 rounded-xl py-2.5 pl-9 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                        className={`w-full bg-white border border-gray-200 rounded-xl py-2.5 pl-9 ${imageSearchEnabled ? 'pr-20' : 'pr-9'} text-sm focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all`}
                     />
-                    {searchTerm && (
-                        <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                            <X size={14} />
-                        </button>
-                    )}
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchTerm('')}
+                                className="p-1 text-gray-400 hover:text-gray-600"
+                                aria-label="ล้างคำค้นหา"
+                            >
+                                <X size={14} />
+                            </button>
+                        )}
+                        {imageSearchEnabled && (
+                            <>
+                                <input
+                                    ref={imageSearchInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleVisualImageSearch}
+                                    className="hidden"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => imageSearchInputRef.current?.click()}
+                                    disabled={isImageSearching}
+                                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-black active:scale-95 transition-all"
+                                    title="ค้นหาสินค้าด้วยรูปภาพ AI"
+                                >
+                                    {isImageSearching ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+                                    <span className="hidden sm:inline">ค้นด้วยรูป</span>
+                                </button>
+                            </>
+                        )}
+                    </div>
                 </div>
+
+                {/* 📸 Shopee-style Visual Search Results Panel */}
+                {(isImageSearching || imageSearchResult) && (
+                    <div className="mt-3 bg-gradient-to-br from-rose-50/90 via-purple-50/70 to-white rounded-2xl p-3.5 border border-rose-200 shadow-sm space-y-3 animate-in fade-in duration-200">
+                        <div className="flex items-start justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                {imageSearchPreview && (
+                                    <img
+                                        src={imageSearchPreview}
+                                        alt="รูปค้นหา"
+                                        className="w-12 h-12 rounded-xl object-cover border border-rose-200 shrink-0 shadow-2xs"
+                                    />
+                                )}
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5 text-xs font-black text-rose-700">
+                                        <Sparkles size={13} className="shrink-0" />
+                                        <span className="truncate">
+                                            {isImageSearching
+                                                ? 'AI กำลังสแกนรูปภาพเพื่อหาสินค้าที่ตรงกัน...'
+                                                : imageSearchResult?.error
+                                                ? 'ค้นหาด้วยรูปไม่สำเร็จ'
+                                                : `ตรวจพบ: ${imageSearchResult?.detectedItem || 'สินค้าใกล้เคียง'}`}
+                                        </span>
+                                    </div>
+                                    {!isImageSearching && imageSearchResult?.reply && (
+                                        <p className="text-[11px] text-slate-600 mt-0.5 leading-snug line-clamp-3">
+                                            {imageSearchResult.reply}
+                                        </p>
+                                    )}
+                                    {!isImageSearching && imageSearchResult?.error && (
+                                        <p className="text-[11px] text-rose-600 mt-0.5">{imageSearchResult.error}</p>
+                                    )}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={clearVisualImageSearch}
+                                className="w-7 h-7 rounded-full bg-white border border-rose-200 text-slate-500 flex items-center justify-center shrink-0 active:scale-95"
+                                aria-label="ปิดผลค้นหาด้วยรูป"
+                            >
+                                <X size={13} />
+                            </button>
+                        </div>
+
+                        {isImageSearching ? (
+                            <div className="py-4 flex items-center justify-center gap-2 text-xs font-bold text-rose-600">
+                                <Loader2 size={16} className="animate-spin" />
+                                <span>กำลังเทียบกับสินค้าและคอร์สทั้งหมดในร้าน IRIS...</span>
+                            </div>
+                        ) : imageSearchResult?.matchedItems?.length > 0 ? (
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-black text-purple-700">
+                                        ✨ สินค้า/คอร์สที่ใกล้เคียงที่สุด ({imageSearchResult.matchedItems.length} รายการ)
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => imageSearchInputRef.current?.click()}
+                                        className="text-[10px] font-black text-rose-600 underline"
+                                    >
+                                        เลือกรูปใหม่
+                                    </button>
+                                </div>
+                                <div className="flex gap-2.5 overflow-x-auto pb-1 hide-scrollbar">
+                                    {imageSearchResult.matchedItems.map((m) => (
+                                        <div
+                                            key={m.id}
+                                            onClick={() => setSelectedProduct && setSelectedProduct(m.raw)}
+                                            className="w-40 shrink-0 bg-white rounded-2xl border border-rose-100 shadow-xs overflow-hidden cursor-pointer active:scale-95 transition-all"
+                                        >
+                                            <div className="h-24 bg-slate-100 overflow-hidden">
+                                                {m.image ? (
+                                                    <img src={m.image} alt={m.name} className="w-full h-full object-cover" />
+                                                ) : (
+                                                    <div className="w-full h-full flex items-center justify-center text-2xl bg-rose-50">🧴</div>
+                                                )}
+                                            </div>
+                                            <div className="p-2">
+                                                <p className="text-[11px] font-black text-slate-800 line-clamp-2 leading-snug">{m.name}</p>
+                                                <div className="flex items-center justify-between mt-1.5">
+                                                    <span className="text-xs font-black text-teal-600">
+                                                        {m.price > 0 ? `฿${m.price.toLocaleString()}` : 'ดูรายละเอียด'}
+                                                    </span>
+                                                    <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                                                        ดูเลย
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : !imageSearchResult?.error ? (
+                            <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                                <span>ยังไม่พบสินค้าที่ตรงเป๊ะ ลองถ่ายรูปให้ชัดขึ้นหรือพิมพ์ชื่อสินค้าดูนะคะ</span>
+                                <button
+                                    type="button"
+                                    onClick={() => imageSearchInputRef.current?.click()}
+                                    className="text-rose-600 font-black underline shrink-0 ml-2"
+                                >
+                                    ลองใหม่
+                                </button>
+                            </div>
+                        ) : null}
+                    </div>
+                )}
 
                 {shopTab === 'products' && PRODUCT_CATEGORIES.length > 1 && (
                     <div className="flex gap-2 overflow-x-auto hide-scrollbar mt-3 pb-1">

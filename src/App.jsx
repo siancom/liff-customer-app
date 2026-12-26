@@ -4142,6 +4142,7 @@ export default function CustomerApp() {
                 cart={cart}
                 setIsCartModalOpen={setIsCartModalOpen}
                 onOpenSkinCheck={featureFlags.skinCheck !== false ? () => setShowSkinCheck(true) : undefined}
+                imageSearchEnabled={featureFlags.imageSearchAI !== false}
                 mySingleCourses={mySingleCourses}
                 onShowCourseQR={(course) => setShowQR(course)}
                 dbOrders={dbOrders}

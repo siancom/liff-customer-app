@@ -829,9 +829,26 @@ export default function CustomerApp() {
       return;
     }
 
-    // 1. Native Firestore Variants (โหลดทันที 0ms + รองรับการผูกอีก SKU ในคลัง)
+    // 1. Native Firestore Variants (โหลดทันที 0ms + รวมสินค้าตัวหลักเป็นตัวเลือกแรกอัตโนมัติ + รองรับการผูกอีก SKU ในคลัง)
     if (Array.isArray(selectedProduct.variants) && selectedProduct.variants.length > 0) {
-      const normalized = selectedProduct.variants.map((v, idx) => ({
+      const mainId = String(selectedProduct.id || '');
+      const mainSku = String(selectedProduct['รหัส'] || selectedProduct.sku || '').trim();
+      const mainImg = selectedProduct.image || selectedProduct['รูปภาพ'] || selectedProduct.firebaseImageUrl || (Array.isArray(selectedProduct.images) ? selectedProduct.images[0] : '') || '';
+      const hasMainAlready = selectedProduct.variants.some(
+        (v) => (mainId && String(v.linkedProductId || '') === mainId) || (mainSku && String(v.linkedSku || '') === mainSku)
+      );
+      const mainOption = {
+        id: 'main-default',
+        attributes: [{ option: selectedProduct.netVolume ? `${selectedProduct.name} (${selectedProduct.netVolume})` : `${selectedProduct.name} (รุ่นหลัก)` }],
+        price: parseNumber(selectedProduct.price) || 0,
+        regular_price: parseNumber(selectedProduct.originalPrice || selectedProduct.price) || 0,
+        memberPrice: parseNumber(selectedProduct.memberPrice) || 0,
+        linkedProductId: mainId,
+        linkedSku: mainSku,
+        image: mainImg ? { src: mainImg } : undefined,
+        isMainDefault: true,
+      };
+      const variantOptions = selectedProduct.variants.map((v, idx) => ({
         id: v.id || `var-${idx}`,
         attributes: [{ option: v.name || v.label || `ตัวเลือก ${idx + 1}` }],
         price: parseNumber(v.price) || parseNumber(selectedProduct.price) || 0,
@@ -839,8 +856,9 @@ export default function CustomerApp() {
         memberPrice: parseNumber(v.memberPrice) || 0,
         linkedProductId: v.linkedProductId || '',
         linkedSku: v.linkedSku || '',
-        image: v.image ? { src: v.image } : undefined,
+        image: (v.image || mainImg) ? { src: v.image || mainImg } : undefined,
       }));
+      const normalized = hasMainAlready ? variantOptions : [mainOption, ...variantOptions];
       setSubItems(normalized);
       setSelectedVariation(normalized[0] || null);
       setGroupedSelections({});

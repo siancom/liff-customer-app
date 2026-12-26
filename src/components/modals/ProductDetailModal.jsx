@@ -1195,17 +1195,47 @@ export default function ProductDetailModal({
                            {isLoadingSubItems && subItems.length === 0 ? (
                                <div className="flex items-center text-[10px] text-gray-500"><Loader2 size={14} className="animate-spin mr-2"/> กำลังโหลดตัวเลือก...</div>
                            ) : (
-                               <div className="flex flex-wrap gap-2">
+                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                    {subItems.map((variation, idx) => {
                                        const isSelected = selectedVariation?.id === variation.id;
                                        const attrs = (variation.attributes || []).map(a => a.option).join(', ') || variation.name || `ตัวเลือก ${idx + 1}`;
+                                       const thumb = variation.image?.src || selectedProduct.image || '';
+                                       const vPrice = parseFloat(variation.price || 0);
+                                       const vMember = Number(variation.memberPrice || 0);
                                        return (
                                            <button 
                                                key={variation.id || idx}
+                                               type="button"
                                                onClick={() => setSelectedVariation(variation)}
-                                               className={`px-3 py-2 rounded-xl text-[11px] font-bold border transition-all ${isSelected ? 'bg-blue-50 border-blue-500 text-blue-700 shadow-xs' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'}`}
+                                               className={`flex items-center gap-2.5 p-2 rounded-2xl text-left border transition-all active:scale-[0.98] ${isSelected ? 'bg-blue-50/90 border-blue-500 ring-1 ring-blue-400/40 shadow-xs' : 'bg-white border-gray-200 hover:border-gray-300'}`}
                                            >
-                                               {attrs} (฿{parseFloat(variation.price || 0).toLocaleString()}{Number(variation.memberPrice) > 0 && Number(variation.memberPrice) < parseFloat(variation.price || 0) ? ` / สมาชิก ฿${Number(variation.memberPrice).toLocaleString()}` : ''})
+                                               <div className="w-11 h-11 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200/70">
+                                                   {thumb ? (
+                                                       <img src={thumb} alt={attrs} className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
+                                                   ) : (
+                                                       <div className="w-full h-full flex items-center justify-center text-base">🧴</div>
+                                                   )}
+                                               </div>
+                                               <div className="min-w-0 flex-1">
+                                                   <p className={`text-[11px] font-black line-clamp-1 ${isSelected ? 'text-blue-800' : 'text-slate-800'}`}>
+                                                       {attrs}
+                                                   </p>
+                                                   <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                                       <span className="text-[11px] font-black text-[#EE4D2D]">
+                                                           ฿{vPrice.toLocaleString()}
+                                                       </span>
+                                                       {vMember > 0 && vMember < vPrice && (
+                                                           <span className="text-[10px] font-bold text-emerald-600">
+                                                               สมาชิก ฿{vMember.toLocaleString()}
+                                                           </span>
+                                                       )}
+                                                   </div>
+                                               </div>
+                                               {isSelected && (
+                                                   <span className="w-5 h-5 rounded-full bg-blue-500 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                                                       ✓
+                                                   </span>
+                                               )}
                                            </button>
                                        );
                                    })}

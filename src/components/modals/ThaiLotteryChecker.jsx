@@ -869,6 +869,7 @@ function SlotDigits({
   baseDelayMs = 620,
   stepDelayMs = 240,
   accent = 'purple', // 'purple' | 'rose' | 'slate'
+  isWinner = false,
 }) {
   const targetDigits = String(value || '').split('');
   const soundEnabledRef = useRef(soundEnabled);
@@ -927,7 +928,13 @@ function SlotDigits({
         : { cellHeight: 30, widthClass: 'w-6', textClass: 'text-sm' };
 
   return (
-    <div className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-2xl bg-gradient-to-b from-slate-900/5 via-amber-100/30 to-slate-900/10 border border-amber-300/60 shadow-inner">
+    <div
+      className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-2xl border transition-all ${
+        isWinner
+          ? 'iris-win-flash bg-gradient-to-r from-amber-200 via-emerald-100 to-amber-200 border-2 border-emerald-500 shadow-lg shadow-amber-300/80'
+          : 'bg-gradient-to-b from-slate-900/5 via-amber-100/30 to-slate-900/10 border-amber-300/60 shadow-inner'
+      }`}
+    >
       {targetDigits.map((digit, idx) => (
         <SlotReel
           key={`${idx}-${spinKey}`}
@@ -1061,25 +1068,27 @@ function checkTicketAgainstPrizes(ticket6, prizes) {
   if (num.length !== 6 || !prizes) return { ticket: num, wins: [], totalPrize: 0 };
 
   const wins = [];
-  const addIfMatch = (prizeObj, checkFn) => {
+  const addIfMatch = (prizeKey, prizeObj, candidate) => {
     if (!prizeObj || !Array.isArray(prizeObj.numbers)) return;
-    if (checkFn(prizeObj.numbers)) {
+    if (prizeObj.numbers.includes(candidate)) {
       wins.push({
+        key: prizeKey,
         title: prizeObj.title,
         price: Number(prizeObj.price || 0),
+        matchedNum: candidate,
       });
     }
   };
 
-  addIfMatch(prizes.first, (arr) => arr.includes(num));
-  addIfMatch(prizes.near1, (arr) => arr.includes(num));
-  addIfMatch(prizes.second, (arr) => arr.includes(num));
-  addIfMatch(prizes.third, (arr) => arr.includes(num));
-  addIfMatch(prizes.fourth, (arr) => arr.includes(num));
-  addIfMatch(prizes.fifth, (arr) => arr.includes(num));
-  addIfMatch(prizes.last3f, (arr) => arr.includes(num.slice(0, 3)));
-  addIfMatch(prizes.last3b, (arr) => arr.includes(num.slice(-3)));
-  addIfMatch(prizes.last2, (arr) => arr.includes(num.slice(-2)));
+  addIfMatch('first', prizes.first, num);
+  addIfMatch('near1', prizes.near1, num);
+  addIfMatch('second', prizes.second, num);
+  addIfMatch('third', prizes.third, num);
+  addIfMatch('fourth', prizes.fourth, num);
+  addIfMatch('fifth', prizes.fifth, num);
+  addIfMatch('last3f', prizes.last3f, num.slice(0, 3));
+  addIfMatch('last3b', prizes.last3b, num.slice(-3));
+  addIfMatch('last2', prizes.last2, num.slice(-2));
 
   const totalPrize = wins.reduce((sum, w) => sum + w.price, 0);
   return { ticket: num, wins, totalPrize };
@@ -1159,6 +1168,11 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
       setCheckResults(results);
       if (totalWin > 0) {
         const isBigWin = totalWin >= 100000;
+        // Auto-expand secondary prizes section if any matched win is in near1 or 2nd-5th prizes
+        const hasSecondaryWin = results.some((r) =>
+          r.wins.some((w) => ['near1', 'second', 'third', 'fourth', 'fifth'].includes(w.key))
+        );
+        if (hasSecondaryWin) setShowMorePrizes(true);
         setCelebrationState((prev) => ({ active: true, isJackpot: isBigWin, key: prev.key + 1 }));
         triggerShake(isBigWin ? 900 : 620);
         if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
@@ -1317,6 +1331,31 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
     [checkResults]
   );
 
+  // Lookup sets of exact winning numbers per prize category so we can flash them on the board
+  const winningMatches = useMemo(() => {
+    const map = {
+      first: new Set(),
+      near1: new Set(),
+      second: new Set(),
+      third: new Set(),
+      fourth: new Set(),
+      fifth: new Set(),
+      last3f: new Set(),
+      last3b: new Set(),
+      last2: new Set(),
+    };
+    if (checkResults) {
+      checkResults.forEach((r) => {
+        (r.wins || []).forEach((w) => {
+          if (w.key && map[w.key] && w.matchedNum) {
+            map[w.key].add(w.matchedNum);
+          }
+        });
+      });
+    }
+    return map;
+  }, [checkResults]);
+
   const prizes = lotteryData?.prizes;
 
   return (
@@ -1335,6 +1374,38 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
         }
         .iris-lotto-shake {
           animation: irisLottoShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        }
+        @keyframes irisWinFlash {
+          0%, 100% {
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.75), 0 0 18px rgba(250, 204, 21, 0.9);
+            transform: scale(1);
+            filter: brightness(1);
+          }
+          50% {
+            box-shadow: 0 0 0 7px rgba(250, 204, 21, 0.35), 0 0 28px rgba(16, 185, 129, 0.95);
+            transform: scale(1.045);
+            filter: brightness(1.12);
+          }
+        }
+        .iris-win-flash {
+          animation: irisWinFlash 0.68s ease-in-out infinite;
+        }
+        @keyframes irisDigitBlink {
+          0%, 100% {
+            background-color: #fde047;
+            color: #065f46;
+            box-shadow: 0 0 10px rgba(250, 204, 21, 0.95);
+            transform: scale(1.05);
+          }
+          50% {
+            background-color: #10b981;
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.95);
+            transform: scale(1);
+          }
+        }
+        .iris-digit-blink {
+          animation: irisDigitBlink 0.58s ease-in-out infinite;
         }
       `}</style>
 
@@ -1682,32 +1753,66 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
             )}
 
             <div className="space-y-1.5">
-              {checkResults.map((r, i) => (
-                <div
-                  key={`${r.ticket}-${i}`}
-                  className={`rounded-2xl px-3.5 py-2.5 border flex items-center justify-between gap-2 ${
-                    r.wins.length > 0
-                      ? 'bg-emerald-50 border-emerald-200'
-                      : 'bg-slate-50 border-slate-200/80'
-                  }`}
-                >
-                  <div>
-                    <div className="text-sm font-black tracking-widest text-slate-800">{r.ticket}</div>
-                    {r.wins.length > 0 ? (
-                      <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
-                        <CheckCircle2 size={12} /> {r.wins.map((w) => w.title).join(' + ')}
+              {checkResults.map((r, i) => {
+                const winKeys = new Set((r.wins || []).map((w) => w.key));
+                const fullMatch =
+                  winKeys.has('first') ||
+                  winKeys.has('near1') ||
+                  winKeys.has('second') ||
+                  winKeys.has('third') ||
+                  winKeys.has('fourth') ||
+                  winKeys.has('fifth');
+                const front3Match = winKeys.has('last3f');
+                const back3Match = winKeys.has('last3b');
+                const back2Match = winKeys.has('last2');
+
+                return (
+                  <div
+                    key={`${r.ticket}-${i}`}
+                    className={`rounded-2xl px-3.5 py-2.5 border flex items-center justify-between gap-2 ${
+                      r.wins.length > 0
+                        ? 'bg-emerald-50 border-emerald-300 shadow-sm shadow-emerald-100'
+                        : 'bg-slate-50 border-slate-200/80'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-0.5">
+                        {r.ticket.split('').map((ch, dIdx) => {
+                          const isDigitMatched =
+                            fullMatch ||
+                            (front3Match && dIdx < 3) ||
+                            (back3Match && dIdx >= 3) ||
+                            (back2Match && dIdx >= 4);
+                          return (
+                            <span
+                              key={dIdx}
+                              className={`inline-flex items-center justify-center w-6 h-7 rounded-lg text-sm font-black ${
+                                isDigitMatched
+                                  ? 'iris-digit-blink'
+                                  : 'text-slate-800'
+                              }`}
+                            >
+                              {ch}
+                            </span>
+                          );
+                        })}
                       </div>
-                    ) : (
-                      <div className="text-[10.5px] text-slate-500">ไม่ถูกรางวัล</div>
+                      {r.wins.length > 0 ? (
+                        <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1 mt-1">
+                          <CheckCircle2 size={12} /> {r.wins.map((w) => w.title).join(' + ')}
+                        </div>
+                      ) : (
+                        <div className="text-[10.5px] text-slate-500 mt-0.5">ไม่ถูกรางวัล</div>
+                      )}
+                    </div>
+                    {r.totalPrize > 0 && (
+                      <span className="text-xs font-black text-emerald-700 shrink-0 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-full animate-pulse">
+                        +฿{r.totalPrize.toLocaleString()}
+                      </span>
                     )}
                   </div>
-                  {r.totalPrize > 0 && (
-                    <span className="text-xs font-black text-emerald-700 shrink-0">
-                      +฿{r.totalPrize.toLocaleString()}
-                    </span>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1743,12 +1848,23 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
             )}
           </div>
 
-          {/* 1st Prize (Slot-Machine Reveal on Open) */}
-          <div className="rounded-3xl bg-gradient-to-r from-amber-50 via-rose-50 to-purple-50 border border-amber-200 p-4 text-center shadow-2xs space-y-2">
-            <div className="flex items-center justify-center gap-2">
+          {/* 1st Prize (Slot-Machine Reveal on Open + Flash on Win) */}
+          <div
+            className={`rounded-3xl p-4 text-center shadow-2xs space-y-2 border transition-all ${
+              winningMatches.first.has(prizes.first?.numbers?.[0])
+                ? 'bg-gradient-to-r from-amber-100 via-emerald-50 to-amber-100 border-2 border-emerald-400 shadow-lg shadow-amber-200'
+                : 'bg-gradient-to-r from-amber-50 via-rose-50 to-purple-50 border-amber-200'
+            }`}
+          >
+            <div className="flex items-center justify-center gap-2 flex-wrap">
               <span className="text-[11px] font-bold text-amber-800">
                 🏆 รางวัลที่ 1 (รางวัลละ ฿{Number(prizes.first?.price || 6000000).toLocaleString()})
               </span>
+              {winningMatches.first.has(prizes.first?.numbers?.[0]) && (
+                <span className="text-[10px] font-black bg-emerald-600 text-white rounded-full px-2.5 py-0.5 animate-bounce">
+                  ✨ ถูกรางวัลนี้!
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -1771,15 +1887,25 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 baseDelayMs={650}
                 stepDelayMs={245}
                 accent="purple"
+                isWinner={winningMatches.first.has(prizes.first?.numbers?.[0])}
               />
             </div>
           </div>
 
-          {/* 3-Digit Front / Back & 2-Digit (Slot-Machine Reveal) */}
+          {/* 3-Digit Front / Back & 2-Digit (Slot-Machine Reveal + Flash on Win) */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl bg-white border border-purple-100 p-2.5 text-center shadow-2xs">
+            <div
+              className={`rounded-2xl p-2.5 text-center shadow-2xs border transition-all ${
+                winningMatches.last3f.size > 0
+                  ? 'bg-emerald-50/90 border-2 border-emerald-400 shadow-md shadow-emerald-100'
+                  : 'bg-white border-purple-100'
+              }`}
+            >
               <div className="text-[10px] font-bold text-slate-500">เลขหน้า 3 ตัว</div>
-              <div className="mt-1.5 flex flex-col items-center gap-1">
+              {winningMatches.last3f.size > 0 && (
+                <div className="text-[9px] font-black text-emerald-700 animate-pulse mt-0.5">✨ ถูกรางวัล!</div>
+              )}
+              <div className="mt-1.5 flex flex-col items-center gap-1.5">
                 {(prizes.last3f?.numbers || []).map((n, i) => (
                   <SlotDigits
                     key={`${n}-${i}`}
@@ -1791,15 +1917,25 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                     baseDelayMs={420 + i * 180}
                     stepDelayMs={110}
                     accent="slate"
+                    isWinner={winningMatches.last3f.has(n)}
                   />
                 ))}
               </div>
               <div className="text-[9.5px] text-purple-600 font-bold mt-1">฿4,000</div>
             </div>
 
-            <div className="rounded-2xl bg-white border border-purple-100 p-2.5 text-center shadow-2xs">
+            <div
+              className={`rounded-2xl p-2.5 text-center shadow-2xs border transition-all ${
+                winningMatches.last3b.size > 0
+                  ? 'bg-emerald-50/90 border-2 border-emerald-400 shadow-md shadow-emerald-100'
+                  : 'bg-white border-purple-100'
+              }`}
+            >
               <div className="text-[10px] font-bold text-slate-500">เลขท้าย 3 ตัว</div>
-              <div className="mt-1.5 flex flex-col items-center gap-1">
+              {winningMatches.last3b.size > 0 && (
+                <div className="text-[9px] font-black text-emerald-700 animate-pulse mt-0.5">✨ ถูกรางวัล!</div>
+              )}
+              <div className="mt-1.5 flex flex-col items-center gap-1.5">
                 {(prizes.last3b?.numbers || []).map((n, i) => (
                   <SlotDigits
                     key={`${n}-${i}`}
@@ -1811,14 +1947,26 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                     baseDelayMs={520 + i * 180}
                     stepDelayMs={110}
                     accent="slate"
+                    isWinner={winningMatches.last3b.has(n)}
                   />
                 ))}
               </div>
               <div className="text-[9.5px] text-purple-600 font-bold mt-1">฿4,000</div>
             </div>
 
-            <div className="rounded-2xl bg-gradient-to-b from-rose-50 to-pink-50 border border-rose-200 p-2.5 text-center shadow-2xs flex flex-col justify-between">
-              <div className="text-[10px] font-bold text-rose-700">เลขท้าย 2 ตัว</div>
+            <div
+              className={`rounded-2xl p-2.5 text-center shadow-2xs flex flex-col justify-between border transition-all ${
+                winningMatches.last2.size > 0
+                  ? 'bg-gradient-to-b from-amber-50 to-emerald-50 border-2 border-emerald-400 shadow-md shadow-emerald-100'
+                  : 'bg-gradient-to-b from-rose-50 to-pink-50 border-rose-200'
+              }`}
+            >
+              <div>
+                <div className="text-[10px] font-bold text-rose-700">เลขท้าย 2 ตัว</div>
+                {winningMatches.last2.size > 0 && (
+                  <div className="text-[9px] font-black text-emerald-700 animate-pulse mt-0.5">✨ ถูกรางวัล!</div>
+                )}
+              </div>
               <div className="my-1.5 flex items-center justify-center">
                 <SlotDigits
                   value={prizes.last2?.numbers?.[0] || '--'}
@@ -1829,6 +1977,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                   baseDelayMs={680}
                   stepDelayMs={160}
                   accent="rose"
+                  isWinner={winningMatches.last2.has(prizes.last2?.numbers?.[0])}
                 />
               </div>
               <div className="text-[9.5px] text-rose-600 font-bold">฿2,000</div>
@@ -1863,14 +2012,26 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                       <span>฿{Number(p.price || 0).toLocaleString()}</span>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-                      {p.numbers.map((num, idx) => (
-                        <div
-                          key={`${num}-${idx}`}
-                          className="text-center py-1 rounded-xl bg-purple-50/70 border border-purple-100/80 text-xs font-bold tracking-wider text-slate-700"
-                        >
-                          {num}
-                        </div>
-                      ))}
+                      {p.numbers.map((num, idx) => {
+                        const isMatchedSecondary =
+                          winningMatches.near1.has(num) ||
+                          winningMatches.second.has(num) ||
+                          winningMatches.third.has(num) ||
+                          winningMatches.fourth.has(num) ||
+                          winningMatches.fifth.has(num);
+                        return (
+                          <div
+                            key={`${num}-${idx}`}
+                            className={`text-center py-1 rounded-xl text-xs tracking-wider ${
+                              isMatchedSecondary
+                                ? 'iris-digit-blink font-black border-2 border-emerald-500'
+                                : 'bg-purple-50/70 border border-purple-100/80 font-bold text-slate-700'
+                            }`}
+                          >
+                            {num}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}

@@ -55,6 +55,34 @@ const FERRY_OPERATORS = [
     toSamui: ['05:00', '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'],
   },
   {
+    id: 'seaway',
+    name: 'Samui Seaway (ซีเวย์ เฟอร์รี่)',
+    badge: 'ท่าเรือสะพานกลาง หน้าทอน ↔ แหลมทวด (ดอนสัก)',
+    duration: 'ประมาณ 1 ชม. 30 นาที • เรือแอร์ทั้งลำ (คน & รถยนต์)',
+    phone: '0858170036',
+    phoneDisplay: '085-817-0036',
+    website: 'https://www.samuiseaway.com',
+    accent: 'from-indigo-500 to-cyan-500',
+    pillBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    fromSamui: ['05:00', '07:00', '09:00', '11:00', '13:00', '15:00', '17:00'],
+    toSamui: ['05:00', '07:00', '09:00', '11:00', '13:00', '15:00', '17:00'],
+    scheduleNote: 'Line: @samuiseaway • รอบเรืออาจปรับตามฤดูกาล แนะนำกดเช็กสด',
+  },
+  {
+    id: 'lahkprayah',
+    name: 'เรือหลักพระยา / หลักสมุทร (Lahkprayah)',
+    badge: 'ท่าเรือหน้าทอน ↔ ดอนสัก / เกาะพะงัน',
+    duration: 'ดอนสัก–สมุย 45–50 นาที • เรือเร็วบรรทุกรถยนต์ & EV',
+    phone: '0898730008',
+    phoneDisplay: '089-873-0008',
+    website: 'https://lahkprayahferry.com',
+    accent: 'from-violet-500 to-fuchsia-500',
+    pillBg: 'bg-violet-50 text-violet-700 border-violet-200',
+    fromSamui: ['08:00', '11:00', '14:00', '17:00'],
+    toSamui: ['07:00', '10:00', '13:00', '16:00'],
+    scheduleNote: 'เรือคาตามารันความเร็วสูงในเครือลมพระยา • กดเช็กสด/จองตั๋วได้ทันที',
+  },
+  {
     id: 'lomprayah',
     name: 'Lomprayah (ลมพระยา เรือเร็ว)',
     badge: 'หน้าทอน / พระลาน ↔ พะงัน / เกาะเต่า / ชุมพร',
@@ -523,6 +551,9 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                         );
                       })}
                     </div>
+                    {op.scheduleNote && (
+                      <p className="text-[10px] text-slate-500">{op.scheduleNote}</p>
+                    )}
 
                     <div className="flex gap-2 pt-1">
                       <a

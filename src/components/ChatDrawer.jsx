@@ -16,6 +16,7 @@ import {
   Smile,
 } from 'lucide-react';
 import { IRIS_STICKERS, STICKER_CATEGORIES, getStickerById } from '../data/irisStickers';
+import IrisStickerArt from './IrisStickerArt';
 import {
   addDoc,
   collection,
@@ -315,16 +316,7 @@ export default function ChatDrawer({
                       ✨ {m.senderName || 'เจ้าหน้าที่ IRIS'}
                     </span>
                   )}
-                  <div
-                    className={`w-36 rounded-3xl p-3.5 text-center text-white shadow-md border-2 bg-gradient-to-br ${stickerObj.gradient || 'from-teal-500 to-emerald-600'} ${stickerObj.ring || 'border-white/40'} relative overflow-hidden`}
-                  >
-                    <span className="absolute top-1.5 right-2 text-sm opacity-90">{stickerObj.accent || '✨'}</span>
-                    <div className="text-4xl leading-none drop-shadow-sm mb-1.5">{stickerObj.emoji || '✨'}</div>
-                    <div className="text-xs font-black leading-tight drop-shadow-xs">{stickerObj.label}</div>
-                    {stickerObj.sub && (
-                      <div className="text-[9.5px] text-white/90 font-semibold mt-0.5 truncate">{stickerObj.sub}</div>
-                    )}
-                  </div>
+                  <IrisStickerArt sticker={stickerObj} size="md" />
                   <span className="text-[10px] text-slate-400 mt-1 px-1">{formatTime(m.createdAtIso)}</span>
                 </div>
               );
@@ -549,10 +541,9 @@ export default function ChatDrawer({
                       },
                     });
                   }}
-                  className={`rounded-2xl p-2 text-center text-white bg-gradient-to-br ${s.gradient} shadow-xs active:scale-95 transition-all cursor-pointer`}
+                  className="rounded-2xl p-1.5 bg-slate-50/90 hover:bg-amber-50 border border-slate-100 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
                 >
-                  <div className="text-2xl leading-none mb-1">{s.emoji}</div>
-                  <div className="text-[9.5px] font-black leading-tight line-clamp-1">{s.label}</div>
+                  <IrisStickerArt sticker={s} size="sm" />
                 </button>
               ))}
             </div>

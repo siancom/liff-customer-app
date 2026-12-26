@@ -3738,38 +3738,6 @@ export default function CustomerApp() {
                 </div>
               )}
 
-              {/* 🔮 แบนเนอร์ดูไพ่ยิปซีเสริมออร่า IRIS AI (22 ใบ + ถามเจาะลึก 3 ใบ) */}
-              <div
-                onClick={() => setShowTarotModal(true)}
-                className="bg-gradient-to-br from-[#090e2c] via-[#15205c] to-[#1e1b4b] border border-amber-400/40 rounded-[24px] p-4 sm:p-5 text-white shadow-lg shadow-indigo-950/30 relative overflow-hidden cursor-pointer active:scale-[0.98] transition-all group"
-              >
-                <div className="absolute right-0 top-0 w-36 h-36 bg-amber-400/15 rounded-full -mr-10 -mt-10 blur-2xl pointer-events-none"></div>
-                <div className="relative z-10 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-500 text-[#090e2c] flex items-center justify-center text-2xl shadow-md shrink-0">
-                      🔮
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className="bg-amber-400/20 text-amber-300 border border-amber-300/40 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider">
-                          AI Tarot • ฟรีทุกวัน
-                        </span>
-                      </div>
-                      <h3 className="text-sm sm:text-base font-black text-amber-100 leading-tight">
-                        ดูไพ่ยิปซีเสริมออร่า IRIS
-                      </h3>
-                      <p className="text-[10px] text-indigo-200/90 mt-0.5 leading-snug">
-                        เปิดไพ่ประจำวัน 1 ใบ หรือถามเจาะลึก 3 ใบ พร้อมสีมงคล &amp; เคล็ดลับผิวใส
-                      </p>
-                    </div>
-                  </div>
-                  <div className="bg-amber-400 text-[#090e2c] text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-sm flex items-center gap-1">
-                    <span>เปิดไพ่</span>
-                    <ArrowRight size={12} />
-                  </div>
-                </div>
-              </div>
-
               {/* 🌟 แบนเนอร์ส่งไปยังคอร์สโปรโมชั่นในหน้าร้านค้า 🌟 */}
               <div 
                 onClick={() => {

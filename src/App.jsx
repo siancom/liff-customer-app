@@ -4232,92 +4232,6 @@ export default function CustomerApp() {
              />
           )}
 
-          <TarotReadingModal
-            isOpen={showTarotModal}
-            onClose={() => setShowTarotModal(false)}
-            customerData={customerData}
-            showToast={showToast}
-            onNavigateShop={() => setActiveNav('shop')}
-          />
-
-          <RunForGlowModal
-            isOpen={showRunCampaignModal}
-            onClose={() => setShowRunCampaignModal(false)}
-            customerData={customerData}
-            showToast={showToast}
-            onOpenRegister={() => setIsVipRegistrationOpen(true)}
-            onGoToBooking={() => setActiveNav('booking')}
-          />
-
-          {featureFlags.irisRadio !== false && (
-            <IrisRadioPlayer
-              isOpen={showRadioModal}
-              onClose={() => setShowRadioModal(false)}
-              onOpen={() => setShowRadioModal(true)}
-            />
-          )}
-
-          <SamuiWeatherModal
-            isOpen={showWeatherModal}
-            onClose={() => setShowWeatherModal(false)}
-            onNavigateShop={() => setActiveNav('shop')}
-            onOpenRunCampaign={featureFlags.runCampaign !== false ? () => setShowRunCampaignModal(true) : null}
-          />
-
-          <IrisTvVideoModal
-            isOpen={showTvModal}
-            onClose={() => setShowTvModal(false)}
-          />
-
-          <DailyGlowCheckInModal
-            isOpen={showDailyGlowModal}
-            onClose={() => setShowDailyGlowModal(false)}
-            customerData={customerData}
-            showToast={showToast}
-            onOpenWeather={() => setShowWeatherModal(true)}
-            onNavigateShop={() => setActiveNav('shop')}
-          />
-
-          <SamuiQuickHubModal
-            isOpen={showSamuiHubModal}
-            onClose={() => setShowSamuiHubModal(false)}
-          />
-
-          <DailyLuckyColorModal
-            isOpen={showLuckyColorModal}
-            onClose={() => setShowLuckyColorModal(false)}
-            onGoToBooking={() => setActiveNav('booking')}
-          />
-
-          <DailyMysteryDealModal
-            isOpen={showMysteryDealModal}
-            onClose={() => setShowMysteryDealModal(false)}
-            customerData={customerData}
-            showToast={showToast}
-            onNavigateShop={() => setActiveNav('shop')}
-            onGoToBooking={() => setActiveNav('booking')}
-          />
-
-          <GlowDiaryModal
-            isOpen={showGlowDiaryModal}
-            onClose={() => setShowGlowDiaryModal(false)}
-            customerData={customerData}
-            showToast={showToast}
-          />
-
-          <IrisAiChatModal
-            isOpen={showAiChatModal}
-            onClose={() => setShowAiChatModal(false)}
-            customerData={customerData}
-            dbProducts={dbProducts}
-            allShopMasterCourses={allShopMasterCourses}
-            onSelectProduct={(prod) => setSelectedProduct(prod)}
-            onOpenAdminChat={() => setShowChat(true)}
-            onGoToBooking={() => setActiveNav('booking')}
-            onNavigateShop={() => setActiveNav('shop')}
-            showToast={showToast}
-          />
-
           {activeNav === 'profile' && (
             <div className="space-y-4 animate-in fade-in duration-300">
               <h2 className="text-sm font-black text-gray-800 flex items-center mb-2"><User size={18} className="mr-2 text-indigo-500"/> บัญชีสะสมยอด</h2>
@@ -4692,6 +4606,7 @@ export default function CustomerApp() {
         </footer>
 
         {/* --- BOTTOM NAVIGATION BAR (Mobile Only < 1024px) --- */}
+        {!(showTarotModal || showRunCampaignModal || showRadioModal || showWeatherModal || showTvModal || showDailyGlowModal || showSamuiHubModal || showLuckyColorModal || showMysteryDealModal || showGlowDiaryModal || showAiChatModal) && (
         <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-xl border-t border-gray-200/60 pb-safe z-40">
           <div className="flex justify-between items-center px-1 h-[70px] relative">
              <button onClick={() => setActiveNav('home')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'home' ? 'text-teal-600' : 'text-gray-400 hover:text-gray-600'}`}>
@@ -4720,6 +4635,94 @@ export default function CustomerApp() {
              </button>
           </div>
         </div>
+        )}
+
+        {/* --- PRIVILEGES SUB-FEATURE MODALS (Mounted outside z-10 main container so bottom nav never overlaps) --- */}
+        <TarotReadingModal
+          isOpen={showTarotModal}
+          onClose={() => setShowTarotModal(false)}
+          customerData={customerData}
+          showToast={showToast}
+          onNavigateShop={() => setActiveNav('shop')}
+        />
+
+        <RunForGlowModal
+          isOpen={showRunCampaignModal}
+          onClose={() => setShowRunCampaignModal(false)}
+          customerData={customerData}
+          showToast={showToast}
+          onOpenRegister={() => setIsVipRegistrationOpen(true)}
+          onGoToBooking={() => setActiveNav('booking')}
+        />
+
+        {featureFlags.irisRadio !== false && (
+          <IrisRadioPlayer
+            isOpen={showRadioModal}
+            onClose={() => setShowRadioModal(false)}
+            onOpen={() => setShowRadioModal(true)}
+          />
+        )}
+
+        <SamuiWeatherModal
+          isOpen={showWeatherModal}
+          onClose={() => setShowWeatherModal(false)}
+          onNavigateShop={() => setActiveNav('shop')}
+          onOpenRunCampaign={featureFlags.runCampaign !== false ? () => setShowRunCampaignModal(true) : null}
+        />
+
+        <IrisTvVideoModal
+          isOpen={showTvModal}
+          onClose={() => setShowTvModal(false)}
+        />
+
+        <DailyGlowCheckInModal
+          isOpen={showDailyGlowModal}
+          onClose={() => setShowDailyGlowModal(false)}
+          customerData={customerData}
+          showToast={showToast}
+          onOpenWeather={() => setShowWeatherModal(true)}
+          onNavigateShop={() => setActiveNav('shop')}
+        />
+
+        <SamuiQuickHubModal
+          isOpen={showSamuiHubModal}
+          onClose={() => setShowSamuiHubModal(false)}
+        />
+
+        <DailyLuckyColorModal
+          isOpen={showLuckyColorModal}
+          onClose={() => setShowLuckyColorModal(false)}
+          onGoToBooking={() => setActiveNav('booking')}
+        />
+
+        <DailyMysteryDealModal
+          isOpen={showMysteryDealModal}
+          onClose={() => setShowMysteryDealModal(false)}
+          customerData={customerData}
+          showToast={showToast}
+          onNavigateShop={() => setActiveNav('shop')}
+          onGoToBooking={() => setActiveNav('booking')}
+        />
+
+        <GlowDiaryModal
+          isOpen={showGlowDiaryModal}
+          onClose={() => setShowGlowDiaryModal(false)}
+          customerData={customerData}
+          showToast={showToast}
+        />
+
+        <IrisAiChatModal
+          isOpen={showAiChatModal}
+          onClose={() => setShowAiChatModal(false)}
+          customerData={customerData}
+          dbProducts={dbProducts}
+          allShopMasterCourses={allShopMasterCourses}
+          onSelectProduct={(prod) => setSelectedProduct(prod)}
+          onOpenAdminChat={() => setShowChat(true)}
+          onGoToBooking={() => setActiveNav('booking')}
+          onNavigateShop={() => setActiveNav('shop')}
+          showToast={showToast}
+        />
 
         {/* --- DETAIL MODALS --- */}
         {showDeleteAccountModal && (

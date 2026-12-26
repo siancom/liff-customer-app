@@ -7,8 +7,6 @@ import {
   Volume2,
   VolumeX,
   SkipForward,
-  Music,
-  Sparkles,
   Loader2,
   Waves,
   Headphones,
@@ -16,7 +14,7 @@ import {
 } from 'lucide-react';
 
 export const IRIS_RADIO_STATIONS = [
-  // Verified Live 200 OK HTTPS Streams
+  // 🇹🇭 วิทยุไทยยอดนิยม (Verified 200 OK)
   {
     id: 'cool_93',
     type: 'stream',
@@ -25,8 +23,21 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เพลงไทยสตริงเพราะๆ ฟังสบายยอดนิยม',
     badge: 'ฮิตสุด 🔥',
     emoji: '🎵',
+    logo: 'https://www.google.com/s2/favicons?domain=coolism.net&sz=128',
     url: 'https://coolism-web3rd.cdn.byteark.com/stream/1/',
     color: 'from-sky-400 to-blue-500',
+  },
+  {
+    id: 'great_93',
+    type: 'stream',
+    category: 'thai',
+    name: 'Great 93 FM',
+    desc: 'เพลงไทย-สากลเพราะๆ ฟังเพลินต่อเนื่อง',
+    badge: 'ฮิต 93',
+    emoji: '🎶',
+    logo: 'https://static.mytuner.mobi/media/tvos_radios/682/great-online-thailand.5a600f1b.png',
+    url: 'https://radio.vpsthai.net/proxy/chydhnxz/stream/1/',
+    color: 'from-blue-500 to-indigo-500',
   },
   {
     id: 'top_935',
@@ -36,6 +47,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เพลงฮิตติดชาร์ต ฟังเพลินตลอดวัน',
     badge: 'ไทยป๊อป',
     emoji: '📻',
+    logo: '',
     url: 'https://a10.asurahosting.com:8250/radio.mp3',
     color: 'from-rose-400 to-pink-500',
   },
@@ -47,66 +59,12 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เพลงเพราะอารมณ์ดี ฟังสบายได้ทุกเวลา',
     badge: 'ฟังสบาย',
     emoji: '🌸',
+    logo: '',
     url: 'https://a.hostpleng.cloud/8062/live.mp3',
     color: 'from-emerald-400 to-teal-500',
   },
-  {
-    id: 'bkk_fm',
-    type: 'stream',
-    category: 'run',
-    name: 'BKK.FM Pop & Beat',
-    desc: 'จังหวะสนุกคึกคัก เหมาะสำหรับวิ่งเอาหน้า 🏃‍♀️',
-    badge: 'สายวิ่ง 🏃',
-    emoji: '⚡',
-    url: 'https://rsas.bkk.fm/radio',
-    color: 'from-amber-400 to-orange-500',
-  },
-  {
-    id: 'radio_red',
-    type: 'stream',
-    category: 'run',
-    name: 'Radio Red Island Hits',
-    desc: 'เพลงสากลฮิตฟีลเกาะทะเลใต้ สนุกสดใส',
-    badge: 'ฟีลเกาะ 🏝️',
-    emoji: '🌴',
-    url: 'https://stream.chiliradio.app/radiored',
-    color: 'from-orange-400 to-rose-500',
-  },
-  {
-    id: 'chili_classics',
-    type: 'stream',
-    category: 'chill',
-    name: 'Chili Classics Thailand',
-    desc: 'เพลงสากลคลาสสิกอบอุ่น ฟังเพลินขณะช้อป',
-    badge: 'สากลชิลล์',
-    emoji: '☕',
-    url: 'https://stream.chiliradio.app/chiliclassics',
-    color: 'from-violet-400 to-purple-500',
-  },
-  {
-    id: 'bcr_lounge',
-    type: 'stream',
-    category: 'chill',
-    name: 'Bangkok Community Lounge',
-    desc: 'อินดี้ & คาเฟ่เลานจ์สุดโมเดิร์น',
-    badge: 'คาเฟ่ ✨',
-    emoji: '🎧',
-    url: 'https://bcr.radiocult.fm/stream',
-    color: 'from-indigo-400 to-violet-500',
-  },
-  {
-    id: 'radio_samui',
-    type: 'stream',
-    category: 'chill',
-    name: 'Radio Samui Online',
-    desc: 'คลื่นเกาะสมุย Chillout & Beach Lounge 24 ชม.',
-    badge: 'สมุย 🏝️',
-    emoji: '🏝️',
-    url: 'https://stream.mixadance.fm/radiosamui',
-    color: 'from-teal-400 to-cyan-500',
-  },
 
-  // 🎤 ลูกทุ่ง (Verified 200 OK)
+  // 🎤 ลูกทุ่ง (Verified 200 OK — 7 สถานี!)
   {
     id: 'req_lukthung',
     type: 'stream',
@@ -115,8 +73,33 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เพลงลูกทุ่งฮิตติดหู ฟังเพลินทั้งวัน',
     badge: 'ลูกทุ่ง 🎤',
     emoji: '🎤',
+    logo: 'https://requestradio.in.th/looktung/wp-content/uploads/2017/10/icon.png',
     url: 'https://ozone2.javmemory.com/Looktung.mp3',
     color: 'from-amber-400 to-yellow-500',
+  },
+  {
+    id: 'sabaidee_radio',
+    type: 'stream',
+    category: 'lukthung',
+    name: 'สบายดี เรดิโอ (ลูกทุ่ง-เพลงฮิต)',
+    desc: 'คลื่นลูกทุ่งฟังสบาย เพลงฮิตโดนใจ 24 ชม.',
+    badge: 'สบายดี 🌼',
+    emoji: '🌼',
+    logo: '',
+    url: 'https://radio9.plathong.net/7264/stream.mp3',
+    color: 'from-teal-400 to-emerald-500',
+  },
+  {
+    id: 'banmai_935',
+    type: 'stream',
+    category: 'lukthung',
+    name: 'FM 93.50 บ้านใหม่ เรดิโอ',
+    desc: 'สถานีลูกทุ่งยอดนิยม เพลงเพราะตลอดวัน',
+    badge: 'FM 93.5',
+    emoji: '🏡',
+    logo: 'https://banmairadio.com/images/logo.png',
+    url: 'https://radio10.plathong.net/7590/;stream.mp3',
+    color: 'from-orange-400 to-amber-500',
   },
   {
     id: 'eingdoi_lukthung',
@@ -126,11 +109,48 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'ลูกทุ่ง-เพื่อชีวิต คัดเพลงเพราะตลอด 24 ชม.',
     badge: 'ฮิตลูกทุ่ง',
     emoji: '🌾',
+    logo: '',
     url: 'https://inter.lannaradio.com/radio/8000/radio.mp3',
     color: 'from-lime-500 to-emerald-500',
   },
+  {
+    id: 'molam_kantrum',
+    type: 'stream',
+    category: 'lukthung',
+    name: 'ลูกทุ่งหมอลำ กันตรึม 24 ชม.',
+    desc: 'ลูกทุ่งหมอลำมันส์ๆ ฟังเพลิน ม่วนซื่นทั้งวัน',
+    badge: 'หมอลำ 🎶',
+    emoji: '🪕',
+    logo: '',
+    url: 'https://inter.lannaradio.com/radio/8040/radio.mp3',
+    color: 'from-rose-500 to-orange-500',
+  },
+  {
+    id: 'keangun_radio',
+    type: 'stream',
+    category: 'lukthung',
+    name: 'เขียนกันเรดิโอ (Keangun)',
+    desc: 'คลื่นเพลงลูกทุ่ง-เพลงไทยสุดคลาสสิก',
+    badge: 'คลาสสิก',
+    emoji: '📻',
+    logo: 'https://www.keangun.com/sites/default/files/logo_0_0.png',
+    url: 'https://radio9.plathong.net/7054/;stream.mp3',
+    color: 'from-amber-500 to-orange-600',
+  },
+  {
+    id: 'jakkajee_radio',
+    type: 'stream',
+    category: 'lukthung',
+    name: 'จั๊กจี้ เรดิโอ (ลูกทุ่งอารมณ์ดี)',
+    desc: 'รวมเพลงลูกทุ่งสนุกสนาน ฟังเพลินไม่มีเบื่อ',
+    badge: 'สนุกสนาน',
+    emoji: '😄',
+    logo: '',
+    url: 'https://inter.lannaradio.com/radio/8020/radio.mp3',
+    color: 'from-yellow-500 to-amber-500',
+  },
 
-  // 🎸 เพื่อชีวิต & ปักษ์ใต้ (Verified 200 OK)
+  // 🎸 เพื่อชีวิต & ปักษ์ใต้ (Verified 200 OK — 5 สถานี!)
   {
     id: 'rak_paktai',
     type: 'stream',
@@ -139,6 +159,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'ลูกทุ่งใต้ & เพื่อชีวิตปักษ์ใต้ สไตล์คนใต้แท้ๆ',
     badge: 'ปักษ์ใต้ 🌴',
     emoji: '🎸',
+    logo: '',
     url: 'https://radio10.plathong.net/7100/stream.mp3',
     color: 'from-emerald-500 to-teal-600',
   },
@@ -148,10 +169,47 @@ export const IRIS_RADIO_STATIONS = [
     category: 'south',
     name: 'เพื่อชีวิต 24 ชม. (RequestRadio)',
     desc: 'รวมเพลงเพื่อชีวิตคลาสสิกและเพื่อชีวิตแดนใต้',
-    badge: 'เพื่อชีวิต',
+    badge: 'เพื่อชีวิต 🔥',
     emoji: '🪕',
+    logo: 'https://requestradio.in.th/forlife/wp-content/uploads/2016/07/icon.png',
     url: 'https://ozone2.javmemory.com/Forlife.mp3',
     color: 'from-orange-500 to-amber-600',
+  },
+  {
+    id: 'phuket_live_895',
+    type: 'stream',
+    category: 'south',
+    name: 'Phuket LIVE 89.5 FM (ภาคใต้)',
+    desc: 'คลื่นฮิตแดนใต้ เพลงเพราะและข่าวสารฝั่งอันดามัน',
+    badge: 'แดนใต้ 89.5',
+    emoji: '🏝️',
+    logo: '',
+    url: 'https://4118.radio4.thzhost.com/',
+    color: 'from-cyan-500 to-blue-600',
+  },
+  {
+    id: 'radio_samui',
+    type: 'stream',
+    category: 'south',
+    name: 'Radio Samui Online (เกาะสมุย)',
+    desc: 'คลื่นเกาะสมุย Chillout & Beach Lounge 24 ชม.',
+    badge: 'สมุย 🏝️',
+    emoji: '🌊',
+    logo: '',
+    url: 'https://stream.mixadance.fm/radiosamui',
+    color: 'from-teal-400 to-cyan-500',
+  },
+  {
+    id: 'phuket_global',
+    type: 'stream',
+    category: 'south',
+    name: 'Phuket Global Radio (ภาคใต้)',
+    desc: 'เพลงเพราะฟีลเกาะทะเลใต้ ฟังสบายได้ทั้งวัน',
+    badge: 'ทะเลใต้ 🌴',
+    emoji: '🌴',
+    logo: 'https://phuketglobalradio.online/img/icon-512.png',
+    url: 'https://radio.spectrummediasolutions.co.uk/listen/phuket_global_radio/radio.mp3',
+    color: 'from-sky-500 to-teal-500',
   },
 
   // 🙏 ธรรมะ & พุทธวจน (Verified 200 OK + Official Buddhawajana Link)
@@ -163,6 +221,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เปิดฟังพุทธวจน 24 ชม. จากเว็บไซต์ทางการวัดนาป่าพง',
     badge: 'พุทธวจน 🙏',
     emoji: '☸️',
+    logo: 'https://www.google.com/s2/favicons?domain=watnapp.com&sz=128',
     url: 'https://watnapp.com/radio',
     color: 'from-amber-500 to-orange-500',
   },
@@ -174,6 +233,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'สนทนาธรรมและเผยแพร่พระธรรมคำสอน 24 ชม.',
     badge: 'ธรรมะสด 🙏',
     emoji: '🪷',
+    logo: 'https://www.google.com/s2/favicons?domain=dhammahome.com&sz=128',
     url: 'https://radio10.plathong.net/7238/;stream.mp3',
     color: 'from-yellow-500 to-amber-500',
   },
@@ -185,6 +245,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เสียงธรรมเทศนา สวดมนต์ และธรรมะกล่อมใจ',
     badge: 'คลื่นขาว',
     emoji: '🕯️',
+    logo: '',
     url: 'https://cdn-th2.livestreaming.in.th/shoutcast/8615',
     color: 'from-amber-400 to-yellow-600',
   },
@@ -196,6 +257,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'ธรรมะสายวัดป่า ฟังสงบใจ ผ่อนคลาย',
     badge: 'ธรรมะวัดป่า',
     emoji: '🌿',
+    logo: '',
     url: 'https://radio10.plathong.net/7110/;stream.mp3',
     color: 'from-teal-500 to-emerald-600',
   },
@@ -209,6 +271,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'รายการทอล์ก สาระสุขภาพ ครอบครัว และข่าวเด่น',
     badge: 'ทอล์กสด 🎙️',
     emoji: '🎙️',
+    logo: 'https://static.mytuner.mobi/media/tvos_radios/5vfxsvfwzgqm.png',
     url: 'https://radio11.plathong.net/7138/;stream.mp3',
     color: 'from-blue-500 to-indigo-600',
   },
@@ -220,6 +283,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'ทอล์กข่าวสาร สาระความรู้ และอัปเดตเรื่องน่าสนใจ',
     badge: 'สาระข่าว',
     emoji: '📰',
+    logo: '',
     url: 'https://cdn-th2.livestreaming.in.th/shoutcast/8610',
     color: 'from-indigo-500 to-purple-600',
   },
@@ -231,11 +295,62 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'รวมพอดแคสต์ดัง The Secret Sauce, คำนี้ดี, R U OK',
     badge: 'Podcast 🎧',
     emoji: '🎧',
+    logo: 'https://www.google.com/s2/favicons?domain=thestandard.co&sz=128',
     url: 'https://thestandard.co/podcast',
     color: 'from-slate-700 to-slate-900',
   },
 
-  // Built-in Web Audio Spa & Nature Soundscapes (100% Reliable, Zero Ads)
+  // 🏃 สายวิ่ง & คาเฟ่ชิลล์ (Verified 200 OK)
+  {
+    id: 'bkk_fm',
+    type: 'stream',
+    category: 'run',
+    name: 'BKK.FM Pop & Beat',
+    desc: 'จังหวะสนุกคึกคัก เหมาะสำหรับวิ่งเอาหน้า 🏃‍♀️',
+    badge: 'สายวิ่ง 🏃',
+    emoji: '⚡',
+    logo: 'https://bkk.fm/images/favicons/favicon-32x32.png',
+    url: 'https://rsas.bkk.fm/radio',
+    color: 'from-amber-400 to-orange-500',
+  },
+  {
+    id: 'radio_red',
+    type: 'stream',
+    category: 'run',
+    name: 'Radio Red Island Hits',
+    desc: 'เพลงสากลฮิตฟีลเกาะทะเลใต้ สนุกสดใส',
+    badge: 'ฟีลเกาะ 🏝️',
+    emoji: '🔥',
+    logo: 'https://radioredphuket.com/wp-content/uploads/2025/01/logo-red.png.png',
+    url: 'https://stream.chiliradio.app/radiored',
+    color: 'from-orange-400 to-rose-500',
+  },
+  {
+    id: 'chili_classics',
+    type: 'stream',
+    category: 'chill',
+    name: 'Chili Classics Thailand',
+    desc: 'เพลงสากลคลาสสิกอบอุ่น ฟังเพลินขณะช้อป',
+    badge: 'สากลชิลล์',
+    emoji: '☕',
+    logo: 'https://chiliradio.asia/wp-content/uploads/2021/01/apple-icon-120x120-1.png',
+    url: 'https://stream.chiliradio.app/chiliclassics',
+    color: 'from-violet-400 to-purple-500',
+  },
+  {
+    id: 'bcr_lounge',
+    type: 'stream',
+    category: 'chill',
+    name: 'Bangkok Community Lounge',
+    desc: 'อินดี้ & คาเฟ่เลานจ์สุดโมเดิร์น',
+    badge: 'คาเฟ่ ✨',
+    emoji: '🎧',
+    logo: 'https://unify-fm-bucket.s3.us-west-2.amazonaws.com/bangkok_community_radio_logo.jpg',
+    url: 'https://bcr.radiocult.fm/stream',
+    color: 'from-indigo-400 to-violet-500',
+  },
+
+  // 🌿 สปา & ธรรมชาติเกาะสมุย (Built-in Web Audio, 100% Reliable)
   {
     id: 'spa_ocean',
     type: 'ambient',
@@ -245,6 +360,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เสียงคลื่นทะเลนุ่มๆ ผ่อนคลายสไตล์สปาเกาะสมุย',
     badge: 'สปา 🌊',
     emoji: '🌊',
+    logo: '',
     color: 'from-cyan-400 to-teal-500',
   },
   {
@@ -256,6 +372,7 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'คลื่นเสียงบำบัดอโรม่านุ่มละมุน ลดความเครียด',
     badge: 'บำบัด 🌿',
     emoji: '🪷',
+    logo: '',
     color: 'from-fuchsia-400 to-purple-500',
   },
   {
@@ -267,9 +384,52 @@ export const IRIS_RADIO_STATIONS = [
     desc: 'เสียงฝนพรำนุ่มๆ ช่วยพักสายตาและหลับสบาย',
     badge: 'หลับสบาย 🌙',
     emoji: '🌧️',
+    logo: '',
     color: 'from-slate-400 to-indigo-500',
   },
 ];
+
+function StationLogo({ station, size = 'md', pulse = false }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [station?.logo]);
+
+  const sizeClass =
+    size === 'lg'
+      ? 'w-14 h-14 text-2xl rounded-2xl'
+      : size === 'sm'
+      ? 'w-9 h-9 text-base rounded-xl'
+      : 'w-11 h-11 text-lg rounded-2xl';
+
+  if (station?.logo && !imgFailed) {
+    return (
+      <div
+        className={`${sizeClass} bg-white border border-purple-100 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden ${
+          pulse ? 'ring-2 ring-rose-300' : ''
+        }`}
+      >
+        <img
+          src={station.logo}
+          alt={station.name}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-contain rounded-lg"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`${sizeClass} bg-gradient-to-br ${
+        station?.color || 'from-purple-400 to-pink-400'
+      } text-white flex items-center justify-center shrink-0 shadow-xs ${pulse ? 'animate-pulse' : ''}`}
+    >
+      {station?.emoji || '🎧'}
+    </div>
+  );
+}
 
 function startAmbientSynth(kind, volume = 0.6) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -309,7 +469,7 @@ function startAmbientSynth(kind, volume = 0.6) {
     if (kind === 'ocean') {
       const lfo = ctx.createOscillator();
       const lfoGain = ctx.createGain();
-      lfo.frequency.value = 0.14; // gentle Samui wave cycle (~7s)
+      lfo.frequency.value = 0.14;
       lfoGain.gain.value = 0.35;
       lfo.connect(lfoGain);
       lfoGain.connect(waveGain.gain);
@@ -323,7 +483,6 @@ function startAmbientSynth(kind, volume = 0.6) {
     noise.start();
     nodes.push(noise);
   } else {
-    // 432Hz gentle harmonic spa drone
     const freqs = [216, 324, 432, 648];
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
@@ -363,7 +522,7 @@ function startAmbientSynth(kind, volume = 0.6) {
 }
 
 export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
-  const [selectedCategory, setSelectedCategory] = useState('all'); // all | thai | run | chill | spa
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeStation, setActiveStation] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -428,7 +587,7 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
       await audio.play();
       setIsPlaying(true);
       setIsBuffering(false);
-    } catch (err) {
+    } catch {
       setIsBuffering(false);
       setIsPlaying(false);
       setErrorMsg('เชื่อมต่อสถานีนี้ไม่สำเร็จ ลองเปลี่ยนช่องอื่นดูนะคะ 📻');
@@ -478,7 +637,6 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
 
   return (
     <>
-      {/* Persistent HTML5 Audio Element (survives across tabs!) */}
       <audio
         ref={audioRef}
         playsInline
@@ -495,16 +653,12 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
         className="hidden"
       />
 
-      {/* Persistent Floating Mini Player (visible whenever a station is active & modal is closed) */}
+      {/* Persistent Floating Mini Player */}
       {activeStation && !isOpen && (
         <div className="fixed bottom-[82px] left-1/2 -translate-x-1/2 z-[85] w-[calc(100%-24px)] max-w-md animate-in slide-in-from-bottom-4">
           <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-purple-200 shadow-xl shadow-purple-200/50 px-3 py-2 flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onOpen}
-              className={`w-9 h-9 rounded-xl bg-gradient-to-br ${activeStation.color} text-white flex items-center justify-center text-base shrink-0 shadow-xs cursor-pointer`}
-            >
-              {activeStation.emoji}
+            <button type="button" onClick={onOpen} className="cursor-pointer shrink-0">
+              <StationLogo station={activeStation} size="sm" pulse={isPlaying} />
             </button>
             <button type="button" onClick={onOpen} className="flex-1 min-w-0 text-left cursor-pointer">
               <div className="text-xs font-black text-slate-900 truncate flex items-center gap-1.5">
@@ -577,11 +731,11 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
                   <h2 className="text-base font-black text-slate-900 leading-tight flex items-center gap-1.5">
                     IRIS Radio &amp; Spa Music
                     <span className="text-[9px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">
-                      LIVE 24H
+                      {IRIS_RADIO_STATIONS.length} ช่อง
                     </span>
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    ฟังวิทยุสด &amp; เพลงสปาคลอไประหว่างวิ่งหรือช้อปปิ้งได้เลย
+                    ลูกทุ่ง • เพื่อชีวิตใต้ • ธรรมะ/พุทธวจน • พอดแคสต์ • สปา
                   </p>
                 </div>
               </div>
@@ -599,15 +753,7 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
             <div className="px-4 pt-3.5 shrink-0">
               <div className="rounded-3xl bg-white border border-purple-100 p-4 shadow-sm space-y-3">
                 <div className="flex items-center gap-3">
-                  <div
-                    className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${
-                      activeStation?.color || 'from-purple-400 to-pink-400'
-                    } text-white flex items-center justify-center text-2xl shadow-md shrink-0 ${
-                      isPlaying ? 'animate-pulse' : ''
-                    }`}
-                  >
-                    {activeStation?.emoji || '🎧'}
-                  </div>
+                  <StationLogo station={activeStation} size="lg" pulse={isPlaying} />
                   <div className="flex-1 min-w-0">
                     <div className="text-xs font-black text-purple-600 flex items-center gap-1">
                       <Radio size={12} />
@@ -679,14 +825,14 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
             <div className="px-4 pt-3 pb-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
               {[
                 { id: 'all', label: `ทั้งหมด (${IRIS_RADIO_STATIONS.length})` },
-                { id: 'thai', label: '🇹🇭 วิทยุไทย' },
-                { id: 'lukthung', label: '🎤 ลูกทุ่ง' },
-                { id: 'south', label: '🎸 เพื่อชีวิต/ใต้' },
-                { id: 'dhamma', label: '🙏 ธรรมะ/พุทธวจน' },
-                { id: 'podcast', label: '🎙️ พอดแคสต์/สาระ' },
-                { id: 'run', label: '🏃 สายวิ่ง' },
-                { id: 'chill', label: '☕ ชิลล์/สมุย' },
-                { id: 'spa', label: '🌿 สปา/คลื่นทะเล' },
+                { id: 'lukthung', label: '🎤 ลูกทุ่ง (7)' },
+                { id: 'south', label: '🎸 เพื่อชีวิต/ใต้ (5)' },
+                { id: 'dhamma', label: '🙏 ธรรมะ/พุทธวจน (4)' },
+                { id: 'podcast', label: '🎙️ พอดแคสต์/สาระ (3)' },
+                { id: 'thai', label: '🇹🇭 วิทยุไทย (4)' },
+                { id: 'run', label: '🏃 สายวิ่ง (2)' },
+                { id: 'chill', label: '☕ ชิลล์ (2)' },
+                { id: 'spa', label: '🌿 สปา (3)' },
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -718,11 +864,7 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
                         : 'bg-white/95 hover:bg-white border-purple-100/80'
                     }`}
                   >
-                    <div
-                      className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${st.color} text-white flex items-center justify-center text-lg shrink-0 shadow-xs`}
-                    >
-                      {st.emoji}
-                    </div>
+                    <StationLogo station={st} size="md" pulse={isCurrent && isPlaying} />
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                         <span className="truncate">{st.name}</span>
@@ -759,4 +901,3 @@ export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
     </>
   );
 }
-

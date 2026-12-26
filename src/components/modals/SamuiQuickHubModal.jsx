@@ -34,6 +34,7 @@ const FERRY_OPERATORS = [
     name: 'Seatran Ferry (ซีทรานเฟอร์รี่)',
     badge: 'ท่าเรือหน้าทอน ↔ ดอนสัก',
     duration: 'ประมาณ 1 ชม. 30 นาที',
+    fares: ['👤 คน ~210–230 ฿', '🚗 รถ 4 ล้อ ~670–730 ฿', '🛵 มอเตอร์ไซค์ ~270–300 ฿'],
     phone: '1381',
     phoneDisplay: '1381',
     website: 'https://www.seatranferry.com',
@@ -47,6 +48,7 @@ const FERRY_OPERATORS = [
     name: 'Raja Ferry (ราชาเฟอร์รี่)',
     badge: 'ท่าเรือลิปะน้อย ↔ ดอนสัก',
     duration: 'ประมาณ 1 ชม. 30 นาที',
+    fares: ['👤 คน ~200–220 ฿', '🚗 รถ 4 ล้อ ~640–700 ฿', '🛵 มอเตอร์ไซค์ ~250–290 ฿'],
     phone: '022768211',
     phoneDisplay: '02-276-8211',
     website: 'https://www.rajaferryport.com',
@@ -60,6 +62,7 @@ const FERRY_OPERATORS = [
     name: 'Samui Seaway (ซีเวย์ เฟอร์รี่)',
     badge: 'ท่าเรือสะพานกลาง หน้าทอน ↔ แหลมทวด (ดอนสัก)',
     duration: 'ประมาณ 1 ชม. 30 นาที • เรือแอร์ทั้งลำ (คน & รถยนต์)',
+    fares: ['👤 คน ~200–230 ฿', '🚗 รถ 4 ล้อ ~650–700 ฿', '🛵 มอเตอร์ไซค์ ~260–300 ฿'],
     phone: '0858170036',
     phoneDisplay: '085-817-0036',
     website: 'https://www.samuiseaway.com',
@@ -67,13 +70,14 @@ const FERRY_OPERATORS = [
     pillBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     fromSamui: ['05:00', '07:00', '09:00', '11:00', '13:00', '15:00', '17:00'],
     toSamui: ['05:00', '07:00', '09:00', '11:00', '13:00', '15:00', '17:00'],
-    scheduleNote: 'Line: @samuiseaway • รอบเรืออาจปรับตามฤดูกาล แนะนำกดเช็กสด',
+    scheduleNote: 'Line: @samuiseaway • รอบเรือและราคาอาจปรับตามช่วงเวลา แนะนำกดเช็กสด',
   },
   {
     id: 'lahkprayah',
     name: 'เรือหลักพระยา / หลักสมุทร (Lahkprayah)',
     badge: 'ท่าเรือหน้าทอน ↔ ดอนสัก / เกาะพะงัน',
     duration: 'ดอนสัก–สมุย 45–50 นาที • เรือเร็วบรรทุกรถยนต์ & EV',
+    fares: ['👤 ผู้โดยสารเริ่มต้น ~450 ฿', '🚗 รถยนต์/EV เช็กตามขนาดรถบนเว็บ'],
     phone: '0898730008',
     phoneDisplay: '089-873-0008',
     website: 'https://lahkprayahferry.com',
@@ -88,6 +92,7 @@ const FERRY_OPERATORS = [
     name: 'Lomprayah (ลมพระยา เรือเร็ว)',
     badge: 'หน้าทอน / พระลาน ↔ พะงัน / เกาะเต่า / ชุมพร',
     duration: 'พะงัน 30 นาที • เกาะเต่า 1.45 ชม.',
+    fares: ['👤 พะงัน ~350–400 ฿', '👤 เกาะเต่า ~700–750 ฿', '👤 ชุมพร ~1,100–1,200 ฿'],
     phone: '077427765',
     phoneDisplay: '077-427-765',
     website: 'https://www.lomprayah.com',
@@ -109,10 +114,25 @@ const TRAFFIC_ZONES = [
 
 const VAN_AND_BUS_SERVICES = [
   {
+    id: 'chaweng_nathon_van',
+    name: '🚐 คิวรถตู้ เฉวง ↔ หน้าทอน (บนเกาะสมุย)',
+    badge: 'ท่าเรือหน้าทอน ↔ แม่น้ำ ↔ บ่อผุด ↔ สนามบิน ↔ พรุเฉวง/เซ็นทรัล',
+    desc: 'รถตู้แอร์ประจำทางรับ-ส่งตามรอบเรือเฟอร์รี่ สะดวกต่อรถเข้าเฉวงหรือมาร้านไอริส สมุย',
+    fares: ['👤 ร่วมโดยสาร ~150–200 ฿/คน', '🚐 เหมาคัน ~400–600 ฿'],
+    phone: '077424100',
+    phoneDisplay: 'สหกรณ์รถสมุย 077-424-100',
+    altPhone: '0806939079',
+    altPhoneDisplay: 'คิวรถตู้ 080-693-9079',
+    website: 'https://www.google.com/maps/search/?api=1&query=Nathon+Pier+Koh+Samui',
+    websiteLabel: 'ดูจุดขึ้นรถ ท่าเรือหน้าทอน',
+    accent: 'from-rose-500 to-pink-500',
+  },
+  {
     id: 'phantip',
     name: 'พันทิพย์ 1970 (รถตู้/รถบัส + เรือ)',
     badge: 'สมุย ↔ สนามบินสุราษฎร์ฯ / รถไฟพุนพิน / ภูเก็ต / กระบี่',
     desc: 'รถตู้และรถบัสเชื่อมต่อท่าเรือดอนสักทุกไฟลท์บินและขบวนรถไฟ',
+    fares: ['👤 สนามบินสุราษฎร์ฯ ~450–550 ฿', '👤 รถไฟพุนพิน ~400–500 ฿'],
     phone: '077421221',
     phoneDisplay: 'สมุย 077-421-221',
     altPhone: '077272230',
@@ -125,6 +145,7 @@ const VAN_AND_BUS_SERVICES = [
     name: 'สมบัติทัวร์ (รถทัวร์ กรุงเทพฯ ↔ สมุย)',
     badge: 'บขส.เกาะสมุย (หน้าทอน) ↔ สายใต้ใหม่ / หมอชิต 2',
     desc: 'รถปรับอากาศ VIP ข้ามเรือเฟอร์รี่ตรงถึงสถานีขนส่งเกาะสมุย',
+    fares: ['👤 รถ VIP ~850–1,100 ฿ (รวมค่าเรือ)'],
     phone: '077420792',
     phoneDisplay: 'สถานีสมุย 077-420-792',
     altPhone: '1215',
@@ -137,6 +158,7 @@ const VAN_AND_BUS_SERVICES = [
     name: 'บขส. 999 (รถทัวร์ กรุงเทพฯ ↔ สมุย)',
     badge: 'บขส.เกาะสมุย (หน้าทอน) ↔ สายใต้ใหม่ / หมอชิต 2',
     desc: 'รถโดยสารประจำทาง บขส. ออกทุกวัน เช็กรอบและจองตั๋วออนไลน์ได้',
+    fares: ['👤 รถทัวร์ บขส. ~750–980 ฿ (รวมค่าเรือ)'],
     phone: '1490',
     phoneDisplay: 'โทร บขส. 1490',
     website: 'https://tcl99web.transport.co.th',
@@ -147,6 +169,7 @@ const VAN_AND_BUS_SERVICES = [
     name: 'คิวรถตู้ข้ามจังหวัด (หาดใหญ่ / ภูเก็ต / กระบี่ / นครศรีฯ)',
     badge: 'ตั๋วร่วม เรือเฟอร์รี่ + รถตู้/มินิบัสเชื่อมฝั่ง',
     desc: 'เช็กตารางเวลาและเปรียบเทียบคิวรถตู้ทุกเจ้าจากเกาะสมุยไปภาคใต้',
+    fares: ['👤 กระบี่ ~550–750 ฿', '👤 ภูเก็ต ~650–900 ฿', '👤 หาดใหญ่ ~600–800 ฿'],
     phone: '074255333',
     phoneDisplay: 'คิวรถตู้หาดใหญ่ 074-255-333',
     website: 'https://12go.asia/th/travel/koh-samui',
@@ -616,6 +639,19 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                           </span>
                         </div>
 
+                        {op.fares && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {op.fares.map((fare) => (
+                              <span
+                                key={fare}
+                                className="text-[10px] font-black px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              >
+                                {fare}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap gap-1.5">
                           {times.map((t) => {
                             const isNext = !next.tomorrow && t === next.time;
@@ -693,6 +729,18 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                         <p className="text-[11px] font-bold text-amber-700 mt-0.5">{svc.badge}</p>
                         <p className="text-[11px] text-slate-500 mt-0.5">{svc.desc}</p>
                       </div>
+                      {svc.fares && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {svc.fares.map((fare) => (
+                            <span
+                              key={fare}
+                              className="text-[10px] font-black px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            >
+                              {fare}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       <div className="flex flex-wrap gap-2 pt-1">
                         <a
                           href={`tel:${svc.phone}`}
@@ -714,7 +762,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                           rel="noopener noreferrer"
                           className={`w-full py-2 rounded-xl bg-gradient-to-r ${svc.accent} text-white text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95 shadow-xs`}
                         >
-                          <ExternalLink size={13} /> เช็กคิวรถ &amp; จองตั๋วออนไลน์
+                          <ExternalLink size={13} /> {svc.websiteLabel || 'เช็กคิวรถ & จองตั๋วออนไลน์'}
                         </a>
                       </div>
                     </div>

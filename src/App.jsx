@@ -19,6 +19,7 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   signInWithPopup,
+  signInWithCredential,
   signOut,
 } from 'firebase/auth';
 import { onSnapshot, addDoc, writeBatch, doc, query, where, updateDoc, arrayUnion, getDocs, getDoc, setDoc } from 'firebase/firestore';
@@ -1942,28 +1943,80 @@ export default function CustomerApp() {
     }
   };
 
-  // 🌐 เข้าสู่ระบบด้วย Google (Gmail) หรือ Apple ID
+  // 🌐 เข้าสู่ระบบด้วย Google (Gmail) หรือ Apple ID (รองรับทั้งเว็บ และแอพ Native iOS/Android)
   const handleSocialSignIn = async (providerType) => {
     if (socialAuthLoading) return;
     setSocialAuthLoading(providerType);
     setWebPhoneError('');
     try {
-      const provider =
-        providerType === 'apple'
-          ? (() => {
-              const p = new OAuthProvider('apple.com');
-              p.addScope('email');
-              p.addScope('name');
-              return p;
-            })()
-          : (() => {
-              const p = new GoogleAuthProvider();
-              p.setCustomParameters({ prompt: 'select_account' });
-              return p;
-            })();
+      const isNativeCap =
+        typeof window !== 'undefined' &&
+        Boolean(window.Capacitor?.isNativePlatform?.());
 
-      const result = await signInWithPopup(auth, provider);
-      const user = result?.user;
+      let user = null;
+
+      if (isNativeCap) {
+        const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+        const nativeRes =
+          providerType === 'apple'
+            ? await FirebaseAuthentication.signInWithApple()
+            : await FirebaseAuthentication.signInWithGoogle();
+
+        const nativeUser = nativeRes?.user;
+        if (!nativeUser?.uid) throw new Error('ไม่สามารถดึงข้อมูลบัญชีได้');
+
+        // ซิงค์ Credential เข้า Firebase Web Auth ด้วยเพื่อให้ auth.currentUser ตรงกัน
+        try {
+          const idToken = nativeRes?.credential?.idToken;
+          if (idToken) {
+            const cred =
+              providerType === 'apple'
+                ? new OAuthProvider('apple.com').credential({
+                    idToken,
+                    rawNonce: nativeRes?.credential?.nonce,
+                  })
+                : GoogleAuthProvider.credential(idToken, nativeRes?.credential?.accessToken);
+            const webCredRes = await signInWithCredential(auth, cred);
+            if (webCredRes?.user) {
+              user = {
+                uid: webCredRes.user.uid || nativeUser.uid,
+                email: webCredRes.user.email || nativeUser.email || '',
+                displayName: webCredRes.user.displayName || nativeUser.displayName || '',
+                photoURL: webCredRes.user.photoURL || nativeUser.photoUrl || '',
+              };
+            }
+          }
+        } catch (syncCredErr) {
+          console.warn('Web credential sync skipped:', syncCredErr?.message);
+        }
+
+        if (!user) {
+          user = {
+            uid: nativeUser.uid,
+            email: nativeUser.email || '',
+            displayName: nativeUser.displayName || '',
+            photoURL: nativeUser.photoUrl || '',
+          };
+        }
+      } else {
+        const provider =
+          providerType === 'apple'
+            ? (() => {
+                const p = new OAuthProvider('apple.com');
+                p.addScope('email');
+                p.addScope('name');
+                return p;
+              })()
+            : (() => {
+                const p = new GoogleAuthProvider();
+                p.setCustomParameters({ prompt: 'select_account' });
+                return p;
+              })();
+
+        const result = await signInWithPopup(auth, provider);
+        user = result?.user;
+      }
+
       if (!user) throw new Error('ไม่สามารถดึงข้อมูลบัญชีได้');
 
       const displayName = user.displayName || (user.email ? user.email.split('@')[0] : 'IRIS Member');
@@ -2143,6 +2196,11 @@ export default function CustomerApp() {
     } catch {}
     if (auth.currentUser && !auth.currentUser.isAnonymous) {
       signOut(auth).catch(() => {});
+    }
+    if (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) {
+      import('@capacitor-firebase/authentication')
+        .then(({ FirebaseAuthentication }) => FirebaseAuthentication.signOut().catch(() => {}))
+        .catch(() => {});
     }
     setPhoneNumber('');
     if (isEmbeddedWebMode) {

@@ -22,8 +22,10 @@ import {
 } from 'lucide-react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 
-// ==================== WEB AUDIO LOTTERY SFX ENGINE ====================
+// ==================== CASINO SLOT-MACHINE WEB AUDIO SFX ENGINE ====================
 let _lottoAudioCtx = null;
+let _noiseBuffer = null;
+
 function getLottoAudioCtx() {
   if (typeof window === 'undefined') return null;
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -37,45 +39,156 @@ function getLottoAudioCtx() {
   return _lottoAudioCtx;
 }
 
-function playSlotTick(pitchIndex = 0) {
+function getNoiseBuffer(ctx) {
+  if (_noiseBuffer && _noiseBuffer.sampleRate === ctx.sampleRate) return _noiseBuffer;
+  const len = Math.floor(ctx.sampleRate * 0.15);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  _noiseBuffer = buf;
+  return buf;
+}
+
+/** Mechanical slot reel ratchet click + rising suspense pulse */
+function playSlotMechanicalTick(progress = 0) {
   try {
     const ctx = getLottoAudioCtx();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
+
+    // 1. Crisp mechanical ratchet click (filtered short noise)
+    const src = ctx.createBufferSource();
+    src.buffer = getNoiseBuffer(ctx);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1600 + progress * 1400, now);
+    bp.Q.setValueAtTime(4.5, now);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.085, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.025);
+
+    // 2. Subtle rising suspense synth blip
     const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const og = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(520 + (pitchIndex % 6) * 48, now);
-    osc.frequency.exponentialRampToValueAtTime(220, now + 0.032);
-    gain.gain.setValueAtTime(0.055, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+    const freq = 260 + progress * 440;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.032);
+    og.gain.setValueAtTime(0.045, now);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    osc.connect(og);
+    og.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.038);
+    osc.stop(now + 0.04);
   } catch {}
 }
 
-function playReelLock(reelIndex = 0) {
+/** Rising heartbeat suspense riser while reels are spinning */
+function startSuspenseRiser(durationSec = 2.1) {
+  try {
+    const ctx = getLottoAudioCtx();
+    if (!ctx || ctx.state !== 'running') return () => {};
+    const now = ctx.currentTime;
+
+    // Rising tension sawtooth through lowpass sweep
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(310, now + durationSec);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(220, now);
+    filter.frequency.exponentialRampToValueAtTime(1400, now + durationSec);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + durationSec * 0.88);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.05);
+
+    // Accelerating dramatic bass drumroll thumps
+    const thumpTimes = [];
+    let t = 0.05;
+    let step = 0.24;
+    while (t < durationSec - 0.08) {
+      thumpTimes.push(t);
+      t += step;
+      step = Math.max(0.085, step * 0.87);
+    }
+    thumpTimes.forEach((dt) => {
+      const kOsc = ctx.createOscillator();
+      const kGain = ctx.createGain();
+      kOsc.type = 'sine';
+      kOsc.frequency.setValueAtTime(125, now + dt);
+      kOsc.frequency.exponentialRampToValueAtTime(42, now + dt + 0.09);
+      kGain.gain.setValueAtTime(0.11, now + dt);
+      kGain.gain.exponentialRampToValueAtTime(0.001, now + dt + 0.1);
+      kOsc.connect(kGain);
+      kGain.connect(ctx.destination);
+      kOsc.start(now + dt);
+      kOsc.stop(now + dt + 0.11);
+    });
+
+    return () => {
+      try {
+        gain.gain.cancelScheduledValues(ctx.currentTime);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.02);
+      } catch {}
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+/** Heavy physical reel SLAM + ascending bright casino chime */
+function playReelSlamLock(reelIndex = 0) {
   try {
     const ctx = getLottoAudioCtx();
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    const baseFreq = 587.33 + reelIndex * 55; // ascending bright chime
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.09);
-    gain.gain.setValueAtTime(0.11, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.14);
+
+    // 1. Heavy mechanical stop thud
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(160, now);
+    thud.frequency.exponentialRampToValueAtTime(48, now + 0.075);
+    thudGain.gain.setValueAtTime(0.18, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    thud.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.09);
+
+    // 2. Ascending casino bell lock-in note (C5, D5, E5, G5, A5, C6)
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const freq = scale[reelIndex % scale.length];
+    const bell = ctx.createOscillator();
+    const bellGain = ctx.createGain();
+    bell.type = 'triangle';
+    bell.frequency.setValueAtTime(freq, now);
+    bellGain.gain.setValueAtTime(0.14, now);
+    bellGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    bell.connect(bellGain);
+    bellGain.connect(ctx.destination);
+    bell.start(now);
+    bell.stop(now + 0.24);
   } catch {}
 }
 
+/** 🎰💥 MEGA SLOT-BREAK JACKPOT / WIN EXPLOSION (Siren + Brass Fanfare + Cascading Gold Coin Waterfall) */
 function playWinFanfare(isJackpot = false) {
   try {
     const ctx = getLottoAudioCtx();
@@ -83,59 +196,96 @@ function playWinFanfare(isJackpot = false) {
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const now = ctx.currentTime + 0.02;
 
-    // Bright celebratory fanfare notes (C5 E5 G5 C6 ... + extra golden shimmer for jackpot)
-    const notes = isJackpot
+    // 1. Classic Casino Bell / Siren Ring burst (for Jackpot / Slot Break!)
+    const bellRings = isJackpot ? 10 : 4;
+    for (let i = 0; i < bellRings; i++) {
+      const t = i * 0.075;
+      const b1 = ctx.createOscillator();
+      const b2 = ctx.createOscillator();
+      const bg = ctx.createGain();
+      b1.type = 'square';
+      b2.type = 'triangle';
+      b1.frequency.setValueAtTime(isJackpot ? 1760 : 1318.5, now + t);
+      b2.frequency.setValueAtTime(isJackpot ? 2349.3 : 1760, now + t);
+      bg.gain.setValueAtTime(0.065, now + t);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + t + 0.068);
+      b1.connect(bg);
+      b2.connect(bg);
+      bg.connect(ctx.destination);
+      b1.start(now + t);
+      b2.start(now + t);
+      b1.stop(now + t + 0.072);
+      b2.stop(now + t + 0.072);
+    }
+
+    // 2. Explosive Triumphant Brass/Organ Slot-Break Fanfare
+    const fanfare = isJackpot
       ? [
-          { f: 523.25, t: 0.0, d: 0.14, v: 0.16, type: 'triangle' },
-          { f: 659.25, t: 0.11, d: 0.14, v: 0.16, type: 'triangle' },
-          { f: 783.99, t: 0.22, d: 0.14, v: 0.17, type: 'triangle' },
-          { f: 1046.5, t: 0.34, d: 0.28, v: 0.2, type: 'triangle' },
-          { f: 783.99, t: 0.56, d: 0.12, v: 0.15, type: 'triangle' },
-          { f: 1046.5, t: 0.68, d: 0.45, v: 0.22, type: 'triangle' },
-          { f: 1318.5, t: 0.72, d: 0.45, v: 0.16, type: 'sine' },
-          { f: 1567.98, t: 0.78, d: 0.5, v: 0.14, type: 'sine' },
+          { f: 523.25, t: 0.02, d: 0.14, v: 0.2 },
+          { f: 659.25, t: 0.13, d: 0.14, v: 0.2 },
+          { f: 783.99, t: 0.24, d: 0.14, v: 0.21 },
+          { f: 1046.5, t: 0.36, d: 0.32, v: 0.24 },
+          { f: 783.99, t: 0.62, d: 0.12, v: 0.19 },
+          { f: 1046.5, t: 0.74, d: 0.75, v: 0.25 },
+          { f: 1318.5, t: 0.76, d: 0.75, v: 0.19 },
+          { f: 1567.98, t: 0.80, d: 0.75, v: 0.17 },
+          { f: 2093.0, t: 0.85, d: 0.75, v: 0.12 },
         ]
       : [
-          { f: 523.25, t: 0.0, d: 0.13, v: 0.15, type: 'triangle' },
-          { f: 659.25, t: 0.11, d: 0.13, v: 0.15, type: 'triangle' },
-          { f: 783.99, t: 0.22, d: 0.15, v: 0.16, type: 'triangle' },
-          { f: 1046.5, t: 0.35, d: 0.36, v: 0.19, type: 'sine' },
-          { f: 1318.5, t: 0.42, d: 0.34, v: 0.12, type: 'sine' },
+          { f: 523.25, t: 0.02, d: 0.12, v: 0.18 },
+          { f: 659.25, t: 0.13, d: 0.12, v: 0.18 },
+          { f: 783.99, t: 0.24, d: 0.14, v: 0.19 },
+          { f: 1046.5, t: 0.38, d: 0.48, v: 0.22 },
+          { f: 1318.5, t: 0.42, d: 0.44, v: 0.15 },
+          { f: 1567.98, t: 0.46, d: 0.40, v: 0.12 },
         ];
 
-    notes.forEach(({ f, t, d, v, type }) => {
+    fanfare.forEach(({ f, t, d, v }) => {
       const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-      osc.type = type;
+      osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(f, now + t);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3400, now + t);
       gain.gain.setValueAtTime(0.001, now + t);
-      gain.gain.linearRampToValueAtTime(v, now + t + 0.02);
+      gain.gain.linearRampToValueAtTime(v, now + t + 0.018);
       gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
-      osc.connect(gain);
+      osc.connect(filter);
+      filter.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now + t);
-      osc.stop(now + t + d + 0.02);
+      osc.stop(now + t + d + 0.03);
     });
 
-    // Coin shower dings
-    const coinCount = isJackpot ? 9 : 4;
+    // 3. Cascading Metallic Gold Coins Pouring into Slot Tray!
+    const coinCount = isJackpot ? 28 : 13;
+    const coinStart = isJackpot ? 0.42 : 0.32;
     for (let i = 0; i < coinCount; i++) {
-      const t = (isJackpot ? 0.55 : 0.38) + i * 0.095;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(1950 + (i % 3) * 320, now + t);
-      osc.frequency.exponentialRampToValueAtTime(2800 + (i % 2) * 300, now + t + 0.09);
-      gain.gain.setValueAtTime(0.075, now + t);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.13);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + t);
-      osc.stop(now + t + 0.15);
+      const t = coinStart + i * (isJackpot ? 0.078 : 0.088) + (Math.random() * 0.025);
+      const baseF = 2400 + (i % 5) * 340 + Math.random() * 180;
+      const c1 = ctx.createOscillator();
+      const c2 = ctx.createOscillator();
+      const cg = ctx.createGain();
+      c1.type = 'sine';
+      c2.type = 'triangle';
+      c1.frequency.setValueAtTime(baseF, now + t);
+      c1.frequency.exponentialRampToValueAtTime(baseF * 1.42, now + t + 0.055);
+      c2.frequency.setValueAtTime(baseF * 2.1, now + t);
+      cg.gain.setValueAtTime(0.085, now + t);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + t + 0.12);
+      c1.connect(cg);
+      c2.connect(cg);
+      cg.connect(ctx.destination);
+      c1.start(now + t);
+      c2.start(now + t);
+      c1.stop(now + t + 0.13);
+      c2.stop(now + t + 0.13);
     }
   } catch {}
 }
 
+/** 😅 Playful Game-Show Miss Sound ("thud" + womp-womp-woooomp) */
 function playMissSound() {
   try {
     const ctx = getLottoAudioCtx();
@@ -143,11 +293,24 @@ function playMissSound() {
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const now = ctx.currentTime + 0.02;
 
-    // Playful game-show "wah-wah-waaaah" descending tones
+    // Soft dramatic buzzer thud
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(150, now);
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.14);
+    tg.gain.setValueAtTime(0.18, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    thud.connect(tg);
+    tg.connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + 0.17);
+
+    // Classic descending trombone "womp-womp-woooomp"
     const steps = [
-      { f1: 370, f2: 349.23, t: 0.0, d: 0.22, v: 0.13 },
-      { f1: 349.23, f2: 329.63, t: 0.24, d: 0.22, v: 0.13 },
-      { f1: 329.63, f2: 261.63, t: 0.48, d: 0.52, v: 0.15 },
+      { f1: 392.0, f2: 369.99, t: 0.08, d: 0.22, v: 0.15 },
+      { f1: 369.99, f2: 349.23, t: 0.32, d: 0.22, v: 0.15 },
+      { f1: 349.23, f2: 261.63, t: 0.56, d: 0.58, v: 0.17 },
     ];
     steps.forEach(({ f1, f2, t, d, v }) => {
       const osc = ctx.createOscillator();
@@ -157,8 +320,8 @@ function playMissSound() {
       osc.frequency.setValueAtTime(f1, now + t);
       osc.frequency.exponentialRampToValueAtTime(f2, now + t + d);
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(950, now + t);
-      filter.frequency.exponentialRampToValueAtTime(420, now + t + d);
+      filter.frequency.setValueAtTime(1050, now + t);
+      filter.frequency.exponentialRampToValueAtTime(380, now + t + d);
       gain.gain.setValueAtTime(0.001, now + t);
       gain.gain.linearRampToValueAtTime(v, now + t + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
@@ -171,121 +334,246 @@ function playMissSound() {
   } catch {}
 }
 
-// ==================== SLOT-MACHINE DIGIT REELS ====================
+// ==================== REAL VERTICAL-SCROLLING CASINO SLOT REELS ====================
+const REEL_STRIP = Array.from({ length: 50 }, (_, i) => String(i % 10));
+
+function SlotReel({
+  digit,
+  reelIndex,
+  totalReels,
+  spinKey,
+  cellHeight,
+  widthClass,
+  textClass,
+  durationMs,
+  accent = 'purple',
+  onLock,
+}) {
+  const stripRef = useRef(null);
+  const [locked, setLocked] = useState(false);
+  const [flash, setFlash] = useState(false);
+
+  useEffect(() => {
+    const isNumeric = /\d/.test(digit);
+    if (!isNumeric) {
+      setLocked(true);
+      return undefined;
+    }
+
+    let rafId = 0;
+    let cancelled = false;
+    setLocked(false);
+    setFlash(false);
+
+    const targetDigit = Number(digit);
+    const startIdx = (reelIndex * 3 + Math.floor(Math.random() * 7)) % 10;
+    // Spin 3 to 4 full revolutions before landing on targetDigit
+    const revolutions = 3 + (reelIndex % 2);
+    const targetIdx = revolutions * 10 + targetDigit;
+    const startY = -startIdx * cellHeight;
+    const endY = -targetIdx * cellHeight;
+    const totalDist = endY - startY;
+    const startTime = performance.now();
+
+    // Smooth deceleration with realistic mechanical overshoot-bounce at the end
+    const easeOutSlot = (t) => {
+      if (t >= 1) return 1;
+      const c1 = 1.15;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+
+    let prevY = startY;
+    const animate = (now) => {
+      if (cancelled) return;
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      const eased = easeOutSlot(t);
+      const curY = startY + totalDist * eased;
+      const speedPx = Math.abs(curY - prevY);
+      prevY = curY;
+
+      if (stripRef.current) {
+        stripRef.current.style.transform = `translate3d(0, ${curY.toFixed(2)}px, 0)`;
+        // Motion blur proportional to vertical spin velocity
+        const blurPx = t < 0.86 ? Math.min(1.8, speedPx * 0.055) : 0;
+        stripRef.current.style.filter = blurPx > 0.15 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+      }
+
+      if (t < 1) {
+        rafId = requestAnimationFrame(animate);
+      } else {
+        if (stripRef.current) {
+          stripRef.current.style.transform = `translate3d(0, ${endY}px, 0)`;
+          stripRef.current.style.filter = 'none';
+        }
+        setLocked(true);
+        setFlash(true);
+        onLock?.(reelIndex);
+        setTimeout(() => {
+          if (!cancelled) setFlash(false);
+        }, 320);
+      }
+    };
+
+    rafId = requestAnimationFrame(animate);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [digit, spinKey, cellHeight, durationMs]);
+
+  const accentBorder =
+    accent === 'rose'
+      ? locked
+        ? 'border-rose-400 bg-white text-rose-600'
+        : 'border-rose-300 bg-rose-50/70 text-rose-500'
+      : accent === 'slate'
+        ? locked
+          ? 'border-purple-300 bg-white text-slate-800'
+          : 'border-purple-200 bg-slate-50 text-purple-600'
+        : locked
+          ? 'border-amber-400 bg-white text-purple-900'
+          : 'border-purple-300 bg-purple-50/80 text-purple-700';
+
+  if (!/\d/.test(digit)) {
+    return (
+      <span
+        className={`inline-flex items-center justify-center font-black border rounded-xl select-none ${widthClass} ${textClass} ${accentBorder}`}
+        style={{ height: `${cellHeight}px` }}
+      >
+        {digit}
+      </span>
+    );
+  }
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-xl border-2 select-none transition-all duration-150 ${widthClass} ${accentBorder} ${
+        flash ? 'ring-2 ring-amber-400 scale-[1.06]' : 'scale-100'
+      }`}
+      style={{
+        height: `${cellHeight}px`,
+        boxShadow: locked
+          ? '0 3px 8px rgba(139,92,246,0.16), inset 0 1px 0 rgba(255,255,255,0.95)'
+          : 'inset 0 6px 10px rgba(15,23,42,0.16), inset 0 -6px 10px rgba(15,23,42,0.16)',
+      }}
+    >
+      {/* Top & bottom 3D curved drum vignette */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-3 z-10"
+        style={{ background: 'linear-gradient(to bottom, rgba(15,23,42,0.18), transparent)' }}
+      />
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-3 z-10"
+        style={{ background: 'linear-gradient(to top, rgba(15,23,42,0.18), transparent)' }}
+      />
+      {/* Glossy glass reflection bar */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-[20%] h-[24%] z-10"
+        style={{ background: 'linear-gradient(to bottom, rgba(255,255,255,0.45), rgba(255,255,255,0.0))' }}
+      />
+
+      {/* Continuous vertical scrolling digit cylinder */}
+      <div ref={stripRef} className="will-change-transform">
+        {REEL_STRIP.map((num, i) => (
+          <div
+            key={i}
+            className={`flex items-center justify-center font-black leading-none ${textClass}`}
+            style={{ height: `${cellHeight}px` }}
+          >
+            {num}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SlotDigits({
   value = '',
   spinKey = 0,
   size = 'lg', // 'lg' | 'md' | 'sm'
   soundEnabled = true,
   playAudio = false,
-  baseDelayMs = 260,
-  stepDelayMs = 155,
+  baseDelayMs = 620,
+  stepDelayMs = 240,
   accent = 'purple', // 'purple' | 'rose' | 'slate'
 }) {
   const targetDigits = String(value || '').split('');
-  const [displayDigits, setDisplayDigits] = useState(targetDigits);
-  const [lockedCount, setLockedCount] = useState(0);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
 
+  // Compute staggered lock durations (last 2 reels stretch slightly longer for dramatic suspense!)
+  const reelDurations = useMemo(
+    () =>
+      targetDigits.map((_, idx) => {
+        const suspenseBonus = idx >= targetDigits.length - 2 && targetDigits.length >= 6 ? (idx - (targetDigits.length - 3)) * 120 : 0;
+        return baseDelayMs + idx * stepDelayMs + suspenseBonus;
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [value, baseDelayMs, stepDelayMs]
+  );
+
+  const totalDurationMs = reelDurations.length ? reelDurations[reelDurations.length - 1] : 1200;
+
+  // Synchronized suspense audio (ratchet ticks + rising drumroll tension)
   useEffect(() => {
-    if (!targetDigits.length) return undefined;
-    let cancelled = false;
-    setLockedCount(0);
-
+    if (!playAudio || !soundEnabledRef.current || !targetDigits.length) return undefined;
+    const stopRiser = startSuspenseRiser(totalDurationMs / 1000);
     const startTime = performance.now();
-    let tickCounter = 0;
-    let lastLocked = 0;
-
-    const timer = setInterval(() => {
-      if (cancelled) return;
+    const tickInterval = setInterval(() => {
       const elapsed = performance.now() - startTime;
-      let newLocked = 0;
-      const next = targetDigits.map((ch, idx) => {
-        if (!/\d/.test(ch)) {
-          newLocked += 1;
-          return ch;
-        }
-        const lockAt = baseDelayMs + idx * stepDelayMs;
-        if (elapsed >= lockAt) {
-          newLocked += 1;
-          return ch;
-        }
-        return String((Math.floor(Math.random() * 10) + tickCounter + idx) % 10);
-      });
-
-      setDisplayDigits(next);
-      setLockedCount(newLocked);
-
-      if (playAudio && soundEnabled) {
-        if (newLocked > lastLocked) {
-          playReelLock(newLocked - 1);
-        } else if (tickCounter % 2 === 0) {
-          playSlotTick(tickCounter);
-        }
+      if (elapsed >= totalDurationMs - 60) {
+        clearInterval(tickInterval);
+        return;
       }
-      lastLocked = newLocked;
-      tickCounter += 1;
-
-      if (newLocked >= targetDigits.length) {
-        clearInterval(timer);
+      if (soundEnabledRef.current) {
+        playSlotMechanicalTick(Math.min(1, elapsed / totalDurationMs));
       }
-    }, 52);
+    }, 68);
 
     return () => {
-      cancelled = true;
-      clearInterval(timer);
+      clearInterval(tickInterval);
+      stopRiser();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, spinKey]);
+  }, [value, spinKey, playAudio, totalDurationMs]);
 
-  const sizeClass =
+  const handleReelLock = useCallback(
+    (reelIdx) => {
+      if (playAudio && soundEnabledRef.current) {
+        playReelSlamLock(reelIdx);
+      }
+    },
+    [playAudio]
+  );
+
+  const dims =
     size === 'lg'
-      ? 'w-10 h-12 sm:w-11 sm:h-14 text-2xl sm:text-3xl rounded-xl'
+      ? { cellHeight: 52, widthClass: 'w-10 sm:w-11', textClass: 'text-2xl sm:text-3xl' }
       : size === 'md'
-        ? 'w-8 h-10 text-xl rounded-xl'
-        : 'w-6 h-8 text-sm rounded-lg';
-
-  const colorMap = {
-    purple: {
-      spinning: 'bg-purple-100/90 border-purple-300 text-purple-600',
-      locked: 'bg-white border-amber-300 text-purple-800 shadow-sm shadow-amber-200/70',
-    },
-    rose: {
-      spinning: 'bg-rose-100/90 border-rose-300 text-rose-500',
-      locked: 'bg-white border-rose-300 text-rose-600 shadow-sm shadow-rose-100',
-    },
-    slate: {
-      spinning: 'bg-slate-100 border-purple-200 text-purple-500',
-      locked: 'bg-white border-purple-200 text-slate-800 shadow-2xs',
-    },
-  };
-  const palette = colorMap[accent] || colorMap.purple;
+        ? { cellHeight: 40, widthClass: 'w-8', textClass: 'text-xl' }
+        : { cellHeight: 30, widthClass: 'w-6', textClass: 'text-sm' };
 
   return (
-    <div className="inline-flex items-center justify-center gap-1 sm:gap-1.5">
-      {displayDigits.map((digit, idx) => {
-        const isLocked = idx < lockedCount;
-        return (
-          <span
-            key={idx}
-            className={`relative inline-flex items-center justify-center font-black border overflow-hidden select-none transition-all duration-150 ${sizeClass} ${
-              isLocked ? `${palette.locked} scale-100` : `${palette.spinning} scale-[0.97]`
-            }`}
-            style={{
-              boxShadow: isLocked
-                ? 'inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(139,92,246,0.08), 0 2px 6px rgba(168,85,247,0.12)'
-                : 'inset 0 4px 6px rgba(15,23,42,0.10), inset 0 -4px 6px rgba(15,23,42,0.10)',
-            }}
-          >
-            <span
-              className={`inline-block transition-transform duration-150 ${
-                isLocked ? 'translate-y-0 blur-0' : 'animate-pulse blur-[0.4px]'
-              }`}
-            >
-              {digit}
-            </span>
-          </span>
-        );
-      })}
+    <div className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-2xl bg-gradient-to-b from-slate-900/5 via-amber-100/30 to-slate-900/10 border border-amber-300/60 shadow-inner">
+      {targetDigits.map((digit, idx) => (
+        <SlotReel
+          key={`${idx}-${spinKey}`}
+          digit={digit}
+          reelIndex={idx}
+          totalReels={targetDigits.length}
+          spinKey={spinKey}
+          cellHeight={dims.cellHeight}
+          widthClass={dims.widthClass}
+          textClass={dims.textClass}
+          durationMs={reelDurations[idx] || 1000}
+          accent={accent}
+          onLock={handleReelLock}
+        />
+      ))}
     </div>
   );
 }
@@ -486,7 +774,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
     setCheckSpinKey((k) => k + 1);
     setIsSpinningCheck(true);
 
-    // Reveal verdict right after the 6 slot reels finish locking in
+    // Reveal verdict right after the 6 vertical slot reels finish locking in
     checkTimerRef.current = setTimeout(() => {
       setIsSpinningCheck(false);
       setCheckResults(results);
@@ -497,7 +785,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
           playMissSound();
         }
       }
-    }, 1320);
+    }, 2280);
   }, []);
 
   const drawOptions = useMemo(() => buildPastDrawOptions(latestDateIso), [latestDateIso]);
@@ -666,7 +954,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
             setSoundEnabled(next);
             if (next) {
               getLottoAudioCtx();
-              playReelLock(2);
+              playReelSlamLock(3);
             }
           }}
           className={`px-3 py-2.5 rounded-2xl border text-xs font-bold flex items-center justify-center shadow-2xs cursor-pointer transition-colors ${
@@ -931,8 +1219,8 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 size="lg"
                 soundEnabled={soundEnabled}
                 playAudio={true}
-                baseDelayMs={260}
-                stepDelayMs={160}
+                baseDelayMs={650}
+                stepDelayMs={255}
                 accent="purple"
               />
             </div>
@@ -1065,8 +1353,8 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 size="lg"
                 soundEnabled={soundEnabled}
                 playAudio={true}
-                baseDelayMs={220}
-                stepDelayMs={150}
+                baseDelayMs={650}
+                stepDelayMs={245}
                 accent="purple"
               />
             </div>

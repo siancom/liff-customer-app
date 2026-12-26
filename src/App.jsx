@@ -4212,17 +4212,19 @@ export default function CustomerApp() {
                 dbRedeemTiers={dbRedeemTiers}
                 showToast={showToast}
                 handleRequestVIPUpgrade={() => setIsVipRegistrationOpen(true)}
-                onOpenTarot={() => setShowTarotModal(true)}
+                onOpenTarot={featureFlags.tarotLottery !== false ? () => setShowTarotModal(true) : null}
                 onOpenRunCampaign={featureFlags.runCampaign !== false ? () => setShowRunCampaignModal(true) : null}
-                onOpenRadio={() => setShowRadioModal(true)}
-                onOpenWeather={() => setShowWeatherModal(true)}
-                onOpenTvVideo={() => setShowTvModal(true)}
-                onOpenDailyGlow={() => setShowDailyGlowModal(true)}
-                onOpenSamuiHub={() => setShowSamuiHubModal(true)}
-                onOpenLuckyColor={() => setShowLuckyColorModal(true)}
-                onOpenMysteryDeal={() => setShowMysteryDealModal(true)}
-                onOpenGlowDiary={() => setShowGlowDiaryModal(true)}
+                onOpenRadio={featureFlags.irisRadio !== false ? () => setShowRadioModal(true) : null}
+                onOpenWeather={featureFlags.samuiWeather !== false ? () => setShowWeatherModal(true) : null}
+                onOpenTvVideo={featureFlags.irisTvVideo !== false ? () => setShowTvModal(true) : null}
+                onOpenDailyGlow={featureFlags.dailyGlowCheckIn !== false ? () => setShowDailyGlowModal(true) : null}
+                onOpenSamuiHub={featureFlags.samuiHub !== false ? () => setShowSamuiHubModal(true) : null}
+                onOpenLuckyColor={featureFlags.dailyLuckyColor !== false ? () => setShowLuckyColorModal(true) : null}
+                onOpenMysteryDeal={featureFlags.dailyMysteryDeal !== false ? () => setShowMysteryDealModal(true) : null}
+                onOpenGlowDiary={featureFlags.glowDiary !== false ? () => setShowGlowDiaryModal(true) : null}
                 pointsEnabled={featureFlags.points !== false}
+                gamificationEnabled={featureFlags.gamification !== false}
+                couponsEnabled={featureFlags.coupons !== false}
              />
           )}
 
@@ -4243,11 +4245,13 @@ export default function CustomerApp() {
             onGoToBooking={() => setActiveNav('booking')}
           />
 
-          <IrisRadioPlayer
-            isOpen={showRadioModal}
-            onClose={() => setShowRadioModal(false)}
-            onOpen={() => setShowRadioModal(true)}
-          />
+          {featureFlags.irisRadio !== false && (
+            <IrisRadioPlayer
+              isOpen={showRadioModal}
+              onClose={() => setShowRadioModal(false)}
+              onOpen={() => setShowRadioModal(true)}
+            />
+          )}
 
           <SamuiWeatherModal
             isOpen={showWeatherModal}

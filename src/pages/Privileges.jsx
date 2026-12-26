@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, pointsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -214,9 +214,11 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                     <Clock size={14} /> ประวัติคะแนน
                 </button>
               )}
-              <button onClick={() => setActiveSubTab('gamification')} className={`flex-1 py-2 rounded-xl font-bold text-xs transition-all flex justify-center items-center gap-1.5 ${activeSubTab === 'gamification' ? 'bg-purple-100 text-purple-700' : 'text-slate-400 hover:text-slate-600'}`}>
-                  <Sparkles size={14} /> ลุ้นโชค
-              </button>
+              {gamificationEnabled && (
+                <button onClick={() => setActiveSubTab('gamification')} className={`flex-1 py-2 rounded-xl font-bold text-xs transition-all flex justify-center items-center gap-1.5 ${activeSubTab === 'gamification' ? 'bg-purple-100 text-purple-700' : 'text-slate-400 hover:text-slate-600'}`}>
+                    <Sparkles size={14} /> ลุ้นโชค
+                </button>
+              )}
           </div>
       </div>
 
@@ -287,7 +289,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
       )}
 
-      {activeSubTab === 'gamification' && (
+      {gamificationEnabled && activeSubTab === 'gamification' && (
           <Gamification 
               customerData={customerData} 
               dbLuckyPrizes={dbLuckyPrizes}
@@ -296,7 +298,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           />
       )}
 
-      {activeSubTab === 'rewards' && (
+      {(activeSubTab === 'rewards' || (!gamificationEnabled && activeSubTab === 'gamification') || (!pointsEnabled && activeSubTab === 'pointsHistory')) && (
       <>
       {/* Promos Banner Carousel */}
       <div className="mb-6 mt-4">
@@ -640,6 +642,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
       )}
 
       {/* Coupons Section */}
+      {couponsEnabled && (
       <div>
          <div className="flex justify-between items-center mb-3 px-1 mt-6">
              <h3 className="text-sm font-black text-gray-800 flex items-center">
@@ -680,6 +683,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
             )}
          </div>
       </div>
+      )}
       
       {/* Vouchers Section */}
       <div>

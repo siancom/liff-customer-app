@@ -769,7 +769,7 @@ export default function ChatDrawer({
               className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
                 showStickerPicker ? 'bg-amber-400 text-[#090e2c]' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
               }`}
-              title="ส่งสติกเกอร์ IRIS (47 แบบ)"
+              title="ส่งสติกเกอร์ IRIS (59 แบบ)"
             >
               <Smile size={16} />
             </button>

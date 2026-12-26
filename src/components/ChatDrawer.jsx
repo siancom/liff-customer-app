@@ -14,9 +14,17 @@ import {
   Star,
   ExternalLink,
   Smile,
+  Mic,
+  AudioLines,
+  Phone,
+  PhoneCall,
+  Trash2,
 } from 'lucide-react';
 import { IRIS_STICKERS, STICKER_CATEGORIES, getStickerById } from '../data/irisStickers';
 import IrisStickerArt from './IrisStickerArt';
+import ChatVoiceAudioBubble from './ChatVoiceAudioBubble';
+import ChatVoiceCallOverlay from './ChatVoiceCallOverlay';
+import { useChatVoiceTools } from '../hooks/useChatVoiceTools';
 import {
   addDoc,
   collection,
@@ -68,9 +76,19 @@ export default function ChatDrawer({
   const [showOrderPicker, setShowOrderPicker] = useState(false);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [stickerCategory, setStickerCategory] = useState('all');
+  const [callTrigger, setCallTrigger] = useState(0);
+  const [showCallMenu, setShowCallMenu] = useState(false);
+  const [voiceAlert, setVoiceAlert] = useState('');
   const scrollRef = useRef(null);
   const fileInputRef = useRef(null);
   const lastMsgCountRef = useRef(0);
+  const inputRef = useRef('');
+  inputRef.current = input;
+
+  const notifyVoiceError = (msg) => {
+    setVoiceAlert(String(msg || ''));
+    setTimeout(() => setVoiceAlert(''), 4000);
+  };
 
   // Subscribe messages in real-time
   useEffect(() => {
@@ -109,7 +127,7 @@ export default function ChatDrawer({
     }, 80);
   }, [isOpen, messages.length, roomId]);
 
-  const sendPayload = async ({ type = 'text', text = '', imageUrl = '', card = null }) => {
+  const sendPayload = async ({ type = 'text', text = '', imageUrl = '', audioUrl = '', durationSec = 0, card = null }) => {
     if (!roomId) return;
     const nowIso = new Date().toISOString();
     const customerName = customerData?.isGuest
@@ -132,6 +150,10 @@ export default function ChatDrawer({
     const preview =
       type === 'image'
         ? '📷 ส่งรูปภาพ'
+        : type === 'audio'
+        ? `🎤 ข้อความเสียง (${durationSec || 1} วิ)`
+        : type === 'call'
+        ? text || '📞 สายสนทนาเสียง'
         : type === 'product'
         ? `🛍️ สอบถามสินค้า: ${card?.name || ''}`
         : type === 'order'
@@ -169,11 +191,25 @@ export default function ChatDrawer({
       type,
       text: String(text || ''),
       imageUrl: String(imageUrl || ''),
+      audioUrl: String(audioUrl || ''),
+      durationSec: Number(durationSec || 0),
       card: card || null,
       createdAt: serverTimestamp(),
       createdAtIso: nowIso,
     });
   };
+
+  const voiceTools = useChatVoiceTools({
+    storage,
+    roomId,
+    senderTag: 'customer',
+    getInputText: () => inputRef.current,
+    setInputText: setInput,
+    onSendVoice: async ({ audioUrl, durationSec }) => {
+      await sendPayload({ type: 'audio', text: 'ข้อความเสียง', audioUrl, durationSec });
+    },
+    onError: notifyVoiceError,
+  });
 
   // Auto-send pending product inquiry card when opened from ProductDetailModal
   useEffect(() => {
@@ -194,6 +230,7 @@ export default function ChatDrawer({
 
   const handleSendText = async (e, customText = null) => {
     if (e?.preventDefault) e.preventDefault();
+    if (voiceTools.isDictating) voiceTools.stopDictation();
     const txt = String(customText !== null ? customText : input).trim();
     if (!txt || sending) return;
     setSending(true);
@@ -269,15 +306,83 @@ export default function ChatDrawer({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center"
-            aria-label="ปิดแชท"
-          >
-            <X size={16} />
-          </button>
+          <div className="flex items-center gap-1.5 relative">
+            <button
+              type="button"
+              onClick={() => setShowCallMenu((v) => !v)}
+              className="h-8 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-[11px] font-black flex items-center gap-1 shadow-xs"
+              aria-label="โทรหาคลินิก"
+            >
+              <PhoneCall size={14} /> โทร
+            </button>
+            {showCallMenu && (
+              <div className="absolute right-10 top-10 z-20 w-56 rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 p-1.5 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCallMenu(false);
+                    setCallTrigger((v) => v + 1);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 flex items-center gap-2.5"
+                >
+                  <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <PhoneCall size={15} />
+                  </span>
+                  <div>
+                    <div className="text-xs font-black text-slate-900">โทรเสียงผ่านแชท (ฟรี)</div>
+                    <div className="text-[10px] text-slate-500">คุยสดกับผู้เชี่ยวชาญผ่านเน็ต</div>
+                  </div>
+                </button>
+                <a
+                  href="tel:0631263471"
+                  onClick={() => setShowCallMenu(false)}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-sky-50 flex items-center gap-2.5"
+                >
+                  <span className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <Phone size={15} />
+                  </span>
+                  <div>
+                    <div className="text-xs font-black text-slate-900">โทรเบอร์สาขาสมุย</div>
+                    <div className="text-[10px] text-slate-500">063-126-3471 (11:00–21:00)</div>
+                  </div>
+                </a>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center"
+              aria-label="ปิดแชท"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
+
+        {/* Real-time Voice Call Banner */}
+        <ChatVoiceCallOverlay
+          db={db}
+          roomId={roomId}
+          role="customer"
+          myName={
+            customerData?.isGuest
+              ? 'ผู้เยี่ยมชม (Guest)'
+              : String(customerData?.['ชื่อ'] || customerData?.name || customerData?.lineDisplayName || 'ลูกค้า IRIS')
+          }
+          peerName="ผู้เชี่ยวชาญ IRIS"
+          startCallTrigger={callTrigger}
+          onCallLogged={(summary) => sendPayload({ type: 'call', text: summary }).catch(() => {})}
+          onError={notifyVoiceError}
+        />
+
+        {voiceAlert && (
+          <div className="bg-rose-600 text-white text-[11px] font-bold px-3.5 py-2 flex items-center justify-between gap-2 shrink-0">
+            <span>{voiceAlert}</span>
+            <button type="button" onClick={() => setVoiceAlert('')} className="text-white/80">
+              <X size={13} />
+            </button>
+          </div>
+        )}
 
         {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-3.5 space-y-3">
@@ -321,6 +426,17 @@ export default function ChatDrawer({
                 </div>
               );
             }
+            if (m.type === 'call') {
+              return (
+                <div key={m.id} className="flex justify-center">
+                  <div className="px-3 py-1 rounded-full bg-slate-200/90 text-slate-700 text-[10.5px] font-bold flex items-center gap-1.5">
+                    <PhoneCall size={11} className="text-emerald-600" />
+                    <span>{m.text || 'สายสนทนาเสียง'}</span>
+                    <span className="text-slate-400">• {formatTime(m.createdAtIso)}</span>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                 {!isMe && (
@@ -335,6 +451,13 @@ export default function ChatDrawer({
                       : 'bg-white text-slate-800 border border-slate-200/90 rounded-bl-sm'
                   }`}
                 >
+                  {m.type === 'audio' && m.audioUrl && (
+                    <ChatVoiceAudioBubble
+                      audioUrl={m.audioUrl}
+                      durationSec={m.durationSec || 0}
+                      isMine={isMe}
+                    />
+                  )}
                   {m.type === 'image' && m.imageUrl && (
                     <a href={m.imageUrl} target="_blank" rel="noreferrer" className="block mb-1">
                       <img
@@ -452,7 +575,7 @@ export default function ChatDrawer({
                     </div>
                   )}
 
-                  {m.text && m.type !== 'image' && (
+                  {m.text && m.type !== 'image' && m.type !== 'audio' && (
                     <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
                   )}
                 </div>
@@ -550,66 +673,148 @@ export default function ChatDrawer({
           </div>
         )}
 
+        {/* Speech-to-Text Active Banner */}
+        {voiceTools.isDictating && (
+          <div className="bg-rose-50 border-t border-rose-200 px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 text-[11px] font-black text-rose-700 min-w-0">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping shrink-0" />
+              <span className="truncate">กำลังฟังเสียงพูด... พูดได้เลยค่ะ</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  voiceTools.stopDictation();
+                  voiceTools.setDictationLang((l) => (l === 'th-TH' ? 'en-US' : 'th-TH'));
+                }}
+                className="px-2 py-0.5 rounded-lg bg-white border border-rose-200 text-[10px] font-black text-rose-700"
+              >
+                {voiceTools.dictationLang === 'th-TH' ? '🇹🇭 ไทย' : '🇬🇧 EN'}
+              </button>
+              <button
+                type="button"
+                onClick={voiceTools.stopDictation}
+                className="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-black"
+              >
+                หยุด
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Input Composer */}
-        <form onSubmit={handleSendText} className="bg-white border-t border-slate-200 px-2.5 py-2.5 pb-safe flex items-center gap-1.5 shrink-0">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageUpload}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={uploadingImg}
-            onClick={() => fileInputRef.current?.click()}
-            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"
-            title="ส่งรูปภาพ"
-          >
-            {uploadingImg ? <Loader2 size={16} className="animate-spin" /> : <ImageIcon size={17} />}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowStickerPicker(false);
-              setShowOrderPicker((v) => !v);
-            }}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-              showOrderPicker ? 'bg-orange-500 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-            }`}
-            title="ส่งการ์ดคำสั่งซื้อ"
-          >
-            <Package size={17} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowOrderPicker(false);
-              setShowStickerPicker((v) => !v);
-            }}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-              showStickerPicker ? 'bg-amber-400 text-[#090e2c]' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-            }`}
-            title="ส่งสติกเกอร์ IRIS (20 แบบ)"
-          >
-            <Smile size={17} />
-          </button>
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="พิมพ์ข้อความสอบถาม..."
-            className="flex-1 bg-slate-100 rounded-2xl px-3.5 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f1b4c]/30"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || sending}
-            className="w-9 h-9 rounded-xl bg-[#0f1b4c] hover:bg-[#16215a] text-amber-300 flex items-center justify-center shrink-0 disabled:opacity-40"
-            aria-label="ส่งข้อความ"
-          >
-            <Send size={16} />
-          </button>
-        </form>
+        {voiceTools.isRecordingVoice ? (
+          <div className="bg-rose-50 border-t border-rose-200 px-3 py-2.5 pb-safe flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+              <span className="text-xs font-black text-rose-700 tabular-nums">
+                อัดเสียง {Math.floor(voiceTools.recordingSec / 60)}:
+                {String(voiceTools.recordingSec % 60).padStart(2, '0')}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={voiceTools.cancelVoiceRecording}
+                className="px-2.5 h-9 rounded-xl bg-white border border-rose-200 text-rose-600 font-black text-xs flex items-center gap-1"
+              >
+                <Trash2 size={14} /> ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={voiceTools.stopAndSendVoice}
+                className="px-3.5 h-9 rounded-xl bg-emerald-600 text-white font-black text-xs flex items-center gap-1 shadow-xs"
+              >
+                <Send size={13} /> ส่งเสียง
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSendText} className="bg-white border-t border-slate-200 px-2 py-2.5 pb-safe flex items-center gap-1 shrink-0">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={uploadingImg}
+              onClick={() => fileInputRef.current?.click()}
+              className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"
+              title="ส่งรูปภาพ"
+            >
+              {uploadingImg ? <Loader2 size={15} className="animate-spin" /> : <ImageIcon size={16} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowStickerPicker(false);
+                setShowOrderPicker((v) => !v);
+              }}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                showOrderPicker ? 'bg-orange-500 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+              }`}
+              title="ส่งการ์ดคำสั่งซื้อ"
+            >
+              <Package size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowOrderPicker(false);
+                setShowStickerPicker((v) => !v);
+              }}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                showStickerPicker ? 'bg-amber-400 text-[#090e2c]' : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+              }`}
+              title="ส่งสติกเกอร์ IRIS (20 แบบ)"
+            >
+              <Smile size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={voiceTools.toggleDictation}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                voiceTools.isDictating
+                  ? 'bg-rose-500 text-white animate-pulse'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+              }`}
+              title="พูดแปลงเป็นข้อความ"
+            >
+              <Mic size={16} />
+            </button>
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="พิมพ์ หรือแตะไมค์เพื่อพูด..."
+              className="flex-1 min-w-0 bg-slate-100 rounded-2xl px-3 py-2 text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f1b4c]/30"
+            />
+            {input.trim() ? (
+              <button
+                type="submit"
+                disabled={sending}
+                className="w-9 h-9 rounded-xl bg-[#0f1b4c] hover:bg-[#16215a] text-amber-300 flex items-center justify-center shrink-0 disabled:opacity-40"
+                aria-label="ส่งข้อความ"
+              >
+                <Send size={15} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={voiceTools.uploadingVoice}
+                onClick={voiceTools.startVoiceRecording}
+                className="w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shrink-0"
+                title="อัดและส่งข้อความเสียง"
+                aria-label="อัดข้อความเสียง"
+              >
+                {voiceTools.uploadingVoice ? <Loader2 size={15} className="animate-spin" /> : <AudioLines size={16} />}
+              </button>
+            )}
+          </form>
+        )}
       </div>
     </div>
   );

@@ -7,6 +7,10 @@
     "backgroundColor": "#090e2c",
     "allowsLinkPreview": false
   },
+  "android": {
+    "backgroundColor": "#090e2c",
+    "adjustMarginsForEdgeToEdge": "disable"
+  },
   "plugins": {
     "FirebaseAuthentication": {
       "skipNativeAuth": false,

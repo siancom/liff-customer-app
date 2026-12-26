@@ -1071,44 +1071,32 @@ export default function CustomerApp() {
       (['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType) && (selectedProduct.groupedIds?.length > 0 || subItems.length > 0)) ||
       (Array.isArray(selectedProduct.bundleItems) && selectedProduct.bundleItems.length > 0)
     ) {
-      // 🌟 ถ้าเป็นเซตเหมาที่มีราคาเซตพิเศษ (bundlePrice) และเลือกครบทุกชิ้น → เพิ่มเป็นรายการเซตเดียวพร้อมส่วนลดเซต
+      // 🌟 แยกใส่ตะกร้าให้เห็นทุกชิ้นที่เลือก (ลูกค้าตัดบางชิ้นออกได้ และถ้าเลือกครบทั้งเซตที่มีราคาเหมา bundlePrice จะเกลี่ยส่วนลดเซตลงแต่ละชิ้นให้อัตโนมัติ)
       const isNativeBundle = Array.isArray(selectedProduct.bundleItems) && selectedProduct.bundleItems.length > 0;
       const allSelected = subItems.length > 0 && subItems.every((it) => (groupedSelections[it.id] || 0) >= (it.defaultQty || 1));
-      if (isNativeBundle && allSelected && parseNumber(selectedProduct.bundlePrice || selectedProduct.price) > 0) {
-        const setReg = parseNumber(selectedProduct.bundlePrice || selectedProduct.price);
-        const setFinal = applyMemberPrice(setReg, selectedProduct.memberPrice);
-        const itemsSum = subItems.reduce((acc, it) => acc + (parseFloat(it.price || 0) * (groupedSelections[it.id] || 1)), 0);
-        const setOrig = Math.max(itemsSum, parseNumber(selectedProduct.originalPrice) || setReg);
-        const breakdown = subItems.map((it) => `${it.name} x${groupedSelections[it.id] || 1}`).join(', ');
-        handleAddToCart({
-          ...selectedProduct,
-          id: `set-${selectedProduct.id}`,
-          name: `${selectedProduct.name} (ครบเซต ${subItems.length} ชิ้น)`,
-          price: setFinal,
-          originalPrice: setOrig > setFinal ? setOrig : 0,
-          type: 'product',
-          isBundle: true,
-          desc: breakdown,
-          priceRange: null,
-          isUsingMemberPrice: setFinal < setReg,
-        });
-        showToast(`เพิ่มเซต "${selectedProduct.name}" ลงตะกร้าแล้ว 🎁`);
-        return true;
-      }
+      const setTargetPrice = isNativeBundle && allSelected ? parseNumber(selectedProduct.bundlePrice) : 0;
+      const itemsRawTotal = subItems.reduce((acc, it) => {
+        const q = groupedSelections[it.id] || 0;
+        if (q <= 0) return acc;
+        const reg = parseFloat(it.price || 0);
+        return acc + applyMemberPrice(reg, it.memberPrice) * q;
+      }, 0);
+      const bundleDiscountRatio = setTargetPrice > 0 && itemsRawTotal > setTargetPrice ? (setTargetPrice / itemsRawTotal) : 1;
 
       let totalAdded = 0;
       subItems.forEach(subItem => {
         const qty = groupedSelections[subItem.id] || 0;
         if (qty > 0) {
           const subReg = parseFloat(subItem.price || 0);
-          const subPrice = applyMemberPrice(subReg, subItem.memberPrice);
+          const basePrice = applyMemberPrice(subReg, subItem.memberPrice);
+          const subPrice = bundleDiscountRatio < 1 ? Math.round(basePrice * bundleDiscountRatio) : basePrice;
           let subOrig = parseFloat(subItem.regular_price || 0);
           if (subOrig <= subPrice) subOrig = subReg;
           const itemCartId = selectedProduct.isWoo ? `woo-${subItem.id}` : `sub-${subItem.id}`;
           handleAddToCart({
             id: itemCartId, wooId: subItem.id,
             name: subItem.name,
-            price: subPrice, originalPrice: subOrig,
+            price: subPrice, originalPrice: subOrig > subPrice ? subOrig : 0,
             type: 'product', isWoo: Boolean(selectedProduct.isWoo),
             image: subItem.images?.[0]?.src || selectedProduct.image,
             priceRange: null,
@@ -1125,7 +1113,7 @@ export default function CustomerApp() {
         showToast('กรุณาเลือกสินค้าอย่างน้อย 1 ชิ้นในเซต');
         return false;
       }
-      showToast(`เพิ่มสินค้าในเซต ${totalAdded} รายการลงตะกร้าแล้ว 🎁`);
+      showToast(`เพิ่มสินค้าในเซต ${totalAdded} รายการลงตะกร้าแล้ว (แสดงครบทุกชิ้น) 🎁`);
       return true;
 
     } else {

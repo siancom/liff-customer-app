@@ -1248,9 +1248,23 @@ export default function ProductDetailModal({
                            ) : (
                                <>
                                    <div className="space-y-2">
-                                       {subItems.map((subItem, idx) => (
-                                           <div key={subItem.id || idx} className="flex items-center justify-between bg-white p-2 rounded-xl border border-rose-100/80 shadow-2xs">
-                                               <div className="flex items-center gap-2 flex-1 min-w-0">
+                                       {subItems.map((subItem, idx) => {
+                                           const qty = groupedSelections[subItem.id] || 0;
+                                           const isChecked = qty > 0;
+                                           return (
+                                           <div key={subItem.id || idx} className={`flex items-center justify-between p-2 rounded-xl border transition-all ${isChecked ? 'bg-white border-rose-200 shadow-2xs' : 'bg-slate-50/80 border-slate-200 opacity-60'}`}>
+                                               <button
+                                                   type="button"
+                                                   onClick={() => setGroupedSelections(prev => ({ ...prev, [subItem.id]: isChecked ? 0 : (subItem.defaultQty || 1) }))}
+                                                   className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mr-2 border transition-colors ${isChecked ? 'bg-rose-500 border-rose-500 text-white' : 'bg-white border-slate-300 text-transparent'}`}
+                                                   title={isChecked ? 'แตะเพื่อตัดรายการนี้ออก' : 'แตะเพื่อเลือกรายการนี้'}
+                                               >
+                                                   ✓
+                                               </button>
+                                               <div
+                                                   className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"
+                                                   onClick={() => setGroupedSelections(prev => ({ ...prev, [subItem.id]: isChecked ? 0 : (subItem.defaultQty || 1) }))}
+                                               >
                                                    <div className="w-10 h-10 rounded-lg bg-slate-50 overflow-hidden shrink-0 border border-gray-100">
                                                        {subItem.images?.[0]?.src ? (
                                                            <img src={subItem.images[0].src} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
@@ -1259,22 +1273,29 @@ export default function ProductDetailModal({
                                                        )}
                                                    </div>
                                                    <div className="min-w-0">
-                                                       <p className="text-[11px] font-bold text-gray-800 line-clamp-1">{subItem.name}</p>
+                                                       <p className={`text-[11px] font-bold line-clamp-1 ${isChecked ? 'text-gray-800' : 'text-gray-400 line-through'}`}>{subItem.name}</p>
                                                        <p className="text-[10px] text-[#EE4D2D] font-bold flex items-center gap-1.5 flex-wrap">
-                                                           ฿{parseFloat(subItem.price||0).toLocaleString()}
-                                                           {Number(subItem.memberPrice) > 0 && Number(subItem.memberPrice) < parseFloat(subItem.price || 0) && (
-                                                               <span className="text-emerald-600">| สมาชิก ฿{Number(subItem.memberPrice).toLocaleString()}</span>
+                                                           {isChecked ? (
+                                                               <>
+                                                                   ฿{parseFloat(subItem.price||0).toLocaleString()}
+                                                                   {Number(subItem.memberPrice) > 0 && Number(subItem.memberPrice) < parseFloat(subItem.price || 0) && (
+                                                                       <span className="text-emerald-600">| สมาชิก ฿{Number(subItem.memberPrice).toLocaleString()}</span>
+                                                                   )}
+                                                               </>
+                                                           ) : (
+                                                               <span className="text-slate-400 font-semibold">ตัดออกแล้ว (แตะเพื่อเลือกกลับ)</span>
                                                            )}
                                                        </p>
                                                    </div>
                                                </div>
-                                               <div className="flex items-center gap-2 bg-slate-50 rounded-lg border border-gray-200 p-0.5 shrink-0 ml-2">
+                                               <div className="flex items-center gap-1.5 bg-slate-50 rounded-lg border border-gray-200 p-0.5 shrink-0 ml-2">
                                                    <button onClick={() => setGroupedSelections(prev => ({...prev, [subItem.id]: Math.max(0, (prev[subItem.id] || 0) - 1)}))} className="w-6 h-6 flex items-center justify-center text-gray-600 hover:bg-white rounded-md"><Minus size={12}/></button>
-                                                   <span className="text-[11px] font-black w-4 text-center">{groupedSelections[subItem.id] || 0}</span>
+                                                   <span className="text-[11px] font-black w-4 text-center">{qty}</span>
                                                    <button onClick={() => setGroupedSelections(prev => ({...prev, [subItem.id]: (prev[subItem.id] || 0) + 1}))} className="w-6 h-6 flex items-center justify-center text-gray-600 hover:bg-white rounded-md"><Plus size={12}/></button>
                                                </div>
                                            </div>
-                                       ))}
+                                           );
+                                       })}
                                    </div>
                                    {totalSelectedQty > 0 && (
                                        <div className="mt-3 pt-2.5 border-t border-rose-100 flex items-center justify-between text-xs">

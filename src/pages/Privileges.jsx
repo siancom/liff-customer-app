@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, onOpenAiChat, onOpenSpaGame, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, onOpenAiChat, onOpenSpaGame, onOpenBubbleGame, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -429,6 +429,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
           <span className="bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
             เล่นเลย 🎮
+          </span>
+        </div>
+      )}
+
+      {/* 🎈 แบนเนอร์เกมยิงลูกโป่งสี (IRIS Bubble Shooter) */}
+      {onOpenBubbleGame && (
+        <div
+          onClick={onOpenBubbleGame}
+          className="bg-gradient-to-r from-[#fdf2f8] via-[#f5f3ff] to-[#ecfeff] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-purple-500 to-sky-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              🎈
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+                <span>เกมยิงลูกโป่งสี (Bubble Pop)</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-black">60 FPS</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                เล็งชิ่งกำแพงยิงลูกโป่งสีเดียวกัน 3 ลูกระเบิดคอมโบทำลายสถิติ!
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-rose-500 to-purple-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            ยิงเลย 🎈
           </span>
         </div>
       )}

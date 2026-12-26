@@ -419,11 +419,11 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
             </div>
             <div className="min-w-0">
               <div className="text-xs font-black text-pink-900 flex items-center gap-1.5">
-                <span>เกมสปาหน้าใส กดสิว &amp; ดูดสิวเสี้ยน</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-pink-100 text-pink-600 font-black">ASMR</span>
+                <span>ลอกสิวเสี้ยน 3 มิติสมจริง</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-pink-100 text-pink-600 font-black">3D ASMR</span>
               </div>
               <p className="text-[10px] text-slate-600 mt-0.5 truncate">
-                ล้างฟอง • ดูดสิวเสี้ยน • กดสิวป๊อปๆ • ลงเซรั่มหน้าใส ทำลายสถิติ!
+                แผ่นลอกชาร์โคล 3D • สิวเสี้ยน 135 ตอ + ขนอ่อน 68 เส้น • หมุนส่อง 360°!
               </p>
             </div>
           </div>

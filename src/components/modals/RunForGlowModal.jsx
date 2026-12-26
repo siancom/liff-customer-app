@@ -1,0 +1,905 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  X,
+  Play,
+  Pause,
+  Square,
+  Upload,
+  Trophy,
+  Gift,
+  MapPin,
+  Clock,
+  Flame,
+  Gauge,
+  CheckCircle2,
+  AlertTriangle,
+  Share2,
+  Check,
+  Loader2,
+  Calendar,
+  Camera,
+  Sparkles,
+  Award,
+  ShieldAlert,
+} from 'lucide-react';
+import {
+  addDoc,
+  collection,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import imageCompression from 'browser-image-compression';
+import { db, storage } from '../../config/firebase';
+
+export const DEFAULT_RUN_CONFIG = {
+  enabled: true,
+  title: 'แคมเปญวิ่งเอาหน้า (Run for Glow)',
+  subtitle: 'วิ่งสะสมระยะ แลกทำหน้าใสฟรีที่ IRIS เกาะสมุย!',
+  maxQuota: 100,
+  maxSpeedKmh: 25,
+  autoApproveGps: true,
+  tiers: [
+    { id: 'tier_10', km: 10, title: 'คูปองส่วนลด ฿150', desc: 'ใช้เป็นส่วนลดทำหน้าหรือซื้อครีม IRIS', code: 'RUNFACE10', badge: '🥉' },
+    { id: 'tier_30', km: 30, title: 'ทรีตเมนต์ผลักวิตามินหน้าใสฟรี', desc: 'มูลค่า ฿590 ที่สาขาเฉวง เกาะสมุย', code: 'RUNFACE30', badge: '🥈' },
+    { id: 'tier_50', km: 50, title: 'คอร์ส "วิ่งเอาหน้า" เต็มรูปแบบฟรี!', desc: 'ดูแลผิวหน้าใสครบสูตร มูลค่า ฿1,200', code: 'RUNFACE50', badge: '🥇' },
+  ],
+};
+
+const APP_SOURCES = ['Strava', 'Apple Watch / Fitness', 'Garmin Connect', 'Nike Run Club', 'Samsung Health', 'แอปวิ่งอื่นๆ'];
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function fmtDuration(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
+    : `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+export default function RunForGlowModal({
+  isOpen,
+  onClose,
+  customerData,
+  showToast,
+  onOpenRegister,
+  onGoToBooking,
+}) {
+  const [activeTab, setActiveTab] = useState('gps'); // 'gps' | 'upload' | 'board'
+  const [config, setConfig] = useState(DEFAULT_RUN_CONFIG);
+  const [submissions, setSubmissions] = useState([]);
+  const [redemptions, setRedemptions] = useState([]);
+
+  // Live GPS Tracker state
+  const [runStatus, setRunStatus] = useState('idle'); // 'idle' | 'running' | 'paused'
+  const [gpsDistanceKm, setGpsDistanceKm] = useState(0);
+  const [gpsElapsedSec, setGpsElapsedSec] = useState(0);
+  const [currentSpeedKmh, setCurrentSpeedKmh] = useState(0);
+  const [speedWarning, setSpeedWarning] = useState(false);
+  const [gpsError, setGpsError] = useState('');
+  const [savingGps, setSavingGps] = useState(false);
+
+  const watchIdRef = useRef(null);
+  const lastPosRef = useRef(null);
+  const timerRef = useRef(null);
+  const runStatusRef = useRef('idle');
+  runStatusRef.current = runStatus;
+
+  // Proof Upload state
+  const [uploadKm, setUploadKm] = useState('');
+  const [uploadMin, setUploadMin] = useState('');
+  const [uploadApp, setUploadApp] = useState('Strava');
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadPreview, setUploadPreview] = useState('');
+  const [uploadingProof, setUploadingProof] = useState(false);
+
+  // Share / Redeem feedback
+  const [redeemingTierId, setRedeemingTierId] = useState('');
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const isGuest = !customerData || customerData.isGuest;
+  const cleanPhone = String(
+    customerData?.cleanPhone || customerData?.computedPhone || customerData?.phone || customerData?.['เบอร์โทร'] || ''
+  ).replace(/\D/g, '');
+  const customerKey = !isGuest ? String(customerData?.id || cleanPhone || '') : '';
+  const customerName = !isGuest
+    ? String(customerData?.['ชื่อ'] || customerData?.name || customerData?.computedName || 'นักวิ่ง IRIS')
+    : 'ผู้เยี่ยมชม';
+  const customerPhoto = !isGuest
+    ? [customerData?.imageUrl, customerData?.photoUrl, customerData?.linePhotoUrl, customerData?.googlePhotoUrl].find(
+        (u) => typeof u === 'string' && u.startsWith('http') && !u.includes('dicebear.com')
+      ) || ''
+    : '';
+
+  // Subscribe config, submissions & redemptions
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const unsubCfg = onSnapshot(
+      doc(db, 'settings', 'run_campaign_config'),
+      (snap) => {
+        if (snap.exists()) {
+          const d = snap.data();
+          setConfig({
+            ...DEFAULT_RUN_CONFIG,
+            ...d,
+            tiers: Array.isArray(d.tiers) && d.tiers.length > 0 ? d.tiers : DEFAULT_RUN_CONFIG.tiers,
+          });
+        }
+      },
+      () => {}
+    );
+
+    const qSub = query(collection(db, 'run_submissions'), orderBy('createdAtIso', 'desc'), limit(300));
+    const unsubSub = onSnapshot(
+      qSub,
+      (snap) => setSubmissions(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {}
+    );
+
+    const qRed = query(collection(db, 'run_redemptions'), orderBy('createdAtIso', 'desc'), limit(200));
+    const unsubRed = onSnapshot(
+      qRed,
+      (snap) => setRedemptions(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => {}
+    );
+
+    return () => {
+      unsubCfg();
+      unsubSub();
+      unsubRed();
+    };
+  }, [isOpen]);
+
+  // Cleanup GPS watch on unmount/close
+  const stopGpsWatch = () => {
+    if (watchIdRef.current !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopGpsWatch();
+      setRunStatus('idle');
+    }
+    return () => stopGpsWatch();
+  }, [isOpen]);
+
+  // Computed stats
+  const mySubmissions = useMemo(() => {
+    if (!customerKey) return [];
+    return submissions.filter((s) => {
+      if (s.customerId && String(s.customerId) === String(customerData?.id || '')) return true;
+      const p = String(s.customerPhone || '').replace(/\D/g, '');
+      return cleanPhone.length >= 9 && p.endsWith(cleanPhone.slice(-9));
+    });
+  }, [submissions, customerKey, customerData?.id, cleanPhone]);
+
+  const myApprovedKm = useMemo(
+    () =>
+      mySubmissions
+        .filter((s) => s.status === 'approved')
+        .reduce((sum, s) => sum + (Number(s.distanceKm) || 0), 0),
+    [mySubmissions]
+  );
+
+  const myPendingKm = useMemo(
+    () =>
+      mySubmissions
+        .filter((s) => s.status === 'pending')
+        .reduce((sum, s) => sum + (Number(s.distanceKm) || 0), 0),
+    [mySubmissions]
+  );
+
+  const myRedemptions = useMemo(() => {
+    if (!customerKey) return [];
+    return redemptions.filter((r) => {
+      if (r.customerId && String(r.customerId) === String(customerData?.id || '')) return true;
+      const p = String(r.customerPhone || '').replace(/\D/g, '');
+      return cleanPhone.length >= 9 && p.endsWith(cleanPhone.slice(-9));
+    });
+  }, [redemptions, customerKey, customerData?.id, cleanPhone]);
+
+  const leaderboard = useMemo(() => {
+    const map = new Map();
+    submissions
+      .filter((s) => s.status === 'approved')
+      .forEach((s) => {
+        const key = s.customerId || s.customerPhone || s.customerName;
+        if (!key) return;
+        const prev = map.get(key) || {
+          key,
+          name: s.customerName || 'นักวิ่ง IRIS',
+          photo: s.customerPhoto || '',
+          totalKm: 0,
+          runs: 0,
+        };
+        prev.totalKm += Number(s.distanceKm) || 0;
+        prev.runs += 1;
+        if (!prev.photo && s.customerPhoto) prev.photo = s.customerPhoto;
+        map.set(key, prev);
+      });
+    return Array.from(map.values())
+      .sort((a, b) => b.totalKm - a.totalKm)
+      .slice(0, 15);
+  }, [submissions]);
+
+  const maxTargetKm = useMemo(
+    () => Math.max(...(config.tiers || []).map((t) => Number(t.km) || 0), 50),
+    [config.tiers]
+  );
+
+  const quotaRemaining = Math.max(0, Number(config.maxQuota || 100) - redemptions.length);
+
+  if (!isOpen) return null;
+
+  const requireMember = () => {
+    if (isGuest || cleanPhone.length < 9) {
+      showToast?.('กรุณาเข้าสู่ระบบและยืนยันเบอร์โทรศัพท์ก่อนร่วมแคมเปญวิ่งเอาหน้าค่ะ 🏃‍♀️', 'info');
+      onOpenRegister?.();
+      return false;
+    }
+    return true;
+  };
+
+  // Start / Resume Live GPS Tracking
+  const handleStartGpsRun = () => {
+    if (!requireMember()) return;
+    if (!navigator.geolocation) {
+      setGpsError('อุปกรณ์นี้ไม่รองรับ GPS แนะนำใช้แท็บ "ส่งรูปผลวิ่ง" แทนค่ะ');
+      return;
+    }
+    setGpsError('');
+    setSpeedWarning(false);
+    lastPosRef.current = null;
+    setRunStatus('running');
+
+    if (!timerRef.current) {
+      timerRef.current = setInterval(() => {
+        if (runStatusRef.current === 'running') {
+          setGpsElapsedSec((s) => s + 1);
+        }
+      }, 1000);
+    }
+
+    if (watchIdRef.current === null) {
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (pos) => {
+          if (runStatusRef.current !== 'running') return;
+          const { latitude, longitude, accuracy, speed } = pos.coords;
+          if (accuracy && accuracy > 65) return; // ignore very noisy GPS jumps
+
+          const now = pos.timestamp || Date.now();
+          if (lastPosRef.current) {
+            const dtSec = Math.max(0.5, (now - lastPosRef.current.ts) / 1000);
+            const deltaKm = haversineKm(lastPosRef.current.lat, lastPosRef.current.lon, latitude, longitude);
+            const calcSpeedKmh = speed !== null && speed >= 0 ? speed * 3.6 : (deltaKm / dtSec) * 3600;
+            setCurrentSpeedKmh(Number(calcSpeedKmh.toFixed(1)));
+
+            const speedLimit = Number(config.maxSpeedKmh || 25);
+            if (calcSpeedKmh > speedLimit || deltaKm > 0.2) {
+              setSpeedWarning(true);
+              lastPosRef.current = { lat: latitude, lon: longitude, ts: now };
+              return;
+            }
+            setSpeedWarning(false);
+            if (deltaKm >= 0.005) {
+              setGpsDistanceKm((prev) => Number((prev + deltaKm).toFixed(3)));
+              lastPosRef.current = { lat: latitude, lon: longitude, ts: now };
+            }
+          } else {
+            lastPosRef.current = { lat: latitude, lon: longitude, ts: now };
+          }
+        },
+        (err) => {
+          setGpsError(
+            err.code === 1
+              ? 'กรุณาอนุญาตการเข้าถึงพิกัด (Location) เพื่อจับระยะทางวิ่งค่ะ'
+              : 'สัญญาณ GPS อ่อน แนะนำวิ่งกลางแจ้งหรือใช้แท็บ "ส่งรูปผลวิ่ง" ค่ะ'
+          );
+        },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+      );
+    }
+  };
+
+  const handlePauseGpsRun = () => {
+    setRunStatus('paused');
+    lastPosRef.current = null;
+  };
+
+  const handleFinishGpsRun = async () => {
+    stopGpsWatch();
+    const finalKm = Number(gpsDistanceKm.toFixed(2));
+    const finalSec = gpsElapsedSec;
+    setRunStatus('idle');
+
+    if (finalKm < 0.1) {
+      showToast?.('ระยะทางน้อยกว่า 0.10 กม. ยังไม่ถูกบันทึก ลองวิ่งต่ออีกนิดนะคะ 🏃‍♀️', 'info');
+      setGpsDistanceKm(0);
+      setGpsElapsedSec(0);
+      setCurrentSpeedKmh(0);
+      return;
+    }
+
+    setSavingGps(true);
+    try {
+      const avgSpeed = finalSec > 0 ? Number(((finalKm / finalSec) * 3600).toFixed(1)) : 0;
+      const autoOk = config.autoApproveGps !== false && avgSpeed <= Number(config.maxSpeedKmh || 25);
+      await addDoc(collection(db, 'run_submissions'), {
+        customerId: String(customerData?.id || ''),
+        customerName,
+        customerPhone: cleanPhone,
+        customerPhoto,
+        mode: 'gps',
+        appSource: 'GPS ในแอป IRIS',
+        distanceKm: finalKm,
+        durationSec: finalSec,
+        avgSpeedKmh: avgSpeed,
+        proofImageUrl: '',
+        status: autoOk ? 'approved' : 'pending',
+        createdAt: serverTimestamp(),
+        createdAtIso: new Date().toISOString(),
+      });
+      showToast?.(
+        autoOk
+          ? `บันทึกผลวิ่ง ${finalKm} กม. สำเร็จ! สะสมระยะเพิ่มแล้ว 🎉`
+          : `ส่งผลวิ่ง ${finalKm} กม. แล้ว รอแอดมินตรวจสอบสักครู่ค่ะ`,
+        'success'
+      );
+      setGpsDistanceKm(0);
+      setGpsElapsedSec(0);
+      setCurrentSpeedKmh(0);
+      setSpeedWarning(false);
+    } catch (err) {
+      showToast?.('บันทึกผลวิ่งไม่สำเร็จ: ' + (err?.message || err), 'error');
+    } finally {
+      setSavingGps(false);
+    }
+  };
+
+  // Upload Proof Image (Garmin / Strava / Apple Watch)
+  const handleSelectProofFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setUploadPreview(String(reader.result || ''));
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitProof = async (e) => {
+    e.preventDefault();
+    if (!requireMember()) return;
+    const km = Number(uploadKm);
+    if (!km || km < 0.2 || km > 100) {
+      showToast?.('กรุณากรอกระยะทางที่ถูกต้อง (0.2 – 100 กม.)', 'error');
+      return;
+    }
+    if (!uploadFile) {
+      showToast?.('กรุณาแนบรูปหลักฐานผลวิ่งจากนาฬิกาหรือแอปวิ่งค่ะ', 'error');
+      return;
+    }
+    setUploadingProof(true);
+    try {
+      const compressed = await imageCompression(uploadFile, {
+        maxSizeMB: 0.5,
+        maxWidthOrHeight: 1200,
+        useWebWorker: true,
+      }).catch(() => uploadFile);
+
+      const path = `run_proofs/${customerKey || 'user'}_${Date.now()}_${uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const sRef = storageRef(storage, path);
+      await uploadBytes(sRef, compressed);
+      const proofUrl = await getDownloadURL(sRef);
+
+      const durSec = Math.max(0, Math.round((Number(uploadMin) || 0) * 60));
+      const avgSpeed = durSec > 0 ? Number(((km / durSec) * 3600).toFixed(1)) : 0;
+
+      await addDoc(collection(db, 'run_submissions'), {
+        customerId: String(customerData?.id || ''),
+        customerName,
+        customerPhone: cleanPhone,
+        customerPhoto,
+        mode: 'upload',
+        appSource: uploadApp,
+        distanceKm: Number(km.toFixed(2)),
+        durationSec: durSec,
+        avgSpeedKmh: avgSpeed,
+        proofImageUrl: proofUrl,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        createdAtIso: new Date().toISOString(),
+      });
+
+      showToast?.(`ส่งหลักฐานวิ่ง ${km} กม. เรียบร้อย! แอดมินจะตรวจอนุมัติให้ไวที่สุดค่ะ 🏃‍♀️`, 'success');
+      setUploadKm('');
+      setUploadMin('');
+      setUploadFile(null);
+      setUploadPreview('');
+      setActiveTab('board');
+    } catch (err) {
+      showToast?.('ส่งหลักฐานไม่สำเร็จ: ' + (err?.message || err), 'error');
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  // Redeem Tier Reward
+  const handleRedeemTier = async (tier) => {
+    if (!requireMember()) return;
+    if (myApprovedKm < Number(tier.km)) return;
+    const already = myRedemptions.find((r) => r.tierId === tier.id);
+    if (already) return;
+    if (quotaRemaining <= 0) {
+      showToast?.('สิทธิ์แคมเปญรอบนี้เต็มแล้ว ขอบคุณที่ร่วมสนุกนะคะ', 'info');
+      return;
+    }
+    setRedeemingTierId(tier.id);
+    try {
+      const docId = `${customerKey}_${tier.id}`;
+      const uniqueCode = `${tier.code || 'RUN'}-${String(cleanPhone || '0000').slice(-4)}`;
+      await setDoc(doc(db, 'run_redemptions', docId), {
+        customerId: String(customerData?.id || ''),
+        customerName,
+        customerPhone: cleanPhone,
+        tierId: tier.id,
+        tierTitle: tier.title,
+        targetKm: Number(tier.km),
+        couponCode: uniqueCode,
+        status: 'active',
+        createdAt: serverTimestamp(),
+        createdAtIso: new Date().toISOString(),
+      });
+      showToast?.(`🎉 แลกรางวัล "${tier.title}" สำเร็จ! รหัสสิทธิ์: ${uniqueCode}`, 'success');
+    } catch (err) {
+      showToast?.('แลกรางวัลไม่สำเร็จ: ' + (err?.message || err), 'error');
+    } finally {
+      setRedeemingTierId('');
+    }
+  };
+
+  const handleShareCampaign = async () => {
+    const shareText = `🏃‍♀️ ฉันร่วมแคมเปญ "วิ่งเอาหน้า" กับ IRIS เกาะสมุย สะสมระยะไปแล้ว ${myApprovedKm.toFixed(1)} กม.! วิ่งครบระยะแลกทำหน้าใสฟรีที่สาขาเฉวง ✨\nมาร่วมวิ่งหน้าใสด้วยกันที่: https://iris-clinic-app.web.app`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'วิ่งเอาหน้า × IRIS เกาะสมุย', text: shareText, url: 'https://iris-clinic-app.web.app' });
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopiedShare(true);
+      showToast?.('คัดลอกข้อความอวดผลวิ่งแล้ว แชร์ลง Facebook/LINE ได้เลย! 🏃‍♀️', 'success');
+      setTimeout(() => setCopiedShare(false), 2500);
+    } catch {}
+  };
+
+  const progressPct = Math.min(100, (myApprovedKm / maxTargetKm) * 100);
+
+  return (
+    <div
+      className="fixed inset-0 z-[125] bg-slate-950/80 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-lg max-h-[94vh] bg-gradient-to-b from-[#07142b] via-[#0c2044] to-[#08152d] text-white rounded-t-[32px] sm:rounded-[32px] border border-emerald-400/30 shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#07142b]/95 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-[#07142b] flex items-center justify-center text-xl shadow-lg shrink-0">
+              🏃‍♀️
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-black text-emerald-300 truncate">{config.title}</h2>
+              <p className="text-[11px] text-slate-300 truncate">{config.subtitle}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleShareCampaign}
+              className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+            >
+              {copiedShare ? <Check size={13} /> : <Share2 size={13} />} แชร์
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4">
+          {/* Progress Summary Card */}
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-500/20 via-teal-600/15 to-amber-500/15 border border-emerald-400/35 p-4 space-y-3">
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-bold text-emerald-200">ระยะทางสะสมของคุณ (อนุมัติแล้ว)</div>
+                <div className="text-3xl font-black text-white tracking-tight mt-0.5">
+                  {myApprovedKm.toFixed(2)} <span className="text-sm font-bold text-emerald-300">/ {maxTargetKm} กม.</span>
+                </div>
+                {myPendingKm > 0 && (
+                  <div className="text-[10.5px] font-bold text-amber-300 mt-0.5">
+                    ⏳ รอแอดมินตรวจอีก +{myPendingKm.toFixed(2)} กม.
+                  </div>
+                )}
+              </div>
+              <div className="text-right">
+                <span className="inline-block px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-black">
+                  เหลือสิทธิ์ {quotaRemaining}/{config.maxQuota}
+                </span>
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="h-3 rounded-full bg-slate-900/70 overflow-hidden border border-white/10">
+              <div
+                style={{ width: `${progressPct}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300 transition-all duration-500"
+              />
+            </div>
+
+            {/* Reward Tiers */}
+            <div className="space-y-2 pt-1">
+              {(config.tiers || []).map((tier) => {
+                const unlocked = myApprovedKm >= Number(tier.km);
+                const redeemed = myRedemptions.find((r) => r.tierId === tier.id);
+                return (
+                  <div
+                    key={tier.id}
+                    className={`rounded-xl p-2.5 border flex items-center justify-between gap-2 ${
+                      redeemed
+                        ? 'bg-emerald-500/20 border-emerald-400/50'
+                        : unlocked
+                        ? 'bg-amber-400/15 border-amber-300/50'
+                        : 'bg-white/5 border-white/10'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-white flex items-center gap-1.5">
+                        <span>{tier.badge || '🎁'}</span>
+                        <span className="truncate">{tier.title}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-300">
+                        ครบ {tier.km} กม. • {tier.desc}
+                      </div>
+                      {redeemed && (
+                        <div className="text-[10.5px] font-black text-emerald-300 mt-0.5">
+                          ✅ รหัสสิทธิ์: {redeemed.couponCode} {redeemed.status === 'used' ? '(ใช้สิทธิ์แล้ว)' : '(พร้อมใช้หน้าร้าน)'}
+                        </div>
+                      )}
+                    </div>
+                    {redeemed ? (
+                      onGoToBooking && redeemed.status !== 'used' ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose?.();
+                            onGoToBooking();
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-white text-[10.5px] font-black shrink-0 flex items-center gap-1 cursor-pointer"
+                        >
+                          <Calendar size={12} /> จองคิว
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-black text-emerald-300 shrink-0">รับแล้ว</span>
+                      )
+                    ) : unlocked ? (
+                      <button
+                        type="button"
+                        disabled={redeemingTierId === tier.id}
+                        onClick={() => handleRedeemTier(tier)}
+                        className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#07142b] text-[11px] font-black shrink-0 cursor-pointer"
+                      >
+                        {redeemingTierId === tier.id ? '...' : 'แลกฟรี! 🎁'}
+                      </button>
+                    ) : (
+                      <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                        อีก {Math.max(0, Number(tier.km) - myApprovedKm).toFixed(1)} กม.
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3-Tab Switcher */}
+          <div className="grid grid-cols-3 gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+            {[
+              { id: 'gps', label: '🏃‍♀️ วิ่ง GPS สด' },
+              { id: 'upload', label: '📸 ส่งรูปผลวิ่ง' },
+              { id: 'board', label: '🏆 อันดับ/ประวัติ' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-gradient-to-r from-emerald-400 to-teal-400 text-[#07142b] shadow-md'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {/* TAB 1: LIVE GPS RUN TRACKER */}
+          {activeTab === 'gps' && (
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-4">
+              <div className="text-center space-y-1">
+                <div className="text-[11px] font-bold text-emerald-300 flex items-center justify-center gap-1">
+                  <MapPin size={13} /> โหมดจับระยะ GPS จริง (กันโกงความเร็ว &le; {config.maxSpeedKmh} กม./ชม.)
+                </div>
+                <div className="text-5xl font-black text-white tabular-nums tracking-tight pt-1">
+                  {gpsDistanceKm.toFixed(2)}
+                </div>
+                <div className="text-xs font-bold text-slate-400">กิโลเมตร (KM)</div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="rounded-xl bg-slate-900/60 border border-white/10 p-2.5 text-center">
+                  <Clock size={14} className="mx-auto text-sky-300 mb-1" />
+                  <div className="text-sm font-black tabular-nums">{fmtDuration(gpsElapsedSec)}</div>
+                  <div className="text-[9.5px] text-slate-400">เวลาวิ่ง</div>
+                </div>
+                <div className="rounded-xl bg-slate-900/60 border border-white/10 p-2.5 text-center">
+                  <Gauge size={14} className="mx-auto text-amber-300 mb-1" />
+                  <div className="text-sm font-black tabular-nums">{currentSpeedKmh.toFixed(1)}</div>
+                  <div className="text-[9.5px] text-slate-400">กม./ชม.</div>
+                </div>
+                <div className="rounded-xl bg-slate-900/60 border border-white/10 p-2.5 text-center">
+                  <Flame size={14} className="mx-auto text-rose-400 mb-1" />
+                  <div className="text-sm font-black tabular-nums">{Math.round(gpsDistanceKm * 62)}</div>
+                  <div className="text-[9.5px] text-slate-400">แคลอรี</div>
+                </div>
+              </div>
+
+              {speedWarning && (
+                <div className="rounded-xl bg-amber-500/20 border border-amber-400/50 px-3 py-2 text-[11px] font-bold text-amber-200 flex items-center gap-2">
+                  <ShieldAlert size={16} className="shrink-0 text-amber-300" />
+                  <span>ความเร็วเกิน {config.maxSpeedKmh} กม./ชม. (คล้ายการขับรถ) ระบบพักการนับระยะชั่วคราวค่ะ</span>
+                </div>
+              )}
+
+              {gpsError && (
+                <div className="rounded-xl bg-rose-500/20 border border-rose-400/40 px-3 py-2 text-[11px] font-bold text-rose-200 flex items-center gap-2">
+                  <AlertTriangle size={15} className="shrink-0" />
+                  <span>{gpsError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                {runStatus === 'idle' ? (
+                  <button
+                    type="button"
+                    disabled={savingGps}
+                    onClick={handleStartGpsRun}
+                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 hover:brightness-105 text-[#07142b] font-black text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                  >
+                    <Play size={18} className="fill-current" /> เริ่มวิ่งเอาหน้าเลย!
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={runStatus === 'running' ? handlePauseGpsRun : handleStartGpsRun}
+                      className="flex-1 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#07142b] font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {runStatus === 'running' ? <Pause size={16} /> : <Play size={16} />}
+                      {runStatus === 'running' ? 'พักชั่วคราว' : 'วิ่งต่อ'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingGps}
+                      onClick={handleFinishGpsRun}
+                      className="flex-1 py-3 rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {savingGps ? <Loader2 size={15} className="animate-spin" /> : <Square size={15} className="fill-current" />}
+                      จบ &amp; บันทึกผล
+                    </button>
+                  </>
+                )}
+              </div>
+              <p className="text-[10px] text-center text-slate-400">
+                แนะนำเปิดหน้าจอไว้ขณะวิ่ง หรือหากใช้นาฬิกาวิ่ง Garmin/Apple Watch สามารถใช้แท็บ &ldquo;ส่งรูปผลวิ่ง&rdquo; ได้เลยค่ะ
+              </p>
+            </div>
+          )}
+
+          {/* TAB 2: UPLOAD PROOF FROM WATCH / APP */}
+          {activeTab === 'upload' && (
+            <form onSubmit={handleSubmitProof} className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+              <div className="text-xs font-black text-emerald-300 flex items-center gap-1.5">
+                <Camera size={15} /> ส่งภาพแคปผลวิ่ง (Garmin / Apple Watch / Strava / Nike Run)
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[10.5px] font-bold text-slate-300 block mb-1">ระยะทางที่วิ่ง (กม.) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.2"
+                    max="100"
+                    required
+                    value={uploadKm}
+                    onChange={(e) => setUploadKm(e.target.value)}
+                    placeholder="เช่น 5.20"
+                    className="w-full bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 text-sm font-black text-white focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10.5px] font-bold text-slate-300 block mb-1">เวลาที่ใช้ (นาที)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="600"
+                    value={uploadMin}
+                    onChange={(e) => setUploadMin(e.target.value)}
+                    placeholder="เช่น 32"
+                    className="w-full bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 text-sm font-black text-white focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10.5px] font-bold text-slate-300 block mb-1">แอป / นาฬิกาที่ใช้บันทึก</label>
+                <select
+                  value={uploadApp}
+                  onChange={(e) => setUploadApp(e.target.value)}
+                  className="w-full bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-emerald-400"
+                >
+                  {APP_SOURCES.map((src) => (
+                    <option key={src} value={src} className="bg-[#07142b]">
+                      {src}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[10.5px] font-bold text-slate-300 block mb-1">แนบรูปผลวิ่ง (เห็นระยะทางและวันที่ชัดเจน) *</label>
+                <label className="block w-full rounded-2xl border-2 border-dashed border-emerald-400/40 bg-emerald-500/5 hover:bg-emerald-500/10 p-4 text-center cursor-pointer transition-colors">
+                  <input type="file" accept="image/*" onChange={handleSelectProofFile} className="hidden" />
+                  {uploadPreview ? (
+                    <img src={uploadPreview} alt="หลักฐานการวิ่ง" className="max-h-44 mx-auto rounded-xl object-contain" />
+                  ) : (
+                    <div className="space-y-1 text-emerald-200">
+                      <Upload size={22} className="mx-auto" />
+                      <div className="text-xs font-bold">แตะเพื่อเลือกรูปแคปหน้าจอผลวิ่ง</div>
+                    </div>
+                  )}
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={uploadingProof}
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:brightness-105 text-[#07142b] font-black text-sm flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
+              >
+                {uploadingProof ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                {uploadingProof ? 'กำลังส่งหลักฐาน...' : 'ส่งผลวิ่งสะสมระยะ'}
+              </button>
+            </form>
+          )}
+
+          {/* TAB 3: LEADERBOARD & MY HISTORY */}
+          {activeTab === 'board' && (
+            <div className="space-y-4">
+              {/* Top Runners Leaderboard */}
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-2.5">
+                <div className="text-xs font-black text-amber-300 flex items-center gap-1.5">
+                  <Trophy size={15} /> อันดับนักวิ่งหน้าใส (Top Runners)
+                </div>
+                {leaderboard.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-4">ยังไม่มีสถิติ — มาเป็นนักวิ่งคนแรกกันเลย! 🏃‍♀️</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {leaderboard.slice(0, 10).map((row, idx) => (
+                      <div
+                        key={row.key}
+                        className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 ${
+                          idx === 0
+                            ? 'bg-amber-400/20 border border-amber-300/40'
+                            : 'bg-slate-900/50 border border-white/5'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-6 text-center text-xs font-black text-amber-300">
+                            {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                          </span>
+                          {row.photo ? (
+                            <img src={row.photo} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full object-cover border border-white/20 shrink-0" />
+                          ) : (
+                            <div className="w-7 h-7 rounded-full bg-emerald-500/30 text-emerald-200 text-xs font-black flex items-center justify-center shrink-0">
+                              {row.name.slice(0, 1)}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-white truncate">{row.name}</div>
+                            <div className="text-[10px] text-slate-400">{row.runs} ครั้ง</div>
+                          </div>
+                        </div>
+                        <span className="text-xs font-black text-emerald-300 shrink-0">
+                          {row.totalKm.toFixed(2)} กม.
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* My Run History */}
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-2">
+                <div className="text-xs font-black text-emerald-300 flex items-center gap-1.5">
+                  <Award size={15} /> ประวัติการวิ่งของคุณ ({mySubmissions.length})
+                </div>
+                {mySubmissions.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-3">ยังไม่มีประวัติการวิ่ง</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {mySubmissions.slice(0, 10).map((s) => (
+                      <div key={s.id} className="rounded-xl bg-slate-900/60 border border-white/5 px-3 py-2 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-black text-white">
+                            {Number(s.distanceKm || 0).toFixed(2)} กม. • <span className="text-slate-300 font-normal">{s.appSource || s.mode}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {s.createdAtIso ? new Date(s.createdAtIso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
+                          </div>
+                        </div>
+                        <span
+                          className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
+                            s.status === 'approved'
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : s.status === 'rejected'
+                              ? 'bg-rose-500/20 text-rose-300'
+                              : 'bg-amber-500/20 text-amber-300'
+                          }`}
+                        >
+                          {s.status === 'approved' ? '✅ อนุมัติแล้ว' : s.status === 'rejected' ? '❌ ไม่อนุมัติ' : '⏳ รอตรวจ'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

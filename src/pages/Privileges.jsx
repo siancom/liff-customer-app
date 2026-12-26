@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, pointsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, pointsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -401,6 +401,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
           <span className="bg-amber-400 text-[#090e2c] text-[11px] font-black px-3 py-2 rounded-xl shrink-0">
             เปิดไพ่ ✨
+          </span>
+        </div>
+      )}
+
+      {/* 🏃‍♀️ แบนเนอร์แคมเปญวิ่งเอาหน้า (Run for Glow) */}
+      {onOpenRunCampaign && (
+        <div
+          onClick={onOpenRunCampaign}
+          className="bg-gradient-to-r from-[#07142b] via-[#0f3d4c] to-[#065f46] border border-emerald-400/40 rounded-[24px] p-4 text-white shadow-lg flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-300 to-teal-500 text-[#07142b] flex items-center justify-center text-xl shadow-sm shrink-0">
+              🏃‍♀️
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
+                <span>แคมเปญวิ่งเอาหน้า (Run for Glow)</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/30">ฟรี</span>
+              </div>
+              <p className="text-[10px] text-emerald-100/90 mt-0.5 truncate">
+                วิ่งจับ GPS สด / ส่งรูปผลวิ่ง สะสม กม. แลกทำหน้าใสฟรี!
+              </p>
+            </div>
+          </div>
+          <span className="bg-emerald-400 text-[#07142b] text-[11px] font-black px-3 py-2 rounded-xl shrink-0">
+            ร่วมวิ่ง 🏃
           </span>
         </div>
       )}

@@ -829,7 +829,7 @@ export default function CustomerApp() {
       return;
     }
 
-    // 1. Native Firestore Variants (โหลดทันที 0ms)
+    // 1. Native Firestore Variants (โหลดทันที 0ms + รองรับการผูกอีก SKU ในคลัง)
     if (Array.isArray(selectedProduct.variants) && selectedProduct.variants.length > 0) {
       const normalized = selectedProduct.variants.map((v, idx) => ({
         id: v.id || `var-${idx}`,
@@ -837,6 +837,8 @@ export default function CustomerApp() {
         price: parseNumber(v.price) || parseNumber(selectedProduct.price) || 0,
         regular_price: parseNumber(v.originalPrice || v.price) || parseNumber(selectedProduct.price) || 0,
         memberPrice: parseNumber(v.memberPrice) || 0,
+        linkedProductId: v.linkedProductId || '',
+        linkedSku: v.linkedSku || '',
         image: v.image ? { src: v.image } : undefined,
       }));
       setSubItems(normalized);
@@ -1055,7 +1057,9 @@ export default function CustomerApp() {
       const attrs = (selectedVariation.attributes || []).map(a => a.option).filter(Boolean).join(', ');
       handleAddToCart({
         ...selectedProduct,
-        id: `${selectedProduct.id}-${selectedVariation.id}`,
+        id: selectedVariation.linkedProductId || `${selectedProduct.id}-${selectedVariation.id}`,
+        sku: selectedVariation.linkedSku || selectedProduct.sku || selectedProduct['รหัส'] || '',
+        'รหัส': selectedVariation.linkedSku || selectedProduct['รหัส'] || '',
         wooVariationId: selectedVariation.id,
         name: attrs ? `${selectedProduct.name} (${attrs})` : selectedProduct.name,
         price: vPrice,

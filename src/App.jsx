@@ -87,6 +87,7 @@ import ChatDrawer from './components/ChatDrawer';
 import ReferralHubCard from './components/ReferralHubCard';
 import TarotReadingModal from './components/modals/TarotReadingModal';
 import RunForGlowModal from './components/modals/RunForGlowModal';
+import IrisRadioPlayer from './components/IrisRadioPlayer';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -473,6 +474,7 @@ export default function CustomerApp() {
   const [showSkinCheck, setShowSkinCheck] = useState(() => getLiffDeepLinkParams().isSkinCheck);
   const [showTarotModal, setShowTarotModal] = useState(false);
   const [showRunCampaignModal, setShowRunCampaignModal] = useState(false);
+  const [showRadioModal, setShowRadioModal] = useState(false);
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4198,6 +4200,7 @@ export default function CustomerApp() {
                 handleRequestVIPUpgrade={() => setIsVipRegistrationOpen(true)}
                 onOpenTarot={() => setShowTarotModal(true)}
                 onOpenRunCampaign={featureFlags.runCampaign !== false ? () => setShowRunCampaignModal(true) : null}
+                onOpenRadio={() => setShowRadioModal(true)}
                 pointsEnabled={featureFlags.points !== false}
              />
           )}
@@ -4217,6 +4220,12 @@ export default function CustomerApp() {
             showToast={showToast}
             onOpenRegister={() => setIsVipRegistrationOpen(true)}
             onGoToBooking={() => setActiveNav('booking')}
+          />
+
+          <IrisRadioPlayer
+            isOpen={showRadioModal}
+            onClose={() => setShowRadioModal(false)}
+            onOpen={() => setShowRadioModal(true)}
           />
 
           {activeNav === 'profile' && (

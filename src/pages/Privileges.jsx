@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, pointsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, pointsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -427,6 +427,32 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
           </div>
           <span className="bg-emerald-400 text-[#07142b] text-[11px] font-black px-3 py-2 rounded-xl shrink-0">
             ร่วมวิ่ง 🏃
+          </span>
+        </div>
+      )}
+
+      {/* 🎧 แบนเนอร์วิทยุออนไลน์ & เพลงสปา IRIS Radio (โทนพาสเทล) */}
+      {onOpenRadio && (
+        <div
+          onClick={onOpenRadio}
+          className="bg-gradient-to-r from-[#fff1f6] via-[#f5efff] to-[#e9fbf6] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 via-purple-500 to-pink-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
+              🎧
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+                <span>วิทยุสด &amp; เพลงสปา IRIS Radio</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">LIVE</span>
+              </div>
+              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+                COOL 93 • 93.5 Top Radio • เพลงวิ่ง • คลื่นทะเลสมุย เล่นต่อเนื่องทุกหน้า
+              </p>
+            </div>
+          </div>
+          <span className="bg-gradient-to-r from-rose-400 to-purple-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
+            ฟังเลย 🎵
           </span>
         </div>
       )}

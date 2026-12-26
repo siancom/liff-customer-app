@@ -1,0 +1,609 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Radio,
+  Play,
+  Pause,
+  X,
+  Volume2,
+  VolumeX,
+  SkipForward,
+  Music,
+  Sparkles,
+  Loader2,
+  Waves,
+  Headphones,
+} from 'lucide-react';
+
+export const IRIS_RADIO_STATIONS = [
+  // Verified Live 200 OK HTTPS Streams
+  {
+    id: 'cool_93',
+    type: 'stream',
+    category: 'thai',
+    name: 'COOLfahrenheit 93',
+    desc: 'เพลงไทยสตริงเพราะๆ ฟังสบายยอดนิยม',
+    badge: 'ฮิตสุด 🔥',
+    emoji: '🎵',
+    url: 'https://coolism-web3rd.cdn.byteark.com/stream/1/',
+    color: 'from-sky-400 to-blue-500',
+  },
+  {
+    id: 'top_935',
+    type: 'stream',
+    category: 'thai',
+    name: '93.5 Top Radio FM',
+    desc: 'เพลงฮิตติดชาร์ต ฟังเพลินตลอดวัน',
+    badge: 'ไทยป๊อป',
+    emoji: '📻',
+    url: 'https://a10.asurahosting.com:8250/radio.mp3',
+    color: 'from-rose-400 to-pink-500',
+  },
+  {
+    id: 'good_fm',
+    type: 'stream',
+    category: 'thai',
+    name: 'Good FM Thailand',
+    desc: 'เพลงเพราะอารมณ์ดี ฟังสบายได้ทุกเวลา',
+    badge: 'ฟังสบาย',
+    emoji: '🌸',
+    url: 'https://a.hostpleng.cloud/8062/live.mp3',
+    color: 'from-emerald-400 to-teal-500',
+  },
+  {
+    id: 'bkk_fm',
+    type: 'stream',
+    category: 'run',
+    name: 'BKK.FM Pop & Beat',
+    desc: 'จังหวะสนุกคึกคัก เหมาะสำหรับวิ่งเอาหน้า 🏃‍♀️',
+    badge: 'สายวิ่ง 🏃',
+    emoji: '⚡',
+    url: 'https://rsas.bkk.fm/radio',
+    color: 'from-amber-400 to-orange-500',
+  },
+  {
+    id: 'radio_red',
+    type: 'stream',
+    category: 'run',
+    name: 'Radio Red Island Hits',
+    desc: 'เพลงสากลฮิตฟีลเกาะทะเลใต้ สนุกสดใส',
+    badge: 'ฟีลเกาะ 🏝️',
+    emoji: '🌴',
+    url: 'https://stream.chiliradio.app/radiored',
+    color: 'from-orange-400 to-rose-500',
+  },
+  {
+    id: 'chili_classics',
+    type: 'stream',
+    category: 'chill',
+    name: 'Chili Classics Thailand',
+    desc: 'เพลงสากลคลาสสิกอบอุ่น ฟังเพลินขณะช้อป',
+    badge: 'สากลชิลล์',
+    emoji: '☕',
+    url: 'https://stream.chiliradio.app/chiliclassics',
+    color: 'from-violet-400 to-purple-500',
+  },
+  {
+    id: 'bcr_lounge',
+    type: 'stream',
+    category: 'chill',
+    name: 'Bangkok Community Lounge',
+    desc: 'อินดี้ & คาเฟ่เลานจ์สุดโมเดิร์น',
+    badge: 'คาเฟ่ ✨',
+    emoji: '🎧',
+    url: 'https://bcr.radiocult.fm/stream',
+    color: 'from-indigo-400 to-violet-500',
+  },
+
+  // Built-in Web Audio Spa & Nature Soundscapes (100% Reliable, Zero Ads)
+  {
+    id: 'spa_ocean',
+    type: 'ambient',
+    ambientKind: 'ocean',
+    category: 'spa',
+    name: 'คลื่นทะเลหาดเฉวง สมุย',
+    desc: 'เสียงคลื่นทะเลนุ่มๆ ผ่อนคลายสไตล์สปาเกาะสมุย',
+    badge: 'สปา 🌊',
+    emoji: '🌊',
+    color: 'from-cyan-400 to-teal-500',
+  },
+  {
+    id: 'spa_aroma',
+    type: 'ambient',
+    ambientKind: 'spa',
+    category: 'spa',
+    name: 'IRIS Spa Aroma 432Hz',
+    desc: 'คลื่นเสียงบำบัดอโรม่านุ่มละมุน ลดความเครียด',
+    badge: 'บำบัด 🌿',
+    emoji: '🪷',
+    color: 'from-fuchsia-400 to-purple-500',
+  },
+  {
+    id: 'spa_rain',
+    type: 'ambient',
+    ambientKind: 'rain',
+    category: 'spa',
+    name: 'ฝนตกเบาๆ ผ่อนคลายก่อนนอน',
+    desc: 'เสียงฝนพรำนุ่มๆ ช่วยพักสายตาและหลับสบาย',
+    badge: 'หลับสบาย 🌙',
+    emoji: '🌧️',
+    color: 'from-slate-400 to-indigo-500',
+  },
+];
+
+function startAmbientSynth(kind, volume = 0.6) {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  const ctx = new AudioCtx();
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  const master = ctx.createGain();
+  master.gain.value = Math.max(0.05, Math.min(1, volume)) * 0.35;
+  master.connect(ctx.destination);
+
+  const nodes = [];
+
+  if (kind === 'ocean' || kind === 'rain') {
+    const bufferSize = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.02 * white) / 1.02;
+      lastOut = data[i];
+      data[i] *= 2.5;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = kind === 'ocean' ? 'lowpass' : 'bandpass';
+    filter.frequency.value = kind === 'ocean' ? 420 : 1200;
+    filter.Q.value = kind === 'ocean' ? 0.7 : 0.6;
+
+    const waveGain = ctx.createGain();
+    waveGain.gain.value = 0.65;
+
+    if (kind === 'ocean') {
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.value = 0.14; // gentle Samui wave cycle (~7s)
+      lfoGain.gain.value = 0.35;
+      lfo.connect(lfoGain);
+      lfoGain.connect(waveGain.gain);
+      lfo.start();
+      nodes.push(lfo);
+    }
+
+    noise.connect(filter);
+    filter.connect(waveGain);
+    waveGain.connect(master);
+    noise.start();
+    nodes.push(noise);
+  } else {
+    // 432Hz gentle harmonic spa drone
+    const freqs = [216, 324, 432, 648];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.value = f;
+      g.gain.value = idx === 0 ? 0.28 : 0.14 / (idx + 1);
+
+      const lfo = ctx.createOscillator();
+      const lfoG = ctx.createGain();
+      lfo.frequency.value = 0.1 + idx * 0.05;
+      lfoG.gain.value = g.gain.value * 0.4;
+      lfo.connect(lfoG);
+      lfoG.connect(g.gain);
+      lfo.start();
+
+      osc.connect(g);
+      g.connect(master);
+      osc.start();
+      nodes.push(osc, lfo);
+    });
+  }
+
+  return {
+    setVolume: (v) => {
+      master.gain.setTargetAtTime(Math.max(0, Math.min(1, v)) * 0.35, ctx.currentTime, 0.08);
+    },
+    stop: () => {
+      nodes.forEach((n) => {
+        try {
+          n.stop();
+        } catch {}
+      });
+      ctx.close().catch(() => {});
+    },
+  };
+}
+
+export default function IrisRadioPlayer({ isOpen, onClose, onOpen }) {
+  const [selectedCategory, setSelectedCategory] = useState('all'); // all | thai | run | chill | spa
+  const [activeStation, setActiveStation] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isBuffering, setIsBuffering] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(0.8);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const audioRef = useRef(null);
+  const synthRef = useRef(null);
+
+  const stopAllAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.removeAttribute('src');
+      audioRef.current.load();
+    }
+    if (synthRef.current) {
+      synthRef.current.stop();
+      synthRef.current = null;
+    }
+    setIsPlaying(false);
+    setIsBuffering(false);
+  };
+
+  useEffect(() => {
+    return () => stopAllAudio();
+  }, []);
+
+  useEffect(() => {
+    const effectiveVol = muted ? 0 : volume;
+    if (audioRef.current) audioRef.current.volume = effectiveVol;
+    if (synthRef.current) synthRef.current.setVolume(effectiveVol);
+  }, [volume, muted]);
+
+  const playStation = async (station) => {
+    if (!station) return;
+    setErrorMsg('');
+    stopAllAudio();
+    setActiveStation(station);
+
+    if (station.type === 'ambient') {
+      try {
+        const synth = startAmbientSynth(station.ambientKind, muted ? 0 : volume);
+        synthRef.current = synth;
+        setIsPlaying(true);
+      } catch {
+        setErrorMsg('อุปกรณ์ไม่รองรับเสียงสังเคราะห์');
+      }
+      return;
+    }
+
+    const audio = audioRef.current;
+    if (!audio) return;
+    setIsBuffering(true);
+    try {
+      audio.src = station.url;
+      audio.volume = muted ? 0 : volume;
+      await audio.play();
+      setIsPlaying(true);
+      setIsBuffering(false);
+    } catch (err) {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      setErrorMsg('เชื่อมต่อสถานีนี้ไม่สำเร็จ ลองเปลี่ยนช่องอื่นดูนะคะ 📻');
+    }
+  };
+
+  const handleTogglePlay = async () => {
+    if (!activeStation) {
+      playStation(IRIS_RADIO_STATIONS[0]);
+      return;
+    }
+    if (isPlaying) {
+      if (activeStation.type === 'ambient') {
+        if (synthRef.current) {
+          synthRef.current.stop();
+          synthRef.current = null;
+        }
+        setIsPlaying(false);
+      } else if (audioRef.current) {
+        audioRef.current.pause();
+        setIsPlaying(false);
+      }
+    } else {
+      playStation(activeStation);
+    }
+  };
+
+  const handleNextStation = () => {
+    if (!activeStation) {
+      playStation(IRIS_RADIO_STATIONS[0]);
+      return;
+    }
+    const idx = IRIS_RADIO_STATIONS.findIndex((s) => s.id === activeStation.id);
+    const next = IRIS_RADIO_STATIONS[(idx + 1) % IRIS_RADIO_STATIONS.length];
+    playStation(next);
+  };
+
+  const handleCloseCompletely = () => {
+    stopAllAudio();
+    setActiveStation(null);
+  };
+
+  const filteredStations = IRIS_RADIO_STATIONS.filter(
+    (s) => selectedCategory === 'all' || s.category === selectedCategory
+  );
+
+  return (
+    <>
+      {/* Persistent HTML5 Audio Element (survives across tabs!) */}
+      <audio
+        ref={audioRef}
+        playsInline
+        onPlaying={() => {
+          setIsBuffering(false);
+          setIsPlaying(true);
+        }}
+        onWaiting={() => setIsBuffering(true)}
+        onError={() => {
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setErrorMsg('สัญญาณสถานีขัดข้องชั่วคราว ลองแตะเปลี่ยนช่องถัดไปนะคะ');
+        }}
+        className="hidden"
+      />
+
+      {/* Persistent Floating Mini Player (visible whenever a station is active & modal is closed) */}
+      {activeStation && !isOpen && (
+        <div className="fixed bottom-[82px] left-1/2 -translate-x-1/2 z-[85] w-[calc(100%-24px)] max-w-md animate-in slide-in-from-bottom-4">
+          <div className="rounded-2xl bg-white/95 backdrop-blur-md border border-purple-200 shadow-xl shadow-purple-200/50 px-3 py-2 flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpen}
+              className={`w-9 h-9 rounded-xl bg-gradient-to-br ${activeStation.color} text-white flex items-center justify-center text-base shrink-0 shadow-xs cursor-pointer`}
+            >
+              {activeStation.emoji}
+            </button>
+            <button type="button" onClick={onOpen} className="flex-1 min-w-0 text-left cursor-pointer">
+              <div className="text-xs font-black text-slate-900 truncate flex items-center gap-1.5">
+                {isPlaying && (
+                  <span className="inline-flex items-end gap-[2px] h-3 shrink-0">
+                    <span className="w-[2.5px] h-2 bg-rose-500 rounded-full animate-bounce" />
+                    <span className="w-[2.5px] h-3 bg-purple-500 rounded-full animate-pulse" />
+                    <span className="w-[2.5px] h-1.5 bg-teal-500 rounded-full animate-bounce" />
+                  </span>
+                )}
+                <span className="truncate">{activeStation.name}</span>
+              </div>
+              <div className="text-[10px] text-slate-500 truncate">
+                {isBuffering ? 'กำลังเชื่อมต่อสัญญาณ...' : isPlaying ? 'กำลังเล่น • แตะเพื่อเปลี่ยนช่อง' : 'หยุดชั่วคราว'}
+              </div>
+            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleTogglePlay}
+                className="w-8 h-8 rounded-full bg-gradient-to-r from-rose-400 to-purple-500 text-white flex items-center justify-center shadow-xs cursor-pointer"
+                aria-label={isPlaying ? 'หยุด' : 'เล่น'}
+              >
+                {isBuffering ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : isPlaying ? (
+                  <Pause size={14} className="fill-current" />
+                ) : (
+                  <Play size={14} className="fill-current ml-0.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleNextStation}
+                className="w-8 h-8 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-700 flex items-center justify-center cursor-pointer"
+                title="ช่องถัดไป"
+              >
+                <SkipForward size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={handleCloseCompletely}
+                className="w-7 h-7 rounded-full hover:bg-slate-100 text-slate-400 flex items-center justify-center cursor-pointer"
+                title="ปิดวิทยุ"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full Modern Pastel Radio & Spa Music Modal */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-[125] bg-slate-900/45 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
+          onClick={onClose}
+        >
+          <div
+            className="w-full sm:max-w-lg max-h-[92vh] bg-gradient-to-b from-[#fff9fc] via-[#f6f3ff] to-[#eefaf7] text-slate-800 rounded-t-[32px] sm:rounded-[32px] border border-purple-200/80 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-purple-100 bg-white/85 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-400 via-purple-500 to-pink-500 text-white flex items-center justify-center shadow-md shadow-purple-200">
+                  <Headphones size={20} />
+                </div>
+                <div>
+                  <h2 className="text-base font-black text-slate-900 leading-tight flex items-center gap-1.5">
+                    IRIS Radio &amp; Spa Music
+                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">
+                      LIVE 24H
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    ฟังวิทยุสด &amp; เพลงสปาคลอไประหว่างวิ่งหรือช้อปปิ้งได้เลย
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-9 h-9 rounded-full bg-purple-50 hover:bg-purple-100 flex items-center justify-center text-slate-600 cursor-pointer"
+                title="พับเก็บเป็นแถบเล็ก (เพลงเล่นต่อ)"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Now Playing Card */}
+            <div className="px-4 pt-3.5 shrink-0">
+              <div className="rounded-3xl bg-white border border-purple-100 p-4 shadow-sm space-y-3">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${
+                      activeStation?.color || 'from-purple-400 to-pink-400'
+                    } text-white flex items-center justify-center text-2xl shadow-md shrink-0 ${
+                      isPlaying ? 'animate-pulse' : ''
+                    }`}
+                  >
+                    {activeStation?.emoji || '🎧'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-black text-purple-600 flex items-center gap-1">
+                      <Radio size={12} />
+                      {isBuffering ? 'กำลังเชื่อมต่อ...' : isPlaying ? 'กำลังออกอากาศสด' : 'เลือกช่องที่ต้องการฟัง'}
+                    </div>
+                    <div className="text-sm font-black text-slate-900 truncate">
+                      {activeStation?.name || 'แตะเลือกสถานีด้านล่าง'}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {activeStation?.desc || 'เปิดเพลงคลอแล้วพับจอไปวิ่งหรือช้อปต่อได้ทันที'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleTogglePlay}
+                    className="w-12 h-12 rounded-2xl bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 text-white flex items-center justify-center shadow-md shadow-pink-200 shrink-0 cursor-pointer active:scale-95 transition-transform"
+                  >
+                    {isBuffering ? (
+                      <Loader2 size={20} className="animate-spin" />
+                    ) : isPlaying ? (
+                      <Pause size={20} className="fill-current" />
+                    ) : (
+                      <Play size={20} className="fill-current ml-0.5" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Volume Control */}
+                <div className="flex items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="text-slate-500 hover:text-purple-700 cursor-pointer"
+                  >
+                    {muted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                  </button>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={muted ? 0 : volume}
+                    onChange={(e) => {
+                      setMuted(false);
+                      setVolume(Number(e.target.value));
+                    }}
+                    className="flex-1 accent-purple-500 h-1.5 bg-purple-100 rounded-lg cursor-pointer"
+                  />
+                  {activeStation && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="text-[10.5px] font-black text-purple-600 bg-purple-50 hover:bg-purple-100 px-2.5 py-1 rounded-full cursor-pointer"
+                    >
+                      พับฟังต่อ ↘
+                    </button>
+                  )}
+                </div>
+
+                {errorMsg && (
+                  <div className="text-[11px] font-bold text-rose-600 bg-rose-50 rounded-xl px-3 py-1.5">
+                    {errorMsg}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Category Tabs */}
+            <div className="px-4 pt-3 pb-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+              {[
+                { id: 'all', label: 'ทั้งหมด (10)' },
+                { id: 'thai', label: '🇹🇭 วิทยุไทย' },
+                { id: 'run', label: '🏃 สายวิ่ง' },
+                { id: 'chill', label: '☕ ชิลล์/คาเฟ่' },
+                { id: 'spa', label: '🌿 สปา/คลื่นทะเล' },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-black whitespace-nowrap cursor-pointer transition-all ${
+                    selectedCategory === cat.id
+                      ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-xs'
+                      : 'bg-white border border-purple-100 text-slate-600 hover:bg-purple-50'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Station List */}
+            <div className="flex-1 overflow-y-auto px-4 py-2.5 space-y-2 pb-6">
+              {filteredStations.map((st) => {
+                const isCurrent = activeStation?.id === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => playStation(st)}
+                    className={`w-full text-left rounded-2xl p-3 border transition-all flex items-center gap-3 cursor-pointer ${
+                      isCurrent
+                        ? 'bg-purple-50 border-purple-300 shadow-sm'
+                        : 'bg-white/95 hover:bg-white border-purple-100/80'
+                    }`}
+                  >
+                    <div
+                      className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${st.color} text-white flex items-center justify-center text-lg shrink-0 shadow-xs`}
+                    >
+                      {st.emoji}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                        <span className="truncate">{st.name}</span>
+                        <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-purple-100/80 text-purple-700 shrink-0">
+                          {st.badge}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">{st.desc}</div>
+                    </div>
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                        isCurrent && isPlaying
+                          ? 'bg-rose-500 text-white'
+                          : 'bg-purple-50 text-purple-600'
+                      }`}
+                    >
+                      {isCurrent && isBuffering ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : isCurrent && isPlaying ? (
+                        <Waves size={14} className="animate-pulse" />
+                      ) : (
+                        <Play size={14} className="fill-current ml-0.5" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

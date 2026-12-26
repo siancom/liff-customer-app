@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Sparkles, RefreshCw, Share2, Check, Lock, Gift, Briefcase, Coins, Heart, Sun, Wand2, ChevronRight, RotateCcw, RotateCw } from 'lucide-react';
 import { TAROT_DECK } from '../../data/tarotDeck';
+import ThaiLotteryChecker from './ThaiLotteryChecker';
 
 const QUICK_QUESTIONS = [
   'ช่วงนี้การเงินและโชคลาภจะเป็นอย่างไร?',
@@ -79,6 +80,10 @@ export default function TarotReadingModal({
   };
 
   const handleSelectMode = (nextMode) => {
+    if (nextMode === 'lottery') {
+      setMode('lottery');
+      return;
+    }
     if (isGuest && nextMode === 'three') {
       showToast?.('สมัครสมาชิกฟรีเพื่อปลดล็อกเปิดไพ่เจาะลึก 3 ใบ + รับคูปองส่วนลดทันที! 🎁', 'info');
       return;
@@ -215,7 +220,9 @@ export default function TarotReadingModal({
                 </span>
               </h2>
               <p className="text-[11px] text-indigo-200/80">
-                ตั้งจิตอธิษฐานแล้วเลือกไพ่ที่ดึงดูดใจคุณมากที่สุด
+                {mode === 'lottery'
+                  ? 'ตรวจผลสลากกินแบ่งรัฐบาลอ้างอิงจากสำนักงานสลากฯ (glo.or.th)'
+                  : 'ตั้งจิตอธิษฐานแล้วเลือกไพ่ที่ดึงดูดใจคุณมากที่สุด'}
               </p>
             </div>
           </div>
@@ -230,35 +237,54 @@ export default function TarotReadingModal({
 
         {/* Mode Switcher */}
         <div className="px-5 pt-3.5 pb-2 shrink-0">
-          <div className="grid grid-cols-2 gap-2 bg-white/5 p-1 rounded-2xl border border-white/10">
+          <div className="grid grid-cols-3 gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
             <button
               type="button"
               onClick={() => handleSelectMode('daily')}
-              className={`py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
                 mode === 'daily'
                   ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090e2c] shadow-md'
                   : 'text-indigo-200 hover:text-white'
               }`}
             >
-              🔮 ไพ่ประจำวัน (1 ใบ)
+              🔮 ไพ่ 1 ใบ
             </button>
             <button
               type="button"
               onClick={() => handleSelectMode('three')}
-              className={`py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
+              className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
                 mode === 'three'
                   ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090e2c] shadow-md'
                   : 'text-indigo-200 hover:text-white'
               }`}
             >
-              {isGuest && <Lock size={12} />}
-              <span>✨ ถามเจาะลึก (3 ใบ)</span>
+              {isGuest && <Lock size={11} />}
+              <span>✨ ไพ่ 3 ใบ</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectMode('lottery')}
+              className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                mode === 'lottery'
+                  ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090e2c] shadow-md'
+                  : 'text-indigo-200 hover:text-white'
+              }`}
+            >
+              🎫 ตรวจสลากฯ
             </button>
           </div>
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 py-3 space-y-4">
+          {mode === 'lottery' ? (
+            <ThaiLotteryChecker
+              onSwitchToTarot={() => handleSelectMode('daily')}
+              onNavigateShop={onNavigateShop}
+              onClose={onClose}
+            />
+          ) : (
+            <>
           {/* PHASE 1: PICK CARDS */}
           {phase === 'pick' && (
             <>
@@ -620,6 +646,8 @@ export default function TarotReadingModal({
                 )}
               </div>
             </div>
+          )}
+            </>
           )}
         </div>
       </div>

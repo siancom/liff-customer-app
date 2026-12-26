@@ -391,11 +391,11 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
             </div>
             <div className="min-w-0">
               <div className="text-xs font-black text-amber-200 flex items-center gap-1.5">
-                <span>ไพ่ยิปซีเสริมออร่า IRIS AI</span>
+                <span>ไพ่ยิปซี AI &amp; ตรวจสลากฯ</span>
                 <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/30">ฟรี</span>
               </div>
               <p className="text-[10px] text-indigo-200/90 mt-0.5 truncate">
-                เปิดไพ่ประจำวัน 1 ใบ / ถามเจาะลึก 3 ใบ + แชร์ชวนเพื่อน
+                เปิดไพ่ 1–3 ใบ • ตรวจผลสลากกินแบ่งรัฐบาลล่าสุด
               </p>
             </div>
           </div>

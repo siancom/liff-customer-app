@@ -4343,7 +4343,9 @@ export default function CustomerApp() {
               })()}
 
               {/* 🎁 ชวนเพื่อนรับรางวัล 2 ต่อ + โบนัสขั้นบันได */}
-              <ReferralHubCard customerData={customerData} showToast={showToast} />
+              {featureFlags.referral !== false && (
+                <ReferralHubCard customerData={customerData} showToast={showToast} />
+              )}
 
               {/* 🌟 ซื้ออีกครั้ง — แสดงเฉพาะหน้าบัญชีหน้านี้หน้าเดียว (กรองราคา 0 และรายการเสริมออก) 🌟 */}
               {buyAgainItems.filter(p => Number(p.price) > 0).length > 0 && (

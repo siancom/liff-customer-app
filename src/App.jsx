@@ -31,6 +31,7 @@ import Privileges from './pages/Privileges';
 import BookingModal from './components/modals/BookingModal';
 import ShopLocationModal from './components/modals/ShopLocationModal';
 import WriteReviewModal from './components/modals/WriteReviewModal';
+import FirstRunPermissionsModal from './components/modals/FirstRunPermissionsModal';
 import CartCheckoutModal from './components/modals/CartCheckoutModal';
 import OrderSuccessModal from './components/modals/OrderSuccessModal';
 import MyInstallmentsModal from './components/modals/MyInstallmentsModal';
@@ -631,6 +632,7 @@ export default function CustomerApp() {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(() => getLiffDeepLinkParams().isBooking);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [isWriteReviewModalOpen, setIsWriteReviewModalOpen] = useState(false);
+  const [isFirstRunPermsOpen, setIsFirstRunPermsOpen] = useState(false);
   const [bookingStep, setBookingStep] = useState(1);
   const [bookingCourse, setBookingCourse] = useState(null);
   const [bookingForm, setBookingForm] = useState(() => {
@@ -2267,6 +2269,21 @@ export default function CustomerApp() {
     }
   };
 
+  // 🛡️ แสดงหน้าต้อนรับขอสิทธิ์ (แจ้งเตือน + พิกัด + กล้อง) เพียงครั้งเดียวเมื่อเปิดแอพครั้งแรก (ไม่เด้งซ้อนหน้าต่างอื่น)
+  useEffect(() => {
+    if (appState !== 'dashboard') return;
+    if (showWebPhoneModal || isVipRegistrationOpen || isBookingModalOpen || isLocationModalOpen || isWriteReviewModalOpen) return;
+    try {
+      if (localStorage.getItem('iris_first_run_perms_v1') === '1') return;
+    } catch {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setIsFirstRunPermsOpen(true);
+    }, 1100);
+    return () => clearTimeout(timer);
+  }, [appState, showWebPhoneModal, isVipRegistrationOpen, isBookingModalOpen, isLocationModalOpen, isWriteReviewModalOpen]);
+
   // 🔔 เด้งป๊อปอัปแจ้งสิทธิประโยชน์ & เชิญยืนยันเบอร์โทรเฉพาะลูกค้าที่ลงทะเบียน/ล็อกอินแล้ว (เช่น Google/Apple) แต่ยังไม่ได้ยืนยันเบอร์ OTP
   useEffect(() => {
     if (appState !== 'dashboard' || !customerData) return;
@@ -3134,6 +3151,14 @@ export default function CustomerApp() {
           onClose={() => setIsWriteReviewModalOpen(false)}
           customerData={customerData}
           getAppCollection={getAppCollection}
+          showToast={showToast}
+        />
+
+        <FirstRunPermissionsModal
+          isOpen={isFirstRunPermsOpen}
+          onClose={() => setIsFirstRunPermsOpen(false)}
+          onEnablePush={enablePushNotifications}
+          pushPermission={pushStatus}
           showToast={showToast}
         />
 
@@ -6285,6 +6310,14 @@ export default function CustomerApp() {
           onClose={() => setIsWriteReviewModalOpen(false)}
           customerData={customerData}
           getAppCollection={getAppCollection}
+          showToast={showToast}
+        />
+
+        <FirstRunPermissionsModal
+          isOpen={isFirstRunPermsOpen}
+          onClose={() => setIsFirstRunPermsOpen(false)}
+          onEnablePush={enablePushNotifications}
+          pushPermission={pushStatus}
           showToast={showToast}
         />
 

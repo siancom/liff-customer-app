@@ -12,10 +12,20 @@ import {
   AlertTriangle,
   Sparkles,
   Loader2,
+  Plane,
+  Car,
+  Zap,
+  Store,
+  Sunrise,
+  Sunset,
+  Building2,
 } from 'lucide-react';
 
 const MARINE_API_URL =
   'https://marine-api.open-meteo.com/v1/marine?latitude=9.5357&longitude=100.0417&hourly=wave_height,wave_period,sea_level_height_msl&current=wave_height,wave_period,sea_level_height_msl&timezone=Asia%2FBangkok&forecast_days=2';
+
+const SUN_API_URL =
+  'https://api.open-meteo.com/v1/forecast?latitude=9.5357&longitude=100.0417&daily=sunrise,sunset&timezone=Asia%2FBangkok&forecast_days=2';
 
 const FERRY_OPERATORS = [
   {
@@ -59,34 +69,155 @@ const FERRY_OPERATORS = [
   },
 ];
 
+const TRAFFIC_ZONES = [
+  { label: 'หาดเฉวง / เซ็นทรัล', url: 'https://www.google.com/maps/@9.5326,100.0604,15z/data=!5m1!1e1' },
+  { label: 'บ่อผุด / ฟิชเชอร์แมน', url: 'https://www.google.com/maps/@9.5588,100.0322,15z/data=!5m1!1e1' },
+  { label: 'หาดละไม', url: 'https://www.google.com/maps/@9.4648,100.0434,15z/data=!5m1!1e1' },
+  { label: 'ตลาดแม่น้ำ', url: 'https://www.google.com/maps/@9.5724,99.9927,15z/data=!5m1!1e1' },
+  { label: 'ท่าเรือหน้าทอน', url: 'https://www.google.com/maps/@9.5359,99.9351,15z/data=!5m1!1e1' },
+  { label: 'ท่าเรือลิปะน้อย', url: 'https://www.google.com/maps/@9.4832,99.9315,15z/data=!5m1!1e1' },
+];
+
+// days: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+const WALKING_STREETS = [
+  {
+    id: 'bophut',
+    name: 'ถนนคนเดินบ่อผุด (Fisherman’s Village)',
+    days: [1, 3, 5],
+    dayLabel: 'จันทร์ • พุธ • ศุกร์ (ศุกร์ใหญ่สุด)',
+    time: '17:00 – 22:30 น.',
+    desc: 'ของกิน เสื้อผ้า บาร์ริมทะเล บรรยากาศดีมาก',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Fishermans+Village+Bophut+Koh+Samui',
+  },
+  {
+    id: 'maenam',
+    name: 'ถนนคนเดินแม่น้ำ (Maenam Walking Street)',
+    days: [4],
+    dayLabel: 'ทุกวันพฤหัสบดี',
+    time: '17:00 – 22:00 น.',
+    desc: 'สตรีทฟู้ดราคาคนท้องถิ่น เดินชิลไม่แออัด',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Maenam+Walking+Street+Koh+Samui',
+  },
+  {
+    id: 'nathon',
+    name: 'ถนนคนเดินหน้าทอน (Nathon Night Market)',
+    days: [6],
+    dayLabel: 'ทุกวันเสาร์',
+    time: '17:00 – 22:00 น.',
+    desc: 'อาหารพื้นบ้าน ของกินริมทะเล ดูพระอาทิตย์ตก',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Nathon+Night+Food+Market+Koh+Samui',
+  },
+  {
+    id: 'lamai',
+    name: 'ถนนคนเดินละไม (Lamai Walking Street)',
+    days: [0],
+    dayLabel: 'ทุกวันอาทิตย์',
+    time: '17:00 – 22:30 น.',
+    desc: 'ตลาดใหญ่ฝั่งละไม อาหารทะเล เสื้อผ้า ของฝาก',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Lamai+Sunday+Night+Market+Koh+Samui',
+  },
+  {
+    id: 'chaweng',
+    name: 'ตลาดกลางคืนเฉวง & เซ็นทรัลสมุย',
+    days: [0, 1, 2, 3, 4, 5, 6],
+    dayLabel: 'เปิดทุกวัน',
+    time: '17:00 – 23:00 น.',
+    desc: 'ฟู้ดคอร์ทกลางแจ้ง ใกล้ศูนย์ความงามไอริส สมุย',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Chaweng+Night+Market+Koh+Samui',
+  },
+];
+
+const EV_AND_GAS_STATIONS = [
+  {
+    name: 'เซ็นทรัลสมุย (Central Samui EV)',
+    type: 'ev',
+    zone: 'เฉวง',
+    desc: 'จุดชาร์จ EV หลายหัวชาร์จ + ที่จอดรถในร่ม',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Central+Samui+EV+Charging',
+  },
+  {
+    name: 'ปตท. เฉวง (EV Station PluZ + น้ำมัน)',
+    type: 'both',
+    zone: 'เฉวง',
+    desc: 'Fast Charge DC + ปั๊มน้ำมัน 24 ชม. & 7-Eleven',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=PTT+Station+Chaweng+Koh+Samui',
+  },
+  {
+    name: 'ปตท. บ่อผุด (EV Station PluZ + น้ำมัน)',
+    type: 'both',
+    zone: 'บ่อผุด',
+    desc: 'Fast Charge + ปั๊มน้ำมัน 24 ชม. ถนนรอบเกาะ',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=PTT+Station+Bophut+Koh+Samui',
+  },
+  {
+    name: 'โลตัส เกาะสมุย (บ่อผุด EV Charger)',
+    type: 'ev',
+    zone: 'บ่อผุด',
+    desc: 'จุดชาร์จ EV ลานจอดรถโลตัสสมุย',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Lotus+Koh+Samui+EV+Charging',
+  },
+  {
+    name: 'ปตท. ละไม (EV Station PluZ + น้ำมัน)',
+    type: 'both',
+    zone: 'ละไม',
+    desc: 'Fast Charge + ปั๊มน้ำมัน 24 ชม. โซนหาดละไม',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=PTT+Station+Lamai+Koh+Samui',
+  },
+  {
+    name: 'ปตท. แม่น้ำ (EV Station PluZ + น้ำมัน)',
+    type: 'both',
+    zone: 'แม่น้ำ',
+    desc: 'ชาร์จไว + ปั๊มน้ำมัน 24 ชม. โซนแม่น้ำ',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=PTT+Station+Maenam+Koh+Samui',
+  },
+  {
+    name: 'ปตท. หน้าทอน / PEA VOLTA สมุย',
+    type: 'both',
+    zone: 'หน้าทอน',
+    desc: 'ใกล้ท่าเรือซีทราน สะดวกเติมไฟก่อนขึ้นเรือ',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=PEA+VOLTA+Koh+Samui',
+  },
+];
+
 const EMERGENCY_CONTACTS = [
+  { name: 'เหตุด่วนเหตุร้าย (ตำรวจ)', phone: '191', sub: 'แจ้งเหตุ 24 ชม.', icon: '🚓', urgent: true },
+  { name: 'เจ็บป่วยฉุกเฉิน / รถพยาบาล', phone: '1669', sub: 'กู้ชีพฉุกเฉิน 24 ชม.', icon: '🚑', urgent: true },
+  { name: 'ตำรวจท่องเที่ยวเกาะสมุย', phone: '1155', sub: 'ช่วยเหลือ 24 ชม.', icon: '👮', urgent: false },
+  { name: 'การไฟฟ้าส่วนภูมิภาค (PEA)', phone: '1129', sub: 'แจ้งไฟดับ 24 ชม.', icon: '⚡', urgent: false },
+];
+
+const LOCAL_AGENCIES = [
   {
-    name: 'เหตุด่วนเหตุร้าย (ตำรวจ)',
-    phone: '191',
-    sub: 'แจ้งเหตุ 24 ชม.',
-    icon: '🚓',
-    urgent: true,
+    name: 'กู้ภัยกุศลสงเคราะห์เกาะสมุย',
+    phone: '077421444',
+    phoneDisplay: '077-421-444',
+    sub: 'ช่วยเหลืออุบัติเหตุ/จับสัตว์มีพิษ 24 ชม.',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Samui+Rescue+Foundation',
+    icon: '🚨',
   },
   {
-    name: 'เจ็บป่วยฉุกเฉิน / รถพยาบาล',
-    phone: '1669',
-    sub: 'กู้ชีพฉุกเฉิน 24 ชม.',
-    icon: '🚑',
-    urgent: true,
+    name: 'การประปาส่วนภูมิภาคสมุย (PWA)',
+    phone: '1662',
+    phoneDisplay: '1662 / 077-420-027',
+    sub: 'แจ้งน้ำไม่ไหล / ท่อแตกบนเกาะสมุย',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Provincial+Waterworks+Authority+Koh+Samui',
+    icon: '💧',
   },
   {
-    name: 'ตำรวจท่องเที่ยวเกาะสมุย',
-    phone: '1155',
-    sub: 'ช่วยเหลือคนไทย & ต่างชาติ 24 ชม.',
-    icon: '👮',
-    urgent: false,
+    name: 'เทศบาลนครเกาะสมุย',
+    phone: '077421421',
+    phoneDisplay: '077-421-421',
+    sub: 'แจ้งเหตุน้ำท่วมขัง / ดับเพลิง / งานเทศบาล',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Koh+Samui+Municipality',
+    icon: '🏛️',
   },
   {
-    name: 'การไฟฟ้าส่วนภูมิภาคสมุย (PEA)',
-    phone: '1129',
-    sub: 'แจ้งไฟดับ / เหตุขัดข้อง 24 ชม.',
-    icon: '⚡',
-    urgent: false,
+    name: 'ตม.เกาะสมุย (Samui Immigration)',
+    phone: '077423440',
+    phoneDisplay: '077-423-440',
+    sub: 'ต่อวีซ่า / รายงานตัว 90 วัน (หน้าทอน)',
+    mapUrl: 'https://www.google.com/maps/search/?api=1&query=Samui+Immigration+Office',
+    icon: '🛂',
   },
 ];
 
@@ -138,11 +269,7 @@ function getNextDeparture(times) {
       };
     }
   }
-  return {
-    time: times[0],
-    tomorrow: true,
-    countdown: 'พรุ่งนี้รอบแรก',
-  };
+  return { time: times[0], tomorrow: true, countdown: 'พรุ่งนี้รอบแรก' };
 }
 
 function getWaveBadge(waveHeight) {
@@ -156,22 +283,37 @@ function getWaveBadge(waveHeight) {
   return { label: 'คลื่นลมค่อนข้างแรง ควรเช็กรอบเรือ', cls: 'bg-amber-100 text-amber-800' };
 }
 
+function formatClock(isoStr) {
+  if (!isoStr || typeof isoStr !== 'string') return '-';
+  const idx = isoStr.indexOf('T');
+  return idx >= 0 ? isoStr.slice(idx + 1, idx + 6) : isoStr;
+}
+
 export default function SamuiQuickHubModal({ isOpen, onClose }) {
-  const [activeTab, setActiveTab] = useState('ferry'); // 'ferry' | 'tide' | 'emergency'
-  const [direction, setDirection] = useState('fromSamui'); // 'fromSamui' | 'toSamui'
+  const [activeTab, setActiveTab] = useState('travel'); // 'travel' | 'tide' | 'lifestyle' | 'emergency'
+  const [direction, setDirection] = useState('fromSamui');
+  const [stationFilter, setStationFilter] = useState('all'); // 'all' | 'ev' | 'gas'
   const [marineData, setMarineData] = useState(null);
+  const [sunData, setSunData] = useState(null);
   const [loadingMarine, setLoadingMarine] = useState(false);
   const [marineError, setMarineError] = useState('');
 
-  const fetchMarine = async () => {
+  const fetchMarineAndSun = async () => {
     setLoadingMarine(true);
     setMarineError('');
     try {
-      const res = await fetch(MARINE_API_URL);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      setMarineData(json);
-    } catch (err) {
+      const [marineRes, sunRes] = await Promise.all([
+        fetch(MARINE_API_URL),
+        fetch(SUN_API_URL).catch(() => null),
+      ]);
+      if (!marineRes.ok) throw new Error(`HTTP ${marineRes.status}`);
+      const marineJson = await marineRes.json();
+      setMarineData(marineJson);
+      if (sunRes && sunRes.ok) {
+        const sunJson = await sunRes.json();
+        setSunData(sunJson);
+      }
+    } catch {
       setMarineError('ไม่สามารถดึงข้อมูลคลื่นและระดับน้ำทะเลได้ในขณะนี้');
     } finally {
       setLoadingMarine(false);
@@ -180,9 +322,26 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
 
   useEffect(() => {
     if (isOpen && !marineData && !loadingMarine) {
-      fetchMarine();
+      fetchMarineAndSun();
     }
   }, [isOpen]);
+
+  const todayDow = new Date().getDay();
+  const thaiDayNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
+  const sortedMarkets = useMemo(() => {
+    return [...WALKING_STREETS].sort((a, b) => {
+      const aToday = a.days.includes(todayDow) ? 1 : 0;
+      const bToday = b.days.includes(todayDow) ? 1 : 0;
+      return bToday - aToday;
+    });
+  }, [todayDow]);
+
+  const filteredStations = useMemo(() => {
+    if (stationFilter === 'ev') return EV_AND_GAS_STATIONS.filter((s) => s.type === 'ev' || s.type === 'both');
+    if (stationFilter === 'gas') return EV_AND_GAS_STATIONS.filter((s) => s.type === 'both');
+    return EV_AND_GAS_STATIONS;
+  }, [stationFilter]);
 
   const todayTideSummary = useMemo(() => {
     if (!marineData?.hourly?.time || !marineData?.hourly?.sea_level_height_msl) return null;
@@ -220,6 +379,8 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
   const currentPeriod = marineData?.current?.wave_period;
   const currentSeaLevel = marineData?.current?.sea_level_height_msl;
   const waveBadge = getWaveBadge(currentWave);
+  const sunriseToday = formatClock(sunData?.daily?.sunrise?.[0]);
+  const sunsetToday = formatClock(sunData?.daily?.sunset?.[0]);
 
   return (
     <div
@@ -247,54 +408,61 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
           </div>
           <h2 className="text-xl font-black tracking-tight">คู่มือคนสมุย (Samui Hub)</h2>
           <p className="text-xs text-white/90 mt-1">
-            เช็กรอบเรือเฟอร์รี่ • น้ำขึ้น-น้ำลง &amp; คลื่นทะเล • เบอร์ฉุกเฉินบนเกาะ
+            เรือ • เที่ยวบิน • รถติด • น้ำขึ้น-ลง • ตลาดคืนนี้ • จุดชาร์จ EV • ฉุกเฉิน
           </p>
 
-          {/* Tabs */}
-          <div className="grid grid-cols-3 gap-1.5 mt-3.5 bg-white/20 backdrop-blur-md p-1 rounded-2xl">
+          {/* 4 Tabs */}
+          <div className="grid grid-cols-4 gap-1 mt-3.5 bg-white/20 backdrop-blur-md p-1 rounded-2xl">
             <button
               type="button"
-              onClick={() => setActiveTab('ferry')}
-              className={`py-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 ${
-                activeTab === 'ferry' ? 'bg-white text-sky-700 shadow-xs' : 'text-white/90 hover:bg-white/10'
+              onClick={() => setActiveTab('travel')}
+              className={`py-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 ${
+                activeTab === 'travel' ? 'bg-white text-sky-700 shadow-xs' : 'text-white/90 hover:bg-white/10'
               }`}
             >
-              <Ship size={13} /> รอบเรือ
+              <Ship size={12} /> เดินทาง
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('tide')}
-              className={`py-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 ${
+              className={`py-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 ${
                 activeTab === 'tide' ? 'bg-white text-teal-700 shadow-xs' : 'text-white/90 hover:bg-white/10'
               }`}
             >
-              <Waves size={13} /> น้ำขึ้น-ลง
+              <Waves size={12} /> ทะเล
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('lifestyle')}
+              className={`py-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 ${
+                activeTab === 'lifestyle' ? 'bg-white text-amber-600 shadow-xs' : 'text-white/90 hover:bg-white/10'
+              }`}
+            >
+              <Store size={12} /> ตลาด/EV
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('emergency')}
-              className={`py-2 rounded-xl text-[11px] font-black transition-all flex items-center justify-center gap-1 ${
+              className={`py-2 rounded-xl text-[10px] font-black transition-all flex items-center justify-center gap-1 ${
                 activeTab === 'emergency' ? 'bg-white text-rose-600 shadow-xs' : 'text-white/90 hover:bg-white/10'
               }`}
             >
-              <PhoneCall size={13} /> ฉุกเฉิน
+              <PhoneCall size={12} /> ฉุกเฉิน
             </button>
           </div>
         </div>
 
         {/* Scrollable Content */}
         <div className="overflow-y-auto p-4 space-y-3.5">
-          {/* TAB 1: FERRY TIMETABLE */}
-          {activeTab === 'ferry' && (
+          {/* TAB 1: TRAVEL (FERRY + FLIGHTS + TRAFFIC) */}
+          {activeTab === 'travel' && (
             <>
               <div className="bg-white rounded-2xl p-2 border border-sky-100 shadow-xs flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setDirection('fromSamui')}
                   className={`flex-1 py-2 px-2 rounded-xl text-[11px] font-black transition-all ${
-                    direction === 'fromSamui'
-                      ? 'bg-sky-500 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-sky-50'
+                    direction === 'fromSamui' ? 'bg-sky-500 text-white shadow-xs' : 'text-slate-600 hover:bg-sky-50'
                   }`}
                 >
                   🏝️ ออกจากสมุย → ฝั่ง
@@ -304,9 +472,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                   type="button"
                   onClick={() => setDirection('toSamui')}
                   className={`flex-1 py-2 px-2 rounded-xl text-[11px] font-black transition-all ${
-                    direction === 'toSamui'
-                      ? 'bg-teal-500 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-teal-50'
+                    direction === 'toSamui' ? 'bg-teal-500 text-white shadow-xs' : 'text-slate-600 hover:bg-teal-50'
                   }`}
                 >
                   🚢 จากฝั่ง → เกาะสมุย
@@ -317,10 +483,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                 const times = op[direction];
                 const next = getNextDeparture(times);
                 return (
-                  <div
-                    key={op.id}
-                    className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3"
-                  >
+                  <div key={op.id} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="text-sm font-black text-slate-800">{op.name}</h3>
@@ -328,9 +491,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                           {op.badge} • {op.duration}
                         </p>
                       </div>
-                      <span
-                        className={`text-[10px] font-black px-2.5 py-1 rounded-full border shrink-0 ${op.pillBg}`}
-                      >
+                      <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border shrink-0 ${op.pillBg}`}>
                         <Clock size={10} className="inline mr-1 -mt-0.5" />
                         รอบถัดไป {next.time}
                       </span>
@@ -345,7 +506,6 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                       </span>
                     </div>
 
-                    {/* All times chips */}
                     <div className="flex flex-wrap gap-1.5">
                       {times.map((t) => {
                         const isNext = !next.tomorrow && t === next.time;
@@ -384,27 +544,119 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                 );
               })}
 
+              {/* Live Flights USM Card */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-indigo-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
+                    <Plane size={15} className="text-indigo-500" /> เช็กเที่ยวบินสนามบินสมุย (USM)
+                  </h3>
+                  <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">LIVE</span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  เช็กสถานะไฟลท์ขาเข้า-ขาออกแบบเรียลไทม์ สำหรับรับ-ส่งเพื่อนหรือเตรียมเช็กอิน
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href="https://www.flightradar24.com/data/airports/usm/arrivals"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 px-3 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
+                  >
+                    🛬 ไฟลท์ขาเข้าสด
+                  </a>
+                  <a
+                    href="https://www.flightradar24.com/data/airports/usm/departures"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 px-3 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
+                  >
+                    🛫 ไฟลท์ขาออกสด
+                  </a>
+                </div>
+                <div className="flex gap-2">
+                  <a
+                    href="tel:1771"
+                    className="flex-1 py-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
+                  >
+                    <PhoneCall size={12} /> Bangkok Airways 1771
+                  </a>
+                  <a
+                    href="tel:077428500"
+                    className="flex-1 py-2 rounded-xl bg-slate-50 text-slate-700 border border-slate-200 text-[10px] font-black flex items-center justify-center gap-1 active:scale-95"
+                  >
+                    <PhoneCall size={12} /> สนามบิน 077-428-500
+                  </a>
+                </div>
+              </div>
+
+              {/* Live Traffic Zones Card */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-emerald-100 space-y-2.5">
+                <h3 className="text-xs font-black text-emerald-900 flex items-center gap-1.5">
+                  <Car size={15} className="text-emerald-500" /> เช็กสภาพจราจรสดรอบเกาะ (ถนน 4169)
+                </h3>
+                <p className="text-[10px] text-slate-500">แตะโซนที่ต้องการเพื่อเปิดแผนที่จราจรสด Google Maps ทันที</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {TRAFFIC_ZONES.map((z) => (
+                    <a
+                      key={z.label}
+                      href={z.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2 px-2.5 rounded-xl bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200 text-emerald-800 text-[11px] font-black flex items-center justify-between active:scale-95"
+                    >
+                      <span className="truncate">{z.label}</span>
+                      <ExternalLink size={11} className="shrink-0 ml-1" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+
               <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-start gap-2 text-[11px] text-amber-800">
                 <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-500" />
                 <p>
-                  ตารางเวลาข้างต้นเป็นรอบมาตรฐาน อาจมีการปรับเปลี่ยนตามสภาพอากาศหรือเทศกาล แนะนำกดปุ่ม <b>จองตั๋ว / เช็กสด</b> หรือโทรยืนยันก่อนเดินทางค่ะ
+                  ตารางเรือเป็นรอบมาตรฐาน อาจมีการปรับเปลี่ยนตามสภาพอากาศหรือเทศกาล แนะนำกด <b>จองตั๋ว / เช็กสด</b> หรือโทรยืนยันก่อนเดินทางค่ะ
                 </p>
               </div>
             </>
           )}
 
-          {/* TAB 2: TIDE & MARINE */}
+          {/* TAB 2: TIDE, MARINE & SUNRISE/SUNSET */}
           {activeTab === 'tide' && (
             <>
+              {/* Sunrise & Sunset Card */}
+              <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-rose-50 rounded-3xl p-4 shadow-sm border border-amber-200">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 className="text-xs font-black text-amber-900">🌅 เวลาพระอาทิตย์ขึ้น–ตก เกาะสมุยวันนี้</h3>
+                  <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">สดรายวัน</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="bg-white/90 rounded-2xl p-3 border border-amber-100">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-600">
+                      <Sunrise size={14} /> พระอาทิตย์ขึ้น
+                    </div>
+                    <p className="text-lg font-black text-slate-800 mt-0.5">{sunriseToday} น.</p>
+                    <p className="text-[9px] text-slate-500">เหมาะวิ่งรับแดดเช้า หาดเฉวง/บ่อผุด</p>
+                  </div>
+                  <div className="bg-white/90 rounded-2xl p-3 border border-rose-100">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-rose-500">
+                      <Sunset size={14} /> พระอาทิตย์ตก
+                    </div>
+                    <p className="text-lg font-black text-slate-800 mt-0.5">{sunsetToday} น.</p>
+                    <p className="text-[9px] text-slate-500">จุดชมสวย: หน้าทอน • ลิปะน้อย • บางรัก</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Marine & Tide Card */}
               <div className="bg-white rounded-3xl p-4 shadow-sm border border-cyan-100">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <h3 className="text-sm font-black text-slate-800">🌊 สภาพทะเลเกาะสมุย (สด)</h3>
+                    <h3 className="text-sm font-black text-slate-800">🌊 สภาพทะเล &amp; น้ำขึ้น-น้ำลง (สด)</h3>
                     <p className="text-[10px] text-slate-400">พิกัดหาดเฉวง • อัปเดตจาก Open-Meteo Marine</p>
                   </div>
                   <button
                     type="button"
-                    onClick={fetchMarine}
+                    onClick={fetchMarineAndSun}
                     disabled={loadingMarine}
                     className="w-8 h-8 rounded-full bg-cyan-50 text-cyan-600 flex items-center justify-center hover:bg-cyan-100 active:scale-95"
                     aria-label="รีเฟรช"
@@ -454,9 +706,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                         <div className="grid grid-cols-2 gap-2 mb-4">
                           <div className="bg-gradient-to-br from-sky-50 to-blue-50 border border-sky-200 rounded-2xl p-3">
                             <p className="text-[10px] font-bold text-sky-600">⬆️ น้ำขึ้นสูงสุดวันนี้</p>
-                            <p className="text-base font-black text-sky-900 mt-0.5">
-                              {todayTideSummary.high.label} น.
-                            </p>
+                            <p className="text-base font-black text-sky-900 mt-0.5">{todayTideSummary.high.label} น.</p>
                             <p className="text-[10px] text-sky-700">
                               ระดับ {todayTideSummary.high.level >= 0 ? '+' : ''}
                               {todayTideSummary.high.level.toFixed(2)} ม.
@@ -464,9 +714,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                           </div>
                           <div className="bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-3">
                             <p className="text-[10px] font-bold text-amber-600">⬇️ น้ำลงต่ำสุดวันนี้</p>
-                            <p className="text-base font-black text-amber-900 mt-0.5">
-                              {todayTideSummary.low.label} น.
-                            </p>
+                            <p className="text-base font-black text-amber-900 mt-0.5">{todayTideSummary.low.label} น.</p>
                             <p className="text-[10px] text-amber-700">
                               เหมาะวิ่งหาด • {todayTideSummary.low.level >= 0 ? '+' : ''}
                               {todayTideSummary.low.level.toFixed(2)} ม.
@@ -474,7 +722,6 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                           </div>
                         </div>
 
-                        {/* 24-Hour Mini Bar Chart */}
                         <div>
                           <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 mb-2">
                             <span>กราฟระดับน้ำทะเลวันนี้ (00:00 – 23:00 น.)</span>
@@ -489,15 +736,13 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                               return (
                                 <div
                                   key={h.hour}
-                                  className="flex-1 flex flex-col items-center justify-end h-full group"
+                                  className="flex-1 flex flex-col items-center justify-end h-full"
                                   title={`${h.label} น. : ${h.level.toFixed(2)} ม.`}
                                 >
                                   <div
                                     style={{ height: `${pct}%` }}
                                     className={`w-full rounded-t-md transition-all ${
-                                      h.isNow
-                                        ? 'bg-gradient-to-t from-cyan-600 to-sky-400 shadow-xs'
-                                        : 'bg-cyan-200/90'
+                                      h.isNow ? 'bg-gradient-to-t from-cyan-600 to-sky-400 shadow-xs' : 'bg-cyan-200/90'
                                     }`}
                                   />
                                 </div>
@@ -520,7 +765,127 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
             </>
           )}
 
-          {/* TAB 3: EMERGENCY & ESSENTIALS */}
+          {/* TAB 3: WALKING STREETS & EV CHARGERS */}
+          {activeTab === 'lifestyle' && (
+            <>
+              {/* Walking Streets */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-amber-100 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <Store size={15} className="text-amber-500" /> ถนนคนเดิน &amp; ตลาดนัดเกาะสมุย
+                  </h3>
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    วัน{thaiDayNames[todayDow]}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {sortedMarkets.map((m) => {
+                    const isTonight = m.days.includes(todayDow);
+                    return (
+                      <div
+                        key={m.id}
+                        className={`p-3 rounded-2xl border flex items-center justify-between gap-2.5 ${
+                          isTonight
+                            ? 'bg-gradient-to-r from-amber-50/90 to-rose-50/70 border-amber-300'
+                            : 'bg-slate-50/80 border-slate-100'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-black text-slate-800">{m.name}</p>
+                            {isTonight && (
+                              <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-rose-500 text-white">
+                                คืนนี้เปิด!
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[10px] font-bold text-amber-700 mt-0.5">
+                            {m.dayLabel} • {m.time}
+                          </p>
+                          <p className="text-[10px] text-slate-500 mt-0.5">{m.desc}</p>
+                        </div>
+                        <a
+                          href={m.mapUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-2 rounded-xl bg-amber-500 text-white text-[10px] font-black flex items-center gap-1 shrink-0 active:scale-95 shadow-xs"
+                        >
+                          <MapPin size={11} /> แผนที่
+                        </a>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* EV Chargers & Gas Stations */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-emerald-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    <Zap size={15} className="text-emerald-500" /> จุดชาร์จรถไฟฟ้า EV &amp; ปั๊มน้ำมัน
+                  </h3>
+                  <a
+                    href="https://www.google.com/maps/search/?api=1&query=EV+charging+station+Koh+Samui"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] font-black text-emerald-600 underline"
+                  >
+                    หาใกล้ฉัน →
+                  </a>
+                </div>
+
+                <div className="flex gap-1.5">
+                  {[
+                    { id: 'all', label: 'ทั้งหมด' },
+                    { id: 'ev', label: '⚡ EV Charger' },
+                    { id: 'gas', label: '⛽ ปั๊ม 24 ชม.' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setStationFilter(f.id)}
+                      className={`px-3 py-1 rounded-full text-[10px] font-black border transition-all ${
+                        stationFilter === f.id
+                          ? 'bg-emerald-500 text-white border-emerald-500'
+                          : 'bg-slate-50 text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="space-y-2">
+                  {filteredStations.map((st) => (
+                    <div
+                      key={st.name}
+                      className="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 shrink-0">
+                            {st.zone}
+                          </span>
+                          <p className="text-xs font-black text-slate-800 truncate">{st.name}</p>
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-0.5 truncate">{st.desc}</p>
+                      </div>
+                      <a
+                        href={st.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-white text-[10px] font-black flex items-center gap-1 shrink-0 active:scale-95"
+                      >
+                        <MapPin size={11} /> นำทาง
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* TAB 4: EMERGENCY, LOCAL AGENCIES & HOSPITALS */}
           {activeTab === 'emergency' && (
             <>
               {/* Featured IRIS Clinic Samui Card */}
@@ -530,9 +895,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                   <span>ศูนย์ความงามไอริส เกาะสมุย (เฉวง)</span>
                 </div>
                 <h3 className="text-sm font-black">เปิดบริการ 11:00 – 21:00 น. (ปิดทุกวันอังคาร)</h3>
-                <p className="text-[11px] text-white/90 mt-0.5">
-                  กดนำทางมาร้าน หรือโทรสอบถามเส้นทางได้ทันทีค่ะ
-                </p>
+                <p className="text-[11px] text-white/90 mt-0.5">กดนำทางมาร้าน หรือเช็กเส้นทางได้ทันทีค่ะ</p>
                 <div className="flex gap-2 mt-3">
                   <a
                     href="https://maps.app.goo.gl/zqLgeQW5pTrRngPC6?g_st=ic"
@@ -561,11 +924,7 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-lg">{c.icon}</span>
-                        <span
-                          className={`text-sm font-black ${
-                            c.urgent ? 'text-rose-600' : 'text-slate-800'
-                          }`}
-                        >
+                        <span className={`text-sm font-black ${c.urgent ? 'text-rose-600' : 'text-slate-800'}`}>
                           {c.phone}
                         </span>
                       </div>
@@ -576,9 +935,47 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                 </div>
               </div>
 
+              {/* Local Agencies */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-amber-100 space-y-2.5">
+                <h3 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  <Building2 size={14} className="text-amber-500" /> หน่วยงานท้องถิ่นสมุย (น้ำ-ไฟ-กู้ภัย-ตม.)
+                </h3>
+                {LOCAL_AGENCIES.map((a) => (
+                  <div
+                    key={a.name}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-100"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-lg shrink-0">{a.icon}</span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-800 truncate">{a.name}</p>
+                        <p className="text-[10px] text-slate-500 truncate">{a.sub}</p>
+                        <p className="text-[10px] font-bold text-emerald-700">{a.phoneDisplay}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <a
+                        href={`tel:${a.phone}`}
+                        className="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-white text-[10px] font-black flex items-center gap-1 active:scale-95"
+                      >
+                        <PhoneCall size={11} /> โทร
+                      </a>
+                      <a
+                        href={a.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 rounded-xl bg-sky-100 text-sky-700 text-[10px] font-black flex items-center gap-1 active:scale-95"
+                      >
+                        <MapPin size={11} /> แผนที่
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               {/* Hospitals & Airport */}
               <div className="bg-white rounded-3xl p-4 shadow-sm border border-sky-100 space-y-2.5">
-                <h3 className="text-xs font-black text-slate-800">🏥 โรงพยาบาล &amp; จุดสำคัญบนเกาะสมุย</h3>
+                <h3 className="text-xs font-black text-slate-800">🏥 โรงพยาบาล &amp; สนามบินเกาะสมุย</h3>
                 {SAMUI_PLACES.map((p) => (
                   <div
                     key={p.name}
@@ -617,4 +1014,3 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
     </div>
   );
 }
-

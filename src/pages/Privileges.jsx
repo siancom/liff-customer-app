@@ -551,7 +551,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                 <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-100 text-cyan-700 font-black">LIVE</span>
               </div>
               <p className="text-[10px] text-slate-600 mt-0.5 truncate">
-                รอบเรือเฟอร์รี่ Seatran/Raja • น้ำขึ้น-ลงสด • เบอร์ฉุกเฉินบนเกาะ
+                รอบเรือ • ไฟลท์บิน • รถติด • น้ำขึ้น-ลง • ตลาดคืนนี้ • จุดชาร์จ EV • ฉุกเฉิน
               </p>
             </div>
           </div>

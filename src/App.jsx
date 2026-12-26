@@ -822,55 +822,147 @@ export default function CustomerApp() {
     setWooProducts([]);
   }, []);
 
-  // 🌟 โหลดตัวเลือกย่อยเมื่อเปิดดูสินค้า Woo: variable → variations, grouped → สินค้าลูกในเซต
+  // 🌟 โหลดตัวเลือกย่อยแบบ Instant 0ms (แคชลงเครื่อง + รองรับ Native Firestore variants/bundleItems + WooCommerce)
   useEffect(() => {
-    if (!selectedProduct || !selectedProduct.isWoo) {
-      setSubItems([]); setSelectedVariation(null); setGroupedSelections({});
+    if (!selectedProduct) {
+      setSubItems([]); setSelectedVariation(null); setGroupedSelections({}); setIsLoadingSubItems(false);
       return;
     }
+
+    // 1. Native Firestore Variants (โหลดทันที 0ms)
+    if (Array.isArray(selectedProduct.variants) && selectedProduct.variants.length > 0) {
+      const normalized = selectedProduct.variants.map((v, idx) => ({
+        id: v.id || `var-${idx}`,
+        attributes: [{ option: v.name || v.label || `ตัวเลือก ${idx + 1}` }],
+        price: parseNumber(v.price) || parseNumber(selectedProduct.price) || 0,
+        regular_price: parseNumber(v.originalPrice || v.price) || parseNumber(selectedProduct.price) || 0,
+        memberPrice: parseNumber(v.memberPrice) || 0,
+        image: v.image ? { src: v.image } : undefined,
+      }));
+      setSubItems(normalized);
+      setSelectedVariation(normalized[0] || null);
+      setGroupedSelections({});
+      setIsLoadingSubItems(false);
+      return;
+    }
+
+    // 2. Native Firestore Bundle / Set (โหลดทันที 0ms)
+    if (Array.isArray(selectedProduct.bundleItems) && selectedProduct.bundleItems.length > 0) {
+      const normalized = selectedProduct.bundleItems.map((b, idx) => ({
+        id: b.id || b.productId || `bundle-${idx}`,
+        name: b.name || `รายการที่ ${idx + 1}`,
+        price: parseNumber(b.price) || 0,
+        regular_price: parseNumber(b.originalPrice || b.price) || 0,
+        memberPrice: parseNumber(b.memberPrice) || 0,
+        defaultQty: Math.max(1, Number(b.qty) || 1),
+        images: b.image ? [{ src: b.image }] : [],
+      }));
+      setSubItems(normalized);
+      setSelectedVariation(null);
+      const initSel = {};
+      normalized.forEach((it) => { initSel[it.id] = it.defaultQty || 1; });
+      setGroupedSelections(initSel);
+      setIsLoadingSubItems(false);
+      return;
+    }
+
+    if (!selectedProduct.isWoo) {
+      setSubItems([]); setSelectedVariation(null); setGroupedSelections({}); setIsLoadingSubItems(false);
+      return;
+    }
+
     const isGroupedType = ['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType);
     const needSub = selectedProduct.wooType === 'variable' ||
       (isGroupedType && selectedProduct.groupedIds?.length > 0);
     if (!needSub) {
-      setSubItems([]); setSelectedVariation(null); setGroupedSelections({});
+      setSubItems([]); setSelectedVariation(null); setGroupedSelections({}); setIsLoadingSubItems(false);
       return;
+    }
+
+    const cacheKey = `iris_woo_sub_v1_${selectedProduct.wooType}_${selectedProduct.wooId || selectedProduct.id}`;
+    let hasInstantData = false;
+
+    // 3. ลองอ่านจากแคชในเครื่องก่อน (เปิดปุ๊บขึ้นทันที 0ms ไม่ต้องรอนาน!)
+    try {
+      const cachedRaw = window.localStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        const cachedList = JSON.parse(cachedRaw);
+        if (Array.isArray(cachedList) && cachedList.length > 0) {
+          setSubItems(cachedList);
+          if (selectedProduct.wooType === 'variable' || (Array.isArray(selectedProduct.variants) && selectedProduct.variants.length > 0)) {
+            setSelectedVariation(cachedList[0]);
+          } else {
+            const init = {};
+            cachedList.forEach((item) => { init[item.id] = 1; });
+            setGroupedSelections(init);
+          }
+          hasInstantData = true;
+          setIsLoadingSubItems(false);
+        }
+      }
+    } catch {
+      // ignore cache parse errors
+    }
+
+    // 4. สำหรับสินค้าเซต (grouped/bundle): ลองจับคู่สินค้าลูกจาก dbProducts ในเครื่องทันที 0ms
+    if (!hasInstantData && isGroupedType && Array.isArray(selectedProduct.groupedIds) && dbProducts.length > 0) {
+      const idSet = new Set(selectedProduct.groupedIds.map(String));
+      const localChildren = dbProducts
+        .filter((p) => idSet.has(String(p.wooId || '')) || idSet.has(String(p.id || '')))
+        .map((p) => ({
+          id: p.wooId || p.id,
+          name: p.name || p['ชื่อสินค้า'] || p.col_2 || '',
+          price: parseNumber(p.price || p['ราคาขายเต็ม'] || p['ราคาขาย']) || 0,
+          regular_price: parseNumber(p.originalPrice || p['ราคาขายเต็ม'] || p.price) || 0,
+          memberPrice: parseNumber(p.memberPrice || p['ราคาสมาชิก']) || 0,
+          images: (p.image || p['รูปภาพ'] || p.firebaseImageUrl) ? [{ src: p.image || p['รูปภาพ'] || p.firebaseImageUrl }] : [],
+        }));
+      if (localChildren.length > 0) {
+        setSubItems(localChildren);
+        const init = {};
+        localChildren.forEach((item) => { init[item.id] = 1; });
+        setGroupedSelections(init);
+        hasInstantData = true;
+        setIsLoadingSubItems(false);
+      }
     }
 
     let isMounted = true;
     const fetchSub = async () => {
-      setIsLoadingSubItems(true);
+      if (!hasInstantData) setIsLoadingSubItems(true);
       try {
         const baseUrl = WOO_CFG.url.endsWith('/') ? WOO_CFG.url.slice(0, -1) : WOO_CFG.url;
-        if (selectedProduct.wooType === 'variable') {
+        const getMemberPrice = (s) => {
+          if (s.meta_data && Array.isArray(s.meta_data)) {
+            const meta = s.meta_data.find(m => ["ราคาสมาชิก", "col_10", "col_11", "_member_price"].includes(m.key));
+            if (meta && parseNumber(meta.value) > 0) return parseNumber(meta.value);
+          }
+          return parseNumber(s.regular_price || s.price || 0);
+        };
+
+        if (selectedProduct.wooType === 'variable' || (Array.isArray(selectedProduct.variants) && selectedProduct.variants.length > 0)) {
           const data = await fetchWithProxy(`${baseUrl}/wp-json/wc/v3/products/${selectedProduct.wooId}/variations`);
           if (!isMounted) return;
-          const list = Array.isArray(data) ? data : [];
-          // 🌟 แนบราคาสมาชิก
-          const getMemberPrice = (s) => {
-            if (s.meta_data && Array.isArray(s.meta_data)) {
-              const meta = s.meta_data.find(m => ["ราคาสมาชิก", "col_10", "col_11", "_member_price"].includes(m.key));
-              if (meta && parseNumber(meta.value) > 0) return parseNumber(meta.value);
-            }
-            return parseNumber(s.regular_price || s.price || 0);
-          };
-          setSubItems(list.map(s => ({ ...s, memberPrice: getMemberPrice(s) })));
-          if (list.length > 0) setSelectedVariation({ ...list[0], memberPrice: getMemberPrice(list[0]) });
+          const list = (Array.isArray(data) ? data : []).map(s => ({ ...s, memberPrice: getMemberPrice(s) }));
+          if (list.length > 0) {
+            setSubItems(list);
+            setSelectedVariation(prev => prev && list.some(x => x.id === prev.id) ? prev : list[0]);
+            try { window.localStorage.setItem(cacheKey, JSON.stringify(list)); } catch {}
+          }
         } else if (isGroupedType) {
           const data = await fetchWithProxy(`${baseUrl}/wp-json/wc/v3/products?include=${selectedProduct.groupedIds.join(',')}&per_page=100`);
           if (!isMounted) return;
-          const list = Array.isArray(data) ? data : [];
-          // 🌟 แนบราคาสมาชิก
-          const getMemberPrice = (s) => {
-            if (s.meta_data && Array.isArray(s.meta_data)) {
-              const meta = s.meta_data.find(m => ["ราคาสมาชิก", "col_10", "col_11", "_member_price"].includes(m.key));
-              if (meta && parseNumber(meta.value) > 0) return parseNumber(meta.value);
-            }
-            return parseNumber(s.regular_price || s.price || 0);
-          };
-          setSubItems(list.map(s => ({ ...s, memberPrice: getMemberPrice(s) })));
-          const initial = {};
-          list.forEach(item => { initial[item.id] = 1; });
-          setGroupedSelections(initial);
+          const list = (Array.isArray(data) ? data : []).map(s => ({ ...s, memberPrice: getMemberPrice(s) }));
+          if (list.length > 0) {
+            setSubItems(list);
+            setGroupedSelections(prev => {
+              if (Object.keys(prev || {}).length > 0) return prev;
+              const initial = {};
+              list.forEach(item => { initial[item.id] = 1; });
+              return initial;
+            });
+            try { window.localStorage.setItem(cacheKey, JSON.stringify(list)); } catch {}
+          }
         }
       } catch (e) {
         console.error('Fetch sub items error:', e);
@@ -951,7 +1043,7 @@ export default function CustomerApp() {
       return true;
     }
 
-    if (selectedProduct.wooType === 'variable') {
+    if (selectedProduct.wooType === 'variable' || (Array.isArray(selectedProduct.variants) && selectedProduct.variants.length > 0)) {
       if (!selectedVariation) {
         showToast('กรุณาเลือกตัวเลือกสินค้าก่อนครับ');
         return false;
@@ -975,7 +1067,35 @@ export default function CustomerApp() {
       showToast(`เพิ่ม "${selectedProduct.name}" ลงตะกร้าแล้ว`);
       return true;
 
-    } else if (['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType) && selectedProduct.groupedIds?.length > 0) {
+    } else if (
+      (['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType) && (selectedProduct.groupedIds?.length > 0 || subItems.length > 0)) ||
+      (Array.isArray(selectedProduct.bundleItems) && selectedProduct.bundleItems.length > 0)
+    ) {
+      // 🌟 ถ้าเป็นเซตเหมาที่มีราคาเซตพิเศษ (bundlePrice) และเลือกครบทุกชิ้น → เพิ่มเป็นรายการเซตเดียวพร้อมส่วนลดเซต
+      const isNativeBundle = Array.isArray(selectedProduct.bundleItems) && selectedProduct.bundleItems.length > 0;
+      const allSelected = subItems.length > 0 && subItems.every((it) => (groupedSelections[it.id] || 0) >= (it.defaultQty || 1));
+      if (isNativeBundle && allSelected && parseNumber(selectedProduct.bundlePrice || selectedProduct.price) > 0) {
+        const setReg = parseNumber(selectedProduct.bundlePrice || selectedProduct.price);
+        const setFinal = applyMemberPrice(setReg, selectedProduct.memberPrice);
+        const itemsSum = subItems.reduce((acc, it) => acc + (parseFloat(it.price || 0) * (groupedSelections[it.id] || 1)), 0);
+        const setOrig = Math.max(itemsSum, parseNumber(selectedProduct.originalPrice) || setReg);
+        const breakdown = subItems.map((it) => `${it.name} x${groupedSelections[it.id] || 1}`).join(', ');
+        handleAddToCart({
+          ...selectedProduct,
+          id: `set-${selectedProduct.id}`,
+          name: `${selectedProduct.name} (ครบเซต ${subItems.length} ชิ้น)`,
+          price: setFinal,
+          originalPrice: setOrig > setFinal ? setOrig : 0,
+          type: 'product',
+          isBundle: true,
+          desc: breakdown,
+          priceRange: null,
+          isUsingMemberPrice: setFinal < setReg,
+        });
+        showToast(`เพิ่มเซต "${selectedProduct.name}" ลงตะกร้าแล้ว 🎁`);
+        return true;
+      }
+
       let totalAdded = 0;
       subItems.forEach(subItem => {
         const qty = groupedSelections[subItem.id] || 0;
@@ -984,18 +1104,19 @@ export default function CustomerApp() {
           const subPrice = applyMemberPrice(subReg, subItem.memberPrice);
           let subOrig = parseFloat(subItem.regular_price || 0);
           if (subOrig <= subPrice) subOrig = subReg;
+          const itemCartId = selectedProduct.isWoo ? `woo-${subItem.id}` : `sub-${subItem.id}`;
           handleAddToCart({
-            id: `woo-${subItem.id}`, wooId: subItem.id,
+            id: itemCartId, wooId: subItem.id,
             name: subItem.name,
             price: subPrice, originalPrice: subOrig,
-            type: 'product', isWoo: true,
+            type: 'product', isWoo: Boolean(selectedProduct.isWoo),
             image: subItem.images?.[0]?.src || selectedProduct.image,
             priceRange: null,
             isUsingMemberPrice: subPrice < subReg
           });
           // เพิ่มจำนวนที่เลือก (handleAddToCart เพิ่มทีละ 1)
           for (let i = 1; i < qty; i++) {
-            setCart(prev => prev.map(p => p.id === `woo-${subItem.id}` ? { ...p, qty: p.qty + 1 } : p));
+            setCart(prev => prev.map(p => p.id === itemCartId ? { ...p, qty: p.qty + 1 } : p));
           }
           totalAdded++;
         }
@@ -1004,7 +1125,7 @@ export default function CustomerApp() {
         showToast('กรุณาเลือกสินค้าอย่างน้อย 1 ชิ้นในเซต');
         return false;
       }
-      showToast(`เพิ่มสินค้าในเซต ${totalAdded} รายการลงตะกร้าแล้ว`);
+      showToast(`เพิ่มสินค้าในเซต ${totalAdded} รายการลงตะกร้าแล้ว 🎁`);
       return true;
 
     } else {

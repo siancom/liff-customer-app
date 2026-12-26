@@ -1188,24 +1188,24 @@ export default function ProductDetailModal({
                        </div>
                    )}
 
-                   {/* Variations / Sub-items */}
-                   {selectedProduct.wooType === 'variable' && (
+                   {/* Variations / Sub-items (รองรับทั้ง WooCommerce และ Native Firestore variants) */}
+                   {(selectedProduct.wooType === 'variable' || (Array.isArray(selectedProduct.variants) && selectedProduct.variants.length > 0)) && (
                        <div className="mb-6">
-                           <h3 className="text-xs font-bold text-gray-500 mb-2">เลือกตัวเลือก</h3>
-                           {isLoadingSubItems ? (
+                           <h3 className="text-xs font-bold text-gray-500 mb-2">เลือกตัวเลือก ({subItems.length || '...'})</h3>
+                           {isLoadingSubItems && subItems.length === 0 ? (
                                <div className="flex items-center text-[10px] text-gray-500"><Loader2 size={14} className="animate-spin mr-2"/> กำลังโหลดตัวเลือก...</div>
                            ) : (
                                <div className="flex flex-wrap gap-2">
                                    {subItems.map((variation, idx) => {
                                        const isSelected = selectedVariation?.id === variation.id;
-                                       const attrs = variation.attributes.map(a => a.option).join(', ');
+                                       const attrs = (variation.attributes || []).map(a => a.option).join(', ') || variation.name || `ตัวเลือก ${idx + 1}`;
                                        return (
                                            <button 
-                                               key={idx}
+                                               key={variation.id || idx}
                                                onClick={() => setSelectedVariation(variation)}
-                                               className={`px-3 py-2 rounded-xl text-[11px] font-bold border transition-all ${isSelected ? 'bg-blue-50 border-blue-500 text-blue-700' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'}`}
+                                               className={`px-3 py-2 rounded-xl text-[11px] font-bold border transition-all ${isSelected ? 'bg-blue-50 border-blue-500 text-blue-700 shadow-xs' : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'}`}
                                            >
-                                               {attrs} (+฿{parseFloat(variation.price || 0).toLocaleString()}{Number(variation.memberPrice) > 0 && Number(variation.memberPrice) < parseFloat(variation.price || 0) ? ` / สมาชิก ฿${Number(variation.memberPrice).toLocaleString()}` : ''})
+                                               {attrs} (฿{parseFloat(variation.price || 0).toLocaleString()}{Number(variation.memberPrice) > 0 && Number(variation.memberPrice) < parseFloat(variation.price || 0) ? ` / สมาชิก ฿${Number(variation.memberPrice).toLocaleString()}` : ''})
                                            </button>
                                        );
                                    })}
@@ -1214,40 +1214,86 @@ export default function ProductDetailModal({
                        </div>
                    )}
 
-                   {['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType) && (
-                       <div className="mb-6">
-                           <h3 className="text-xs font-bold text-gray-500 mb-2">รายการในเซต</h3>
-                           {isLoadingSubItems ? (
-                               <div className="flex items-center text-[10px] text-gray-500"><Loader2 size={14} className="animate-spin mr-2"/> กำลังโหลดรายการ...</div>
+                   {(['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType) || (Array.isArray(selectedProduct.bundleItems) && selectedProduct.bundleItems.length > 0)) && (() => {
+                       const totalSelectedQty = subItems.reduce((sum, s) => sum + (groupedSelections[s.id] || 0), 0);
+                       const totalNormalSetPrice = subItems.reduce((sum, s) => sum + (parseFloat(s.price || 0) * (groupedSelections[s.id] || 0)), 0);
+                       const totalMemberSetPrice = subItems.reduce((sum, s) => {
+                           const reg = parseFloat(s.price || 0);
+                           const mem = Number(s.memberPrice) > 0 && Number(s.memberPrice) < reg ? Number(s.memberPrice) : reg;
+                           return sum + (mem * (groupedSelections[s.id] || 0));
+                       }, 0);
+                       const selectAllInSet = () => {
+                           const next = {};
+                           subItems.forEach((it) => { next[it.id] = it.defaultQty || 1; });
+                           setGroupedSelections(next);
+                       };
+                       return (
+                       <div className="mb-6 bg-gradient-to-br from-rose-50/60 via-white to-amber-50/50 rounded-2xl p-3 border border-rose-100">
+                           <div className="flex items-center justify-between mb-2.5 gap-2">
+                               <h3 className="text-xs font-black text-rose-800 flex items-center gap-1.5">
+                                   <span>🎁 รายการในเซต ({subItems.length} ชิ้น)</span>
+                               </h3>
+                               {subItems.length > 0 && (
+                                   <button
+                                       type="button"
+                                       onClick={selectAllInSet}
+                                       className="text-[10px] font-black px-2.5 py-1 rounded-full bg-rose-500 text-white active:scale-95 shadow-2xs"
+                                   >
+                                       เลือกครบทั้งเซต
+                                   </button>
+                               )}
+                           </div>
+                           {isLoadingSubItems && subItems.length === 0 ? (
+                               <div className="flex items-center text-[10px] text-gray-500 py-2"><Loader2 size={14} className="animate-spin mr-2"/> กำลังโหลดรายการในเซต...</div>
                            ) : (
-                               <div className="space-y-2">
-                                   {subItems.map((subItem, idx) => (
-                                       <div key={idx} className="flex items-center justify-between bg-gray-50 p-2 rounded-xl border border-gray-100">
-                                           <div className="flex items-center gap-2 flex-1">
-                                               <div className="w-10 h-10 rounded-lg bg-white overflow-hidden shrink-0 border border-gray-100">
-                                                   <img src={subItem.images?.[0]?.src} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
-                                               </div>
-                                               <div>
-                                                   <p className="text-[10px] font-bold text-gray-800 line-clamp-1">{subItem.name}</p>
-                                                   <p className="text-[10px] text-[#EE4D2D] font-bold flex items-center gap-1.5">
-                                                       ฿{parseFloat(subItem.price||0).toLocaleString()}
-                                                       {Number(subItem.memberPrice) > 0 && Number(subItem.memberPrice) < parseFloat(subItem.price || 0) && (
-                                                           <span className="text-emerald-600">| สมาชิก ฿{Number(subItem.memberPrice).toLocaleString()}</span>
+                               <>
+                                   <div className="space-y-2">
+                                       {subItems.map((subItem, idx) => (
+                                           <div key={subItem.id || idx} className="flex items-center justify-between bg-white p-2 rounded-xl border border-rose-100/80 shadow-2xs">
+                                               <div className="flex items-center gap-2 flex-1 min-w-0">
+                                                   <div className="w-10 h-10 rounded-lg bg-slate-50 overflow-hidden shrink-0 border border-gray-100">
+                                                       {subItem.images?.[0]?.src ? (
+                                                           <img src={subItem.images[0].src} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.display = 'none'; }} />
+                                                       ) : (
+                                                           <div className="w-full h-full flex items-center justify-center text-sm">🧴</div>
                                                        )}
-                                                   </p>
+                                                   </div>
+                                                   <div className="min-w-0">
+                                                       <p className="text-[11px] font-bold text-gray-800 line-clamp-1">{subItem.name}</p>
+                                                       <p className="text-[10px] text-[#EE4D2D] font-bold flex items-center gap-1.5 flex-wrap">
+                                                           ฿{parseFloat(subItem.price||0).toLocaleString()}
+                                                           {Number(subItem.memberPrice) > 0 && Number(subItem.memberPrice) < parseFloat(subItem.price || 0) && (
+                                                               <span className="text-emerald-600">| สมาชิก ฿{Number(subItem.memberPrice).toLocaleString()}</span>
+                                                           )}
+                                                       </p>
+                                                   </div>
+                                               </div>
+                                               <div className="flex items-center gap-2 bg-slate-50 rounded-lg border border-gray-200 p-0.5 shrink-0 ml-2">
+                                                   <button onClick={() => setGroupedSelections(prev => ({...prev, [subItem.id]: Math.max(0, (prev[subItem.id] || 0) - 1)}))} className="w-6 h-6 flex items-center justify-center text-gray-600 hover:bg-white rounded-md"><Minus size={12}/></button>
+                                                   <span className="text-[11px] font-black w-4 text-center">{groupedSelections[subItem.id] || 0}</span>
+                                                   <button onClick={() => setGroupedSelections(prev => ({...prev, [subItem.id]: (prev[subItem.id] || 0) + 1}))} className="w-6 h-6 flex items-center justify-center text-gray-600 hover:bg-white rounded-md"><Plus size={12}/></button>
                                                </div>
                                            </div>
-                                           <div className="flex items-center gap-2 bg-white rounded-lg border border-gray-200 p-0.5 shrink-0 ml-2">
-                                               <button onClick={() => setGroupedSelections(prev => ({...prev, [subItem.id]: Math.max(0, (prev[subItem.id] || 0) - 1)}))} className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-100 rounded-md"><Minus size={12}/></button>
-                                               <span className="text-[11px] font-bold w-4 text-center">{groupedSelections[subItem.id] || 0}</span>
-                                               <button onClick={() => setGroupedSelections(prev => ({...prev, [subItem.id]: (prev[subItem.id] || 0) + 1}))} className="w-6 h-6 flex items-center justify-center text-gray-500 hover:bg-gray-100 rounded-md"><Plus size={12}/></button>
+                                       ))}
+                                   </div>
+                                   {totalSelectedQty > 0 && (
+                                       <div className="mt-3 pt-2.5 border-t border-rose-100 flex items-center justify-between text-xs">
+                                           <span className="font-bold text-slate-600">รวมที่เลือก ({totalSelectedQty} ชิ้น)</span>
+                                           <div className="text-right">
+                                               <span className="font-black text-[#EE4D2D] text-sm">฿{totalNormalSetPrice.toLocaleString()}</span>
+                                               {totalMemberSetPrice > 0 && totalMemberSetPrice < totalNormalSetPrice && (
+                                                   <span className="block text-[10px] font-black text-emerald-600">
+                                                       ราคาสมาชิก ฿{totalMemberSetPrice.toLocaleString()} (ประหยัด ฿{(totalNormalSetPrice - totalMemberSetPrice).toLocaleString()})
+                                                   </span>
+                                               )}
                                            </div>
                                        </div>
-                                   ))}
-                               </div>
+                                   )}
+                               </>
                            )}
                        </div>
-                   )}
+                       );
+                   })()}
 
                    {(() => {
                        const itemAutoDiscount = getBestCouponForItem(selectedProduct, MOCK_COUPONS);

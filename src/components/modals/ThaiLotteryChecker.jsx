@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ticket,
   Search,
@@ -16,9 +16,279 @@ import {
   Camera,
   ShieldCheck,
   ShieldAlert,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
+
+// ==================== WEB AUDIO LOTTERY SFX ENGINE ====================
+let _lottoAudioCtx = null;
+function getLottoAudioCtx() {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!_lottoAudioCtx) {
+    _lottoAudioCtx = new Ctx();
+  }
+  if (_lottoAudioCtx.state === 'suspended') {
+    _lottoAudioCtx.resume().catch(() => {});
+  }
+  return _lottoAudioCtx;
+}
+
+function playSlotTick(pitchIndex = 0) {
+  try {
+    const ctx = getLottoAudioCtx();
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520 + (pitchIndex % 6) * 48, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.032);
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.038);
+  } catch {}
+}
+
+function playReelLock(reelIndex = 0) {
+  try {
+    const ctx = getLottoAudioCtx();
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const baseFreq = 587.33 + reelIndex * 55; // ascending bright chime
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.09);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  } catch {}
+}
+
+function playWinFanfare(isJackpot = false) {
+  try {
+    const ctx = getLottoAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime + 0.02;
+
+    // Bright celebratory fanfare notes (C5 E5 G5 C6 ... + extra golden shimmer for jackpot)
+    const notes = isJackpot
+      ? [
+          { f: 523.25, t: 0.0, d: 0.14, v: 0.16, type: 'triangle' },
+          { f: 659.25, t: 0.11, d: 0.14, v: 0.16, type: 'triangle' },
+          { f: 783.99, t: 0.22, d: 0.14, v: 0.17, type: 'triangle' },
+          { f: 1046.5, t: 0.34, d: 0.28, v: 0.2, type: 'triangle' },
+          { f: 783.99, t: 0.56, d: 0.12, v: 0.15, type: 'triangle' },
+          { f: 1046.5, t: 0.68, d: 0.45, v: 0.22, type: 'triangle' },
+          { f: 1318.5, t: 0.72, d: 0.45, v: 0.16, type: 'sine' },
+          { f: 1567.98, t: 0.78, d: 0.5, v: 0.14, type: 'sine' },
+        ]
+      : [
+          { f: 523.25, t: 0.0, d: 0.13, v: 0.15, type: 'triangle' },
+          { f: 659.25, t: 0.11, d: 0.13, v: 0.15, type: 'triangle' },
+          { f: 783.99, t: 0.22, d: 0.15, v: 0.16, type: 'triangle' },
+          { f: 1046.5, t: 0.35, d: 0.36, v: 0.19, type: 'sine' },
+          { f: 1318.5, t: 0.42, d: 0.34, v: 0.12, type: 'sine' },
+        ];
+
+    notes.forEach(({ f, t, d, v, type }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f, now + t);
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.linearRampToValueAtTime(v, now + t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + d + 0.02);
+    });
+
+    // Coin shower dings
+    const coinCount = isJackpot ? 9 : 4;
+    for (let i = 0; i < coinCount; i++) {
+      const t = (isJackpot ? 0.55 : 0.38) + i * 0.095;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1950 + (i % 3) * 320, now + t);
+      osc.frequency.exponentialRampToValueAtTime(2800 + (i % 2) * 300, now + t + 0.09);
+      gain.gain.setValueAtTime(0.075, now + t);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.13);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + 0.15);
+    }
+  } catch {}
+}
+
+function playMissSound() {
+  try {
+    const ctx = getLottoAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime + 0.02;
+
+    // Playful game-show "wah-wah-waaaah" descending tones
+    const steps = [
+      { f1: 370, f2: 349.23, t: 0.0, d: 0.22, v: 0.13 },
+      { f1: 349.23, f2: 329.63, t: 0.24, d: 0.22, v: 0.13 },
+      { f1: 329.63, f2: 261.63, t: 0.48, d: 0.52, v: 0.15 },
+    ];
+    steps.forEach(({ f1, f2, t, d, v }) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f1, now + t);
+      osc.frequency.exponentialRampToValueAtTime(f2, now + t + d);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(950, now + t);
+      filter.frequency.exponentialRampToValueAtTime(420, now + t + d);
+      gain.gain.setValueAtTime(0.001, now + t);
+      gain.gain.linearRampToValueAtTime(v, now + t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + d + 0.03);
+    });
+  } catch {}
+}
+
+// ==================== SLOT-MACHINE DIGIT REELS ====================
+function SlotDigits({
+  value = '',
+  spinKey = 0,
+  size = 'lg', // 'lg' | 'md' | 'sm'
+  soundEnabled = true,
+  playAudio = false,
+  baseDelayMs = 260,
+  stepDelayMs = 155,
+  accent = 'purple', // 'purple' | 'rose' | 'slate'
+}) {
+  const targetDigits = String(value || '').split('');
+  const [displayDigits, setDisplayDigits] = useState(targetDigits);
+  const [lockedCount, setLockedCount] = useState(0);
+
+  useEffect(() => {
+    if (!targetDigits.length) return undefined;
+    let cancelled = false;
+    setLockedCount(0);
+
+    const startTime = performance.now();
+    let tickCounter = 0;
+    let lastLocked = 0;
+
+    const timer = setInterval(() => {
+      if (cancelled) return;
+      const elapsed = performance.now() - startTime;
+      let newLocked = 0;
+      const next = targetDigits.map((ch, idx) => {
+        if (!/\d/.test(ch)) {
+          newLocked += 1;
+          return ch;
+        }
+        const lockAt = baseDelayMs + idx * stepDelayMs;
+        if (elapsed >= lockAt) {
+          newLocked += 1;
+          return ch;
+        }
+        return String((Math.floor(Math.random() * 10) + tickCounter + idx) % 10);
+      });
+
+      setDisplayDigits(next);
+      setLockedCount(newLocked);
+
+      if (playAudio && soundEnabled) {
+        if (newLocked > lastLocked) {
+          playReelLock(newLocked - 1);
+        } else if (tickCounter % 2 === 0) {
+          playSlotTick(tickCounter);
+        }
+      }
+      lastLocked = newLocked;
+      tickCounter += 1;
+
+      if (newLocked >= targetDigits.length) {
+        clearInterval(timer);
+      }
+    }, 52);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, spinKey]);
+
+  const sizeClass =
+    size === 'lg'
+      ? 'w-10 h-12 sm:w-11 sm:h-14 text-2xl sm:text-3xl rounded-xl'
+      : size === 'md'
+        ? 'w-8 h-10 text-xl rounded-xl'
+        : 'w-6 h-8 text-sm rounded-lg';
+
+  const colorMap = {
+    purple: {
+      spinning: 'bg-purple-100/90 border-purple-300 text-purple-600',
+      locked: 'bg-white border-amber-300 text-purple-800 shadow-sm shadow-amber-200/70',
+    },
+    rose: {
+      spinning: 'bg-rose-100/90 border-rose-300 text-rose-500',
+      locked: 'bg-white border-rose-300 text-rose-600 shadow-sm shadow-rose-100',
+    },
+    slate: {
+      spinning: 'bg-slate-100 border-purple-200 text-purple-500',
+      locked: 'bg-white border-purple-200 text-slate-800 shadow-2xs',
+    },
+  };
+  const palette = colorMap[accent] || colorMap.purple;
+
+  return (
+    <div className="inline-flex items-center justify-center gap-1 sm:gap-1.5">
+      {displayDigits.map((digit, idx) => {
+        const isLocked = idx < lockedCount;
+        return (
+          <span
+            key={idx}
+            className={`relative inline-flex items-center justify-center font-black border overflow-hidden select-none transition-all duration-150 ${sizeClass} ${
+              isLocked ? `${palette.locked} scale-100` : `${palette.spinning} scale-[0.97]`
+            }`}
+            style={{
+              boxShadow: isLocked
+                ? 'inset 0 2px 3px rgba(255,255,255,0.9), inset 0 -2px 4px rgba(139,92,246,0.08), 0 2px 6px rgba(168,85,247,0.12)'
+                : 'inset 0 4px 6px rgba(15,23,42,0.10), inset 0 -4px 6px rgba(15,23,42,0.10)',
+            }}
+          >
+            <span
+              className={`inline-block transition-transform duration-150 ${
+                isLocked ? 'translate-y-0 blur-0' : 'animate-pulse blur-[0.4px]'
+              }`}
+            >
+              {digit}
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
 
 const LOTTERY_API_URL = 'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/getThaiLottery';
 
@@ -170,6 +440,13 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
   const [checkResults, setCheckResults] = useState(null);
   const [showMorePrizes, setShowMorePrizes] = useState(false);
 
+  // Slot-machine animation & sound SFX states
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [drawSpinKey, setDrawSpinKey] = useState(0);
+  const [isSpinningCheck, setIsSpinningCheck] = useState(false);
+  const [spinningTicketNum, setSpinningTicketNum] = useState('');
+  const [checkSpinKey, setCheckSpinKey] = useState(0);
+
   // 2D Barcode Scanner & Anti-Tamper Check state
   const [showScanWarning, setShowScanWarning] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -178,8 +455,50 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
   const [showGenuineGuide, setShowGenuineGuide] = useState(false);
 
   const scannerInstanceRef = useRef(null);
+  const checkTimerRef = useRef(null);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
   const prizesRef = useRef(null);
   prizesRef.current = lotteryData?.prizes || null;
+
+  // Unlock Web Audio on first user interaction so slot ticks work on mobile
+  useEffect(() => {
+    const unlock = () => {
+      if (soundEnabledRef.current) getLottoAudioCtx();
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      if (checkTimerRef.current) clearTimeout(checkTimerRef.current);
+    };
+  }, []);
+
+  const runAnimatedCheck = useCallback((validTickets, currentPrizes) => {
+    if (!validTickets.length || !currentPrizes) return;
+    if (checkTimerRef.current) clearTimeout(checkTimerRef.current);
+    if (soundEnabledRef.current) getLottoAudioCtx();
+
+    const results = validTickets.map((t) => checkTicketAgainstPrizes(t, currentPrizes));
+    const totalWin = results.reduce((s, r) => s + r.totalPrize, 0);
+
+    setCheckResults(null);
+    setSpinningTicketNum(validTickets[0]);
+    setCheckSpinKey((k) => k + 1);
+    setIsSpinningCheck(true);
+
+    // Reveal verdict right after the 6 slot reels finish locking in
+    checkTimerRef.current = setTimeout(() => {
+      setIsSpinningCheck(false);
+      setCheckResults(results);
+      if (soundEnabledRef.current) {
+        if (totalWin > 0) {
+          playWinFanfare(totalWin >= 100000);
+        } else {
+          playMissSound();
+        }
+      }
+    }, 1320);
+  }, []);
 
   const drawOptions = useMemo(() => buildPastDrawOptions(latestDateIso), [latestDateIso]);
 
@@ -202,6 +521,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
         throw new Error(data.error || 'ไม่พบข้อมูลผลสลากงวดนี้ (อาจตรงวันหยุดนักขัตฤกษ์ที่เลื่อนวันออก)');
       }
       setLotteryData(data);
+      setDrawSpinKey((k) => k + 1);
       if (drawOpt.key === 'latest' && data.date) {
         setLatestDateIso(data.date);
       }
@@ -259,7 +579,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 return [parsed.ticket6, ...filled].slice(0, 10);
               });
               if (prizesRef.current) {
-                setCheckResults([checkTicketAgainstPrizes(parsed.ticket6, prizesRef.current)]);
+                runAnimatedCheck([parsed.ticket6], prizesRef.current);
               }
             }
           },
@@ -311,11 +631,10 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
 
   const handleCheckNow = (e) => {
     e?.preventDefault?.();
-    if (!lotteryData?.prizes) return;
+    if (!lotteryData?.prizes || isSpinningCheck) return;
     const validTickets = ticketInputs.map((t) => t.replace(/\D/g, '')).filter((t) => t.length === 6);
     if (validTickets.length === 0) return;
-    const results = validTickets.map((t) => checkTicketAgainstPrizes(t, lotteryData.prizes));
-    setCheckResults(results);
+    runAnimatedCheck(validTickets, lotteryData.prizes);
   };
 
   const grandTotalWin = useMemo(
@@ -342,8 +661,29 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
         </select>
         <button
           type="button"
+          onClick={() => {
+            const next = !soundEnabled;
+            setSoundEnabled(next);
+            if (next) {
+              getLottoAudioCtx();
+              playReelLock(2);
+            }
+          }}
+          className={`px-3 py-2.5 rounded-2xl border text-xs font-bold flex items-center justify-center shadow-2xs cursor-pointer transition-colors ${
+            soundEnabled
+              ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+              : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100'
+          }`}
+          title={soundEnabled ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+          aria-label={soundEnabled ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+        >
+          {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+        </button>
+        <button
+          type="button"
           disabled={loading}
           onClick={() => {
+            if (soundEnabled) getLottoAudioCtx();
             const opt = drawOptions.find((o) => o.key === selectedDrawKey) || { key: 'latest' };
             fetchDraw(opt, true);
           }}
@@ -564,21 +904,50 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
 
         <button
           type="submit"
-          disabled={loading || !prizes || ticketInputs.every((t) => t.length < 6)}
-          className="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 hover:brightness-105 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md shadow-pink-200 disabled:opacity-40 cursor-pointer"
+          disabled={loading || isSpinningCheck || !prizes || ticketInputs.every((t) => t.length < 6)}
+          className="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500 hover:brightness-105 text-white font-black text-sm flex items-center justify-center gap-2 shadow-md shadow-pink-200 disabled:opacity-50 cursor-pointer active:scale-[0.98] transition-all"
         >
-          <Search size={16} /> ตรวจรางวัลทันที
+          {isSpinningCheck ? (
+            <>
+              <Loader2 size={16} className="animate-spin" /> กำลังหมุนลุ้นผลรางวัล...
+            </>
+          ) : (
+            <>
+              <Search size={16} /> ตรวจรางวัลทันที
+            </>
+          )}
         </button>
 
+        {/* Slot-Machine Checking Suspense Reveal */}
+        {isSpinningCheck && (
+          <div className="pt-2.5 border-t border-purple-100 animate-in fade-in">
+            <div className="rounded-2xl bg-gradient-to-r from-amber-50 via-purple-50 to-pink-50 border border-purple-200 p-4 text-center space-y-2.5 shadow-inner">
+              <div className="text-xs font-black text-purple-700 animate-pulse">
+                🎰 กำลังลุ้นตรวจเลขสลากของคุณ...
+              </div>
+              <SlotDigits
+                value={spinningTicketNum}
+                spinKey={checkSpinKey}
+                size="lg"
+                soundEnabled={soundEnabled}
+                playAudio={true}
+                baseDelayMs={260}
+                stepDelayMs={160}
+                accent="purple"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Check Results */}
-        {checkResults && (
-          <div className="pt-2.5 border-t border-purple-100 space-y-2.5 animate-in fade-in">
+        {!isSpinningCheck && checkResults && (
+          <div className="pt-2.5 border-t border-purple-100 space-y-2.5 animate-in fade-in zoom-in-95 duration-200">
             {grandTotalWin > 0 ? (
-              <div className="rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 p-3.5 text-center space-y-1.5">
-                <div className="text-sm font-black text-emerald-700">
-                  🎉 ยินดีด้วยค่ะ! คุณถูกรางวัลรวม ฿{grandTotalWin.toLocaleString()}!
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-50 via-amber-50/70 to-teal-50 border-2 border-emerald-300 p-4 text-center space-y-1.5 shadow-md shadow-emerald-100">
+                <div className="text-base font-black text-emerald-700 animate-bounce">
+                  {grandTotalWin >= 100000 ? '🏆✨ แจ็คพอตแตก!!' : '🎉 ยินดีด้วยค่ะ!'} คุณถูกรางวัลรวม ฿{grandTotalWin.toLocaleString()}!
                 </div>
-                <p className="text-[11px] text-emerald-800/80">
+                <p className="text-[11px] text-emerald-800/85 font-medium">
                   เฮงรับทรัพย์แล้ว แวะมาเติมออร่าความสวยฉลองที่ IRIS เกาะสมุยกันนะคะ ✨
                 </p>
                 {onNavigateShop && (
@@ -588,16 +957,16 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                       onClose?.();
                       onNavigateShop();
                     }}
-                    className="mt-1 px-4 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="mt-1 px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <ShoppingBag size={13} /> ช้อปฉลองรับทรัพย์
                   </button>
                 )}
               </div>
             ) : (
-              <div className="rounded-2xl bg-purple-50/80 border border-purple-100 p-3 text-center space-y-1.5">
+              <div className="rounded-2xl bg-gradient-to-r from-purple-50/90 to-rose-50/70 border border-purple-200/80 p-3.5 text-center space-y-1.5">
                 <div className="text-xs font-black text-slate-700">
-                  💖 ยังไม่ถูกรางวัลในงวดนี้ ไม่เป็นไรนะคะ งวดหน้าเอาใหม่!
+                  😅 เสียดายจัง! ยังไม่ถูกรางวัลในงวดนี้ ไม่เป็นไรนะคะ งวดหน้าเอาใหม่! 💖
                 </div>
                 <button
                   type="button"
@@ -671,42 +1040,93 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
             )}
           </div>
 
-          {/* 1st Prize */}
-          <div className="rounded-3xl bg-gradient-to-r from-amber-50 via-rose-50 to-purple-50 border border-amber-200 p-4 text-center shadow-2xs">
-            <div className="text-[11px] font-bold text-amber-800">
-              🏆 รางวัลที่ 1 (รางวัลละ ฿{Number(prizes.first?.price || 6000000).toLocaleString()})
+          {/* 1st Prize (Slot-Machine Reveal on Open) */}
+          <div className="rounded-3xl bg-gradient-to-r from-amber-50 via-rose-50 to-purple-50 border border-amber-200 p-4 text-center shadow-2xs space-y-2">
+            <div className="flex items-center justify-center gap-2">
+              <span className="text-[11px] font-bold text-amber-800">
+                🏆 รางวัลที่ 1 (รางวัลละ ฿{Number(prizes.first?.price || 6000000).toLocaleString()})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (soundEnabled) getLottoAudioCtx();
+                  setDrawSpinKey((k) => k + 1);
+                }}
+                className="text-[10px] font-black text-purple-600 hover:text-purple-800 bg-white/80 border border-purple-200 rounded-full px-2 py-0.5 cursor-pointer"
+                title="หมุนตัวเลขอีกครั้ง"
+              >
+                🎰 หมุนซ้ำ
+              </button>
             </div>
-            <div className="text-3xl font-black tracking-[0.2em] text-purple-800 mt-1">
-              {prizes.first?.numbers?.[0] || '------'}
+            <div className="pt-0.5">
+              <SlotDigits
+                value={prizes.first?.numbers?.[0] || '------'}
+                spinKey={drawSpinKey}
+                size="lg"
+                soundEnabled={soundEnabled}
+                playAudio={true}
+                baseDelayMs={220}
+                stepDelayMs={150}
+                accent="purple"
+              />
             </div>
           </div>
 
-          {/* 3-Digit Front / Back & 2-Digit */}
+          {/* 3-Digit Front / Back & 2-Digit (Slot-Machine Reveal) */}
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-2xl bg-white border border-purple-100 p-2.5 text-center shadow-2xs">
               <div className="text-[10px] font-bold text-slate-500">เลขหน้า 3 ตัว</div>
-              <div className="text-sm font-black text-slate-800 mt-1 space-x-1.5">
-                {(prizes.last3f?.numbers || []).map((n) => (
-                  <span key={n} className="inline-block tracking-wider">{n}</span>
+              <div className="mt-1.5 flex flex-col items-center gap-1">
+                {(prizes.last3f?.numbers || []).map((n, i) => (
+                  <SlotDigits
+                    key={`${n}-${i}`}
+                    value={n}
+                    spinKey={drawSpinKey}
+                    size="sm"
+                    soundEnabled={soundEnabled}
+                    playAudio={false}
+                    baseDelayMs={420 + i * 180}
+                    stepDelayMs={110}
+                    accent="slate"
+                  />
                 ))}
               </div>
-              <div className="text-[9.5px] text-purple-600 font-bold mt-0.5">฿4,000</div>
+              <div className="text-[9.5px] text-purple-600 font-bold mt-1">฿4,000</div>
             </div>
 
             <div className="rounded-2xl bg-white border border-purple-100 p-2.5 text-center shadow-2xs">
               <div className="text-[10px] font-bold text-slate-500">เลขท้าย 3 ตัว</div>
-              <div className="text-sm font-black text-slate-800 mt-1 space-x-1.5">
-                {(prizes.last3b?.numbers || []).map((n) => (
-                  <span key={n} className="inline-block tracking-wider">{n}</span>
+              <div className="mt-1.5 flex flex-col items-center gap-1">
+                {(prizes.last3b?.numbers || []).map((n, i) => (
+                  <SlotDigits
+                    key={`${n}-${i}`}
+                    value={n}
+                    spinKey={drawSpinKey}
+                    size="sm"
+                    soundEnabled={soundEnabled}
+                    playAudio={false}
+                    baseDelayMs={520 + i * 180}
+                    stepDelayMs={110}
+                    accent="slate"
+                  />
                 ))}
               </div>
-              <div className="text-[9.5px] text-purple-600 font-bold mt-0.5">฿4,000</div>
+              <div className="text-[9.5px] text-purple-600 font-bold mt-1">฿4,000</div>
             </div>
 
-            <div className="rounded-2xl bg-gradient-to-b from-rose-50 to-pink-50 border border-rose-200 p-2.5 text-center shadow-2xs">
+            <div className="rounded-2xl bg-gradient-to-b from-rose-50 to-pink-50 border border-rose-200 p-2.5 text-center shadow-2xs flex flex-col justify-between">
               <div className="text-[10px] font-bold text-rose-700">เลขท้าย 2 ตัว</div>
-              <div className="text-xl font-black text-rose-600 mt-0.5 tracking-widest">
-                {prizes.last2?.numbers?.[0] || '--'}
+              <div className="my-1.5 flex items-center justify-center">
+                <SlotDigits
+                  value={prizes.last2?.numbers?.[0] || '--'}
+                  spinKey={drawSpinKey}
+                  size="md"
+                  soundEnabled={soundEnabled}
+                  playAudio={false}
+                  baseDelayMs={680}
+                  stepDelayMs={160}
+                  accent="rose"
+                />
               </div>
               <div className="text-[9.5px] text-rose-600 font-bold">฿2,000</div>
             </div>

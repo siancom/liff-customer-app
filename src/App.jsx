@@ -96,6 +96,7 @@ import DailyLuckyColorModal from './components/modals/DailyLuckyColorModal';
 import DailyMysteryDealModal from './components/modals/DailyMysteryDealModal';
 import GlowDiaryModal from './components/modals/GlowDiaryModal';
 import IrisAiChatModal from './components/modals/IrisAiChatModal';
+import IrisFacialSpaGameModal from './components/modals/IrisFacialSpaGameModal';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -491,6 +492,7 @@ export default function CustomerApp() {
   const [showMysteryDealModal, setShowMysteryDealModal] = useState(false);
   const [showGlowDiaryModal, setShowGlowDiaryModal] = useState(false);
   const [showAiChatModal, setShowAiChatModal] = useState(false);
+  const [showSpaGameModal, setShowSpaGameModal] = useState(false);
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4357,6 +4359,7 @@ export default function CustomerApp() {
                 onOpenMysteryDeal={featureFlags.dailyMysteryDeal !== false ? () => setShowMysteryDealModal(true) : null}
                 onOpenGlowDiary={featureFlags.glowDiary !== false ? () => setShowGlowDiaryModal(true) : null}
                 onOpenAiChat={featureFlags.irisAiChat !== false ? () => setShowAiChatModal(true) : null}
+                onOpenSpaGame={featureFlags.irisSpaGame !== false ? () => setShowSpaGameModal(true) : null}
                 pointsEnabled={featureFlags.points !== false}
                 gamificationEnabled={featureFlags.gamification !== false}
                 couponsEnabled={featureFlags.coupons !== false}
@@ -4737,7 +4740,7 @@ export default function CustomerApp() {
         </footer>
 
         {/* --- BOTTOM NAVIGATION BAR (Mobile Only < 1024px) --- */}
-        {!(showTarotModal || showRunCampaignModal || showRadioModal || showWeatherModal || showTvModal || showDailyGlowModal || showSamuiHubModal || showLuckyColorModal || showMysteryDealModal || showGlowDiaryModal || showAiChatModal) && (
+        {!(showTarotModal || showRunCampaignModal || showRadioModal || showWeatherModal || showTvModal || showDailyGlowModal || showSamuiHubModal || showLuckyColorModal || showMysteryDealModal || showGlowDiaryModal || showAiChatModal || showSpaGameModal) && (
         <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-xl border-t border-gray-200/60 pb-safe z-40">
           <div className="flex justify-between items-center px-1 h-[70px] relative">
              <button onClick={() => setActiveNav('home')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'home' ? 'text-teal-600' : 'text-gray-400 hover:text-gray-600'}`}>
@@ -4852,6 +4855,13 @@ export default function CustomerApp() {
           onOpenAdminChat={() => setShowChat(true)}
           onGoToBooking={() => setActiveNav('booking')}
           onNavigateShop={() => setActiveNav('shop')}
+          showToast={showToast}
+        />
+
+        <IrisFacialSpaGameModal
+          isOpen={showSpaGameModal}
+          onClose={() => setShowSpaGameModal(false)}
+          onGoToBooking={() => setActiveNav('booking')}
           showToast={showToast}
         />
 

@@ -905,6 +905,7 @@ function SlotReel({
   textClass,
   durationMs,
   accent = 'purple',
+  highlightMode = 'none', // 'none' | 'win' | 'nearmiss'
   onLock,
 }) {
   const stripRef = useRef(null);
@@ -1017,14 +1018,23 @@ function SlotReel({
     <div
       className={`relative overflow-hidden rounded-xl border border-white/90 select-none transition-all duration-200 ${widthClass} ${accentStyle} ${
         flash ? 'scale-[1.06]' : 'scale-100'
+      } ${
+        locked && highlightMode === 'nearmiss'
+          ? 'iris-nearmiss-digit-blink'
+          : locked && highlightMode === 'win'
+            ? 'iris-digit-blink'
+            : ''
       }`}
       style={{
         height: `${cellHeight}px`,
-        boxShadow: flash
-          ? '0 0 18px rgba(250, 204, 21, 0.75), 0 0 8px rgba(168, 85, 247, 0.35), inset 0 1px 2px rgba(255,255,255,0.95)'
-          : locked
-            ? `0 3px 12px ${glowColor}, 0 0 0 1px rgba(255,255,255,0.7), inset 0 1px 2px rgba(255,255,255,0.95)`
-            : 'inset 0 6px 10px rgba(15,23,42,0.12), inset 0 -6px 10px rgba(15,23,42,0.12)',
+        boxShadow:
+          locked && (highlightMode === 'nearmiss' || highlightMode === 'win')
+            ? undefined
+            : flash
+              ? '0 0 18px rgba(250, 204, 21, 0.75), 0 0 8px rgba(168, 85, 247, 0.35), inset 0 1px 2px rgba(255,255,255,0.95)'
+              : locked
+                ? `0 3px 12px ${glowColor}, 0 0 0 1px rgba(255,255,255,0.7), inset 0 1px 2px rgba(255,255,255,0.95)`
+                : 'inset 0 6px 10px rgba(15,23,42,0.12), inset 0 -6px 10px rgba(15,23,42,0.12)',
       }}
     >
       {/* Top & bottom 3D curved drum vignette */}
@@ -1069,6 +1079,7 @@ function SlotDigits({
   accent = 'purple', // 'purple' | 'rose' | 'slate'
   isWinner = false,
   isNearMiss = false,
+  nearMissIndices = null, // Set<number> of specific digit positions to blink
 }) {
   const targetDigits = String(value || '').split('');
   const soundEnabledRef = useRef(soundEnabled);
@@ -1156,6 +1167,13 @@ function SlotDigits({
           textClass={dims.textClass}
           durationMs={reelDurations[idx] || 1000}
           accent={accent}
+          highlightMode={
+            isWinner
+              ? 'win'
+              : isNearMiss && (!nearMissIndices || nearMissIndices.size === 0 || nearMissIndices.has(idx))
+                ? 'nearmiss'
+                : 'none'
+          }
           onLock={handleReelLock}
         />
       ))}
@@ -1278,30 +1296,34 @@ function findNearMisses(ticket6, prizes, winKeysSet = new Set()) {
 
   const nearList = [];
   const sortDigits = (s) => s.split('').sort().join('');
-  const samePosCount = (a, b) => {
-    let c = 0;
-    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) c++;
-    return c;
+  const getMatchedPositions = (a, b) => {
+    const pos = [];
+    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] === b[i]) pos.push(i);
+    return pos;
   };
 
   // 1. Near 1st Prize (within ±15 OR >= 4 matching digits in same position)
   const firstNum = prizes.first?.numbers?.[0];
   if (firstNum && !winKeysSet.has('first') && !winKeysSet.has('near1')) {
     const diff = Math.abs(Number(num) - Number(firstNum));
-    const matches = samePosCount(num, firstNum);
+    const matchedPos = getMatchedPositions(num, firstNum);
     if (diff <= 15) {
       nearList.push({
         key: 'first',
         prizeNum: firstNum,
         reason: `เฉียดรางวัลที่ 1 แค่ ${diff} แต้ม!`,
         badge: '🤏 เฉียดนิดเดียว!',
+        prizeIndices: matchedPos.length > 0 ? matchedPos : [0, 1, 2, 3, 4, 5],
+        ticketIndices: matchedPos.length > 0 ? matchedPos : [0, 1, 2, 3, 4, 5],
       });
-    } else if (matches >= 4) {
+    } else if (matchedPos.length >= 4) {
       nearList.push({
         key: 'first',
         prizeNum: firstNum,
-        reason: `ตรงรางวัลที่ 1 ตั้ง ${matches}/6 หลัก!`,
-        badge: `✨ ตรง ${matches} หลัก!`,
+        reason: `ตรงรางวัลที่ 1 ตั้ง ${matchedPos.length}/6 หลัก!`,
+        badge: `✨ ตรง ${matchedPos.length} หลัก!`,
+        prizeIndices: matchedPos,
+        ticketIndices: matchedPos,
       });
     }
   }
@@ -1318,13 +1340,18 @@ function findNearMisses(ticket6, prizes, winKeysSet = new Set()) {
         prizeNum: last2Prize,
         reason: `เลขท้าย 2 ตัวออกเลขกลับ! (ของคุณ ${myLast2} • ออก ${last2Prize})`,
         badge: '🔄 เลขกลับ!',
+        prizeIndices: [0, 1],
+        ticketIndices: [4, 5],
       });
     } else if (diff2 > 0 && diff2 <= 2) {
+      const m2 = getMatchedPositions(myLast2, last2Prize);
       nearList.push({
         key: 'last2',
         prizeNum: last2Prize,
         reason: `เลขท้าย 2 ตัวเฉียดแค่ ${diff2} แต้ม! (ของคุณ ${myLast2} • ออก ${last2Prize})`,
         badge: `🤏 เฉียด ±${diff2}!`,
+        prizeIndices: m2.length > 0 ? m2 : [0, 1],
+        ticketIndices: m2.length > 0 ? m2.map((i) => i + 4) : [4, 5],
       });
     }
   }
@@ -1335,13 +1362,15 @@ function findNearMisses(ticket6, prizes, winKeysSet = new Set()) {
     for (const p3 of prizes.last3f?.numbers || []) {
       const diff3 = Math.abs(Number(myFront3) - Number(p3));
       const isPerm = sortDigits(myFront3) === sortDigits(p3) && myFront3 !== p3;
-      const posMatches = samePosCount(myFront3, p3);
+      const m3 = getMatchedPositions(myFront3, p3);
       if (isPerm) {
         nearList.push({
           key: 'last3f',
           prizeNum: p3,
           reason: `เลขหน้า 3 ตัวออกโต๊ด! (ของคุณ ${myFront3} • ออก ${p3})`,
           badge: '🔄 โต๊ด!',
+          prizeIndices: [0, 1, 2],
+          ticketIndices: [0, 1, 2],
         });
         break;
       } else if (diff3 > 0 && diff3 <= 2) {
@@ -1350,14 +1379,18 @@ function findNearMisses(ticket6, prizes, winKeysSet = new Set()) {
           prizeNum: p3,
           reason: `เลขหน้า 3 ตัวเฉียดแค่ ${diff3} แต้ม! (ของคุณ ${myFront3} • ออก ${p3})`,
           badge: `🤏 เฉียด ±${diff3}!`,
+          prizeIndices: m3.length > 0 ? m3 : [0, 1, 2],
+          ticketIndices: m3.length > 0 ? m3 : [0, 1, 2],
         });
         break;
-      } else if (posMatches === 2) {
+      } else if (m3.length === 2) {
         nearList.push({
           key: 'last3f',
           prizeNum: p3,
           reason: `เลขหน้า 3 ตัวตรง 2 หลัก! (ของคุณ ${myFront3} • ออก ${p3})`,
           badge: '✨ ตรง 2/3 หลัก!',
+          prizeIndices: m3,
+          ticketIndices: m3,
         });
         break;
       }
@@ -1370,13 +1403,15 @@ function findNearMisses(ticket6, prizes, winKeysSet = new Set()) {
     for (const p3 of prizes.last3b?.numbers || []) {
       const diff3 = Math.abs(Number(myBack3) - Number(p3));
       const isPerm = sortDigits(myBack3) === sortDigits(p3) && myBack3 !== p3;
-      const posMatches = samePosCount(myBack3, p3);
+      const m3 = getMatchedPositions(myBack3, p3);
       if (isPerm) {
         nearList.push({
           key: 'last3b',
           prizeNum: p3,
           reason: `เลขท้าย 3 ตัวออกโต๊ด! (ของคุณ ${myBack3} • ออก ${p3})`,
           badge: '🔄 โต๊ด!',
+          prizeIndices: [0, 1, 2],
+          ticketIndices: [3, 4, 5],
         });
         break;
       } else if (diff3 > 0 && diff3 <= 2) {
@@ -1385,14 +1420,18 @@ function findNearMisses(ticket6, prizes, winKeysSet = new Set()) {
           prizeNum: p3,
           reason: `เลขท้าย 3 ตัวเฉียดแค่ ${diff3} แต้ม! (ของคุณ ${myBack3} • ออก ${p3})`,
           badge: `🤏 เฉียด ±${diff3}!`,
+          prizeIndices: m3.length > 0 ? m3 : [0, 1, 2],
+          ticketIndices: m3.length > 0 ? m3.map((i) => i + 3) : [3, 4, 5],
         });
         break;
-      } else if (posMatches === 2) {
+      } else if (m3.length === 2) {
         nearList.push({
           key: 'last3b',
           prizeNum: p3,
           reason: `เลขท้าย 3 ตัวตรง 2 หลัก! (ของคุณ ${myBack3} • ออก ${p3})`,
           badge: '✨ ตรง 2/3 หลัก!',
+          prizeIndices: m3,
+          ticketIndices: m3.map((i) => i + 3),
         });
         break;
       }
@@ -1724,7 +1763,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
       last2: new Set(),
     };
     const nearMap = {
-      first: new Map(), // prizeNum -> badge
+      first: new Map(), // prizeNum -> { badge, indices: Set<number> }
       last3f: new Map(),
       last3b: new Map(),
       last2: new Map(),
@@ -1739,7 +1778,10 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
         });
         (r.nearMisses || []).forEach((nm) => {
           if (nm.key && nearMap[nm.key] && nm.prizeNum && !winMap[nm.key].has(nm.prizeNum)) {
-            nearMap[nm.key].set(nm.prizeNum, nm.badge);
+            const existing = nearMap[nm.key].get(nm.prizeNum);
+            const idxSet = existing ? new Set(existing.indices) : new Set();
+            (nm.prizeIndices || []).forEach((i) => idxSet.add(i));
+            nearMap[nm.key].set(nm.prizeNum, { badge: nm.badge, indices: idxSet });
           }
           if (nm.reason) notes.push(nm.reason);
         });
@@ -1815,6 +1857,23 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
         }
         .iris-digit-blink {
           animation: irisDigitBlink 0.62s ease-in-out infinite;
+        }
+        @keyframes irisNearMissDigitBlink {
+          0%, 100% {
+            background-color: rgba(255, 237, 213, 0.96);
+            color: #c2410c;
+            box-shadow: 0 0 14px 3px rgba(251, 146, 60, 0.65);
+            transform: scale(1.05);
+          }
+          50% {
+            background-color: rgba(251, 146, 60, 0.92);
+            color: #ffffff;
+            box-shadow: 0 0 18px 5px rgba(244, 114, 182, 0.55);
+            transform: scale(1);
+          }
+        }
+        .iris-nearmiss-digit-blink {
+          animation: irisNearMissDigitBlink 0.72s ease-in-out infinite;
         }
       `}</style>
 
@@ -2184,6 +2243,9 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 const front3Match = winKeys.has('last3f');
                 const back3Match = winKeys.has('last3b');
                 const back2Match = winKeys.has('last2');
+                const nearTicketIndices = new Set(
+                  (r.nearMisses || []).flatMap((nm) => nm.ticketIndices || [])
+                );
 
                 return (
                   <div
@@ -2191,24 +2253,29 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                     className={`rounded-2xl px-3.5 py-2.5 border flex items-center justify-between gap-2 ${
                       r.wins.length > 0
                         ? 'bg-emerald-50 border-emerald-300 shadow-sm shadow-emerald-100'
-                        : 'bg-slate-50 border-slate-200/80'
+                        : nearTicketIndices.size > 0
+                          ? 'bg-amber-50/70 border-amber-200/80 shadow-2xs'
+                          : 'bg-slate-50 border-slate-200/80'
                     }`}
                   >
                     <div>
-                      <div className="flex items-center gap-0.5">
+                      <div className="flex items-center gap-1">
                         {r.ticket.split('').map((ch, dIdx) => {
                           const isDigitMatched =
                             fullMatch ||
                             (front3Match && dIdx < 3) ||
                             (back3Match && dIdx >= 3) ||
                             (back2Match && dIdx >= 4);
+                          const isDigitNear = !isDigitMatched && nearTicketIndices.has(dIdx);
                           return (
                             <span
                               key={dIdx}
-                              className={`inline-flex items-center justify-center w-6 h-7 rounded-lg text-sm font-black ${
+                              className={`inline-flex items-center justify-center w-6 h-7 rounded-lg text-sm font-black transition-all ${
                                 isDigitMatched
                                   ? 'iris-digit-blink'
-                                  : 'text-slate-800'
+                                  : isDigitNear
+                                    ? 'iris-nearmiss-digit-blink'
+                                    : 'text-slate-700'
                               }`}
                             >
                               {ch}
@@ -2287,7 +2354,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 </span>
               ) : nearMissMatches.first.has(prizes.first?.numbers?.[0]) ? (
                 <span className="text-[10px] font-black bg-orange-500 text-white rounded-full px-2.5 py-0.5 animate-pulse shadow-sm">
-                  {nearMissMatches.first.get(prizes.first?.numbers?.[0])}
+                  {nearMissMatches.first.get(prizes.first?.numbers?.[0])?.badge}
                 </span>
               ) : null}
               <button
@@ -2314,6 +2381,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 accent="purple"
                 isWinner={winningMatches.first.has(prizes.first?.numbers?.[0])}
                 isNearMiss={nearMissMatches.first.has(prizes.first?.numbers?.[0])}
+                nearMissIndices={nearMissMatches.first.get(prizes.first?.numbers?.[0])?.indices || null}
               />
             </div>
           </div>
@@ -2334,7 +2402,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 <div className="text-[9px] font-black text-emerald-700 animate-pulse mt-0.5">✨ ถูกรางวัล!</div>
               ) : nearMissMatches.last3f.size > 0 ? (
                 <div className="text-[9px] font-black text-orange-600 animate-pulse mt-0.5">
-                  {Array.from(nearMissMatches.last3f.values())[0]}
+                  {Array.from(nearMissMatches.last3f.values())[0]?.badge}
                 </div>
               ) : null}
               <div className="mt-1.5 flex flex-col items-center gap-1.5">
@@ -2351,6 +2419,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                     accent="slate"
                     isWinner={winningMatches.last3f.has(n)}
                     isNearMiss={nearMissMatches.last3f.has(n)}
+                    nearMissIndices={nearMissMatches.last3f.get(n)?.indices || null}
                   />
                 ))}
               </div>
@@ -2371,7 +2440,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                 <div className="text-[9px] font-black text-emerald-700 animate-pulse mt-0.5">✨ ถูกรางวัล!</div>
               ) : nearMissMatches.last3b.size > 0 ? (
                 <div className="text-[9px] font-black text-orange-600 animate-pulse mt-0.5">
-                  {Array.from(nearMissMatches.last3b.values())[0]}
+                  {Array.from(nearMissMatches.last3b.values())[0]?.badge}
                 </div>
               ) : null}
               <div className="mt-1.5 flex flex-col items-center gap-1.5">
@@ -2388,6 +2457,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                     accent="slate"
                     isWinner={winningMatches.last3b.has(n)}
                     isNearMiss={nearMissMatches.last3b.has(n)}
+                    nearMissIndices={nearMissMatches.last3b.get(n)?.indices || null}
                   />
                 ))}
               </div>
@@ -2409,7 +2479,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                   <div className="text-[9px] font-black text-emerald-700 animate-pulse mt-0.5">✨ ถูกรางวัล!</div>
                 ) : nearMissMatches.last2.size > 0 ? (
                   <div className="text-[9px] font-black text-orange-600 animate-pulse mt-0.5">
-                    {Array.from(nearMissMatches.last2.values())[0]}
+                    {Array.from(nearMissMatches.last2.values())[0]?.badge}
                   </div>
                 ) : null}
               </div>
@@ -2425,6 +2495,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
                   accent="rose"
                   isWinner={winningMatches.last2.has(prizes.last2?.numbers?.[0])}
                   isNearMiss={nearMissMatches.last2.has(prizes.last2?.numbers?.[0])}
+                  nearMissIndices={nearMissMatches.last2.get(prizes.last2?.numbers?.[0])?.indices || null}
                 />
               </div>
               <div className="text-[9.5px] text-rose-600 font-bold">฿2,000</div>

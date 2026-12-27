@@ -22,6 +22,9 @@ export default function AddressModal({
         district: '',
         province: '',
         zipcode: '',
+        lat: null,
+        lng: null,
+        mapsUrl: '',
     });
     const [errorMsg, setErrorMsg] = useState('');
 
@@ -37,6 +40,9 @@ export default function AddressModal({
             district: extracted.district || '',
             province: extracted.province || '',
             zipcode: extracted.zipcode || '',
+            lat: extracted.lat ?? null,
+            lng: extracted.lng ?? null,
+            mapsUrl: extracted.mapsUrl || '',
         });
     }, [isAddressModalOpen, customerData, lineProfile]);
 

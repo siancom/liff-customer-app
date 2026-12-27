@@ -131,6 +131,7 @@ export default function CartCheckoutModal({
                 const estimatedFee = Math.max(35, Math.round(32 + distanceKm * 9));
                 const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
                 setLinemanGps({ lat, lng, distanceKm, estimatedFee, mapsUrl });
+                setDeliveryInfo((prev) => ({ ...prev, lat, lng, mapsUrl }));
                 setLinemanLocating(false);
             },
             () => {
@@ -158,8 +159,23 @@ export default function CartCheckoutModal({
                 district: extracted.district || '',
                 province: extracted.province || '',
                 zipcode: extracted.zipcode || '',
+                lat: extracted.lat ?? null,
+                lng: extracted.lng ?? null,
+                mapsUrl: extracted.mapsUrl || '',
             };
             setDeliveryInfo(initialAddr);
+            if (extracted.lat != null && extracted.lng != null) {
+                const origin = getBranchCoords(selectedBranch);
+                const distanceKm = calcDistanceKm(origin.lat, origin.lng, extracted.lat, extracted.lng);
+                const estimatedFee = Math.max(35, Math.round(32 + distanceKm * 9));
+                setLinemanGps({
+                    lat: extracted.lat,
+                    lng: extracted.lng,
+                    distanceKm,
+                    estimatedFee,
+                    mapsUrl: extracted.mapsUrl || `https://www.google.com/maps?q=${extracted.lat},${extracted.lng}`,
+                });
+            }
             const check = validateStandardAddress(initialAddr, { requireRecipient: true });
             setIsEditingAddress(!check.isValid);
         }

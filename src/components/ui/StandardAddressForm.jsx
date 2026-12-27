@@ -6,6 +6,7 @@ import {
   formatStandardAddress,
   validateStandardAddress,
   isBangkokProvince,
+  parseGpsFromText,
 } from '../../utils/thaiAddress';
 
 const THEME_STYLES = {
@@ -60,6 +61,9 @@ export default function StandardAddressForm({
   const [activeField, setActiveField] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [highlightIdx, setHighlightIdx] = useState(-1);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [gpsError, setGpsError] = useState('');
+  const [gpsPasteInput, setGpsPasteInput] = useState('');
 
   const areaContainerRef = useRef(null);
 
@@ -71,6 +75,47 @@ export default function StandardAddressForm({
     district: value?.district ?? '',
     province: value?.province ?? '',
     zipcode: value?.zipcode ?? '',
+    lat: value?.lat ?? null,
+    lng: value?.lng ?? null,
+    mapsUrl: value?.mapsUrl ?? '',
+  };
+
+  const handlePinCurrentGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsError('อุปกรณ์นี้ไม่รองรับการดึงพิกัด GPS กรุณาวางลิงก์ Google Maps แทนค่ะ');
+      return;
+    }
+    setLocatingGps(true);
+    setGpsError('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        emitChange({ lat, lng, mapsUrl: `https://www.google.com/maps?q=${lat},${lng}` });
+        setLocatingGps(false);
+      },
+      () => {
+        setGpsError('ไม่สามารถดึงพิกัดได้ กรุณาอนุญาตการเข้าถึงตำแหน่ง (Location) หรือวางลิงก์แผนที่แทนค่ะ');
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  const handleApplyGpsText = (raw) => {
+    setGpsPasteInput(raw);
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return;
+    const parsed = parseGpsFromText(trimmed);
+    if (parsed) {
+      emitChange({ lat: parsed.lat, lng: parsed.lng, mapsUrl: parsed.mapsUrl });
+      setGpsError('');
+      setGpsPasteInput('');
+    } else if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|www\.google\.com\/maps)/i.test(trimmed)) {
+      emitChange({ lat: null, lng: null, mapsUrl: trimmed });
+      setGpsError('');
+      setGpsPasteInput('');
+    }
   };
 
   const emitChange = (patch) => {
@@ -443,6 +488,71 @@ export default function StandardAddressForm({
             })}
           </div>
         )}
+      </div>
+
+      {/* 📍 ปักหมุดพิกัด GPS รับสินค้า (บันทึกติดโปรไฟล์ ใช้ได้ทั้งร้านส่งเอง & LINE MAN) */}
+      <div className="rounded-xl bg-slate-50/90 border border-slate-200/90 p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-black text-slate-700 flex items-center gap-1.5">
+            <MapPin size={13} className="text-emerald-600 shrink-0" />
+            <span>พิกัด GPS รับสินค้า (สำหรับส่งด่วน / ร้านส่งเอง)</span>
+          </span>
+          {safeVal.lat != null && safeVal.lng != null ? (
+            <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              ✅ ปักหมุดแล้ว
+            </span>
+          ) : (
+            <span className="text-[10px] font-medium text-slate-400">ไม่บังคับ</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handlePinCurrentGps}
+            disabled={locatingGps}
+            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+          >
+            {locatingGps ? <Loader2 size={12} className="animate-spin" /> : <MapPin size={12} />}
+            <span>{locatingGps ? 'กำลังดึงพิกัด...' : safeVal.lat != null ? 'อัปเดตพิกัดปัจจุบัน' : 'ดึงพิกัด GPS ปัจจุบัน'}</span>
+          </button>
+
+          {(safeVal.mapsUrl || (safeVal.lat != null && safeVal.lng != null)) && (
+            <>
+              <a
+                href={safeVal.mapsUrl || `https://www.google.com/maps?q=${safeVal.lat},${safeVal.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1.5 rounded-lg bg-white border border-sky-200 text-sky-700 text-[10.5px] font-black hover:bg-sky-50"
+              >
+                🗺️ ดูหมุดบนแผนที่
+              </a>
+              <button
+                type="button"
+                onClick={() => emitChange({ lat: null, lng: null, mapsUrl: '' })}
+                className="px-2 py-1.5 rounded-lg text-[10.5px] font-bold text-slate-400 hover:text-rose-500 cursor-pointer"
+              >
+                ล้างหมุด
+              </button>
+            </>
+          )}
+        </div>
+
+        {safeVal.lat != null && safeVal.lng != null && (
+          <div className="text-[10.5px] font-mono font-bold text-emerald-800 bg-white border border-emerald-200/80 rounded-lg px-2.5 py-1">
+            🎯 พิกัด: {safeVal.lat}, {safeVal.lng}
+          </div>
+        )}
+
+        <input
+          type="text"
+          value={gpsPasteInput}
+          onChange={(e) => handleApplyGpsText(e.target.value)}
+          placeholder="หรือวางพิกัด (เช่น 9.5357, 100.0623) หรือลิงก์ Google Maps"
+          className="w-full bg-white border border-slate-200 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-700 placeholder:text-slate-400 outline-none"
+        />
+
+        {gpsError && <p className="text-[10px] font-bold text-rose-600">{gpsError}</p>}
       </div>
 
       {showPreview && (safeVal.addressNo || safeVal.subDistrict || safeVal.district || safeVal.province || safeVal.zipcode) && (

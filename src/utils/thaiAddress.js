@@ -412,9 +412,23 @@ export const parseThaiAddress = async (fullAddressText) => {
   };
 };
 
+export function parseGpsFromText(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return null;
+  // Match "lat, lng" or Google Maps URL patterns (?q=lat,lng / @lat,lng / ll=lat,lng)
+  const match = txt.match(/(-?\d{1,2}\.\d{3,8})\s*,\s*(-?\d{1,3}\.\d{3,8})/);
+  if (!match) return null;
+  const lat = Number(Number(match[1]).toFixed(6));
+  const lng = Number(Number(match[2]).toFixed(6));
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return null;
+  }
+  return { lat, lng, mapsUrl: `https://www.google.com/maps?q=${lat},${lng}` };
+}
+
 export function extractCustomerStandardAddress(customer = {}) {
   if (!customer) {
-    return { name: '', phone: '', addressNo: '', subDistrict: '', district: '', province: '', zipcode: '' };
+    return { name: '', phone: '', addressNo: '', subDistrict: '', district: '', province: '', zipcode: '', lat: null, lng: null, mapsUrl: '' };
   }
 
   const rawFull = String(
@@ -472,6 +486,14 @@ export function extractCustomerStandardAddress(customer = {}) {
     addressNo = rawFull;
   }
 
+  const rawLat = customer.deliveryLat ?? customer.lat ?? null;
+  const rawLng = customer.deliveryLng ?? customer.lng ?? null;
+  const lat = rawLat !== null && rawLat !== '' && Number.isFinite(Number(rawLat)) ? Number(rawLat) : null;
+  const lng = rawLng !== null && rawLng !== '' && Number.isFinite(Number(rawLng)) ? Number(rawLng) : null;
+  const mapsUrl = String(
+    customer.deliveryMapsUrl || customer.mapsUrl || (lat != null && lng != null ? `https://www.google.com/maps?q=${lat},${lng}` : '')
+  ).trim();
+
   return {
     name: defaultName === 'ลูกค้าทั่วไป' ? '' : defaultName,
     phone: defaultPhone,
@@ -480,6 +502,9 @@ export function extractCustomerStandardAddress(customer = {}) {
     district: cleanAreaPrefix(customer.district || parsedFallback.district || '', 'district'),
     province: cleanAreaPrefix(rawProv, 'province'),
     zipcode: rawZip,
+    lat,
+    lng,
+    mapsUrl,
   };
 }
 
@@ -534,6 +559,20 @@ export function buildCustomerAddressFirestorePayload(addr = {}) {
   }
   if (addr.phone && String(addr.phone).replace(/\D/g, '')) {
     payload.deliveryPhone = String(addr.phone).replace(/\D/g, '');
+  }
+  if (addr.lat != null && addr.lng != null && Number.isFinite(Number(addr.lat)) && Number.isFinite(Number(addr.lng))) {
+    const cleanLat = Number(Number(addr.lat).toFixed(6));
+    const cleanLng = Number(Number(addr.lng).toFixed(6));
+    const cleanUrl = String(addr.mapsUrl || `https://www.google.com/maps?q=${cleanLat},${cleanLng}`).trim();
+    payload.deliveryLat = cleanLat;
+    payload.deliveryLng = cleanLng;
+    payload.deliveryMapsUrl = cleanUrl;
+    payload.lat = cleanLat;
+    payload.lng = cleanLng;
+    payload.mapsUrl = cleanUrl;
+  } else if (addr.mapsUrl && String(addr.mapsUrl).trim()) {
+    payload.deliveryMapsUrl = String(addr.mapsUrl).trim();
+    payload.mapsUrl = String(addr.mapsUrl).trim();
   }
 
   return payload;

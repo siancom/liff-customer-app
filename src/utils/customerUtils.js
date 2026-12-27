@@ -117,7 +117,8 @@ export const buildCustomerData = (rawCustomer, cleanPhone, dbHistories, dbCourse
                  shippingAddress: matchingOrder.shippingAddress || h.shippingAddress,
                  shippingDetails: matchingOrder.shippingDetails || h.shippingDetails,
                  shippingMethod: matchingOrder.shippingMethod || h.shippingMethod || null,
-                 linemanInfo: matchingOrder.linemanInfo || h.linemanInfo || null
+                 linemanInfo: matchingOrder.linemanInfo || h.linemanInfo || null,
+                 storeDeliveryInfo: matchingOrder.storeDeliveryInfo || h.storeDeliveryInfo || null
              };
          }
      }

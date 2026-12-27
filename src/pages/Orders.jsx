@@ -119,6 +119,7 @@ export default function Orders({
             trackingInfo: od.trackingInfo || null,
             shippingMethod: od.shippingMethod || null,
             linemanInfo: od.linemanInfo || null,
+            storeDeliveryInfo: od.storeDeliveryInfo || null,
             fulfillment: od.fulfillment || null,
             price: od._groupedAmount !== undefined ? od._groupedAmount : parseNumber(getFuzzyKey(od, ["ยอดเงิน", "ยอดสินค้า", "ยอด", "ราคา", "col_19"])),
             itemPrice: od._groupedAmount !== undefined ? od._groupedAmount : parseNumber(getFuzzyKey(od, ["ยอดเงิน", "ยอดสินค้า", "ยอด", "ราคา", "col_19"])),
@@ -341,7 +342,11 @@ export default function Orders({
                     <div className="flex flex-col">
                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[10px] font-mono text-gray-500 font-bold">#{od.orderNo}</span>
-                          {od.shippingMethod === 'lineman' ? (
+                          {od.shippingMethod === 'store_delivery' ? (
+                             <span className="flex items-center text-[9px] text-indigo-700 font-black bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
+                                🚗 ร้านจัดส่งเอง {od.storeDeliveryInfo?.deliveryStatus === 'out_for_delivery' ? '(กำลังไปส่ง)' : od.storeDeliveryInfo?.deliveryStatus === 'delivered' ? '(ส่งแล้ว)' : ''}
+                             </span>
+                          ) : od.shippingMethod === 'lineman' ? (
                              <span className="flex items-center text-[9px] text-[#007A00] font-black bg-[#00B900]/10 px-1.5 py-0.5 rounded border border-[#00B900]/30">
                                 🛵 ส่งด่วน LINE MAN
                              </span>
@@ -349,6 +354,15 @@ export default function Orders({
                              <span className="flex items-center text-[9px] text-blue-600 font-bold bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
                                 <Truck size={9} className="mr-1" /> จัดส่งถึงบ้าน
                              </span>
+                          )}
+                          {od.storeDeliveryInfo?.driverPhone && (
+                             <a
+                               href={`tel:${od.storeDeliveryInfo.driverPhone}`}
+                               onClick={(e) => e.stopPropagation()}
+                               className="flex items-center text-[9px] text-white font-black bg-indigo-600 hover:bg-indigo-700 px-2 py-0.5 rounded-full shadow-2xs"
+                             >
+                                📞 โทรหาผู้ส่ง ({od.storeDeliveryInfo.driverName || 'พนักงานร้าน'})
+                             </a>
                           )}
                           {od.linemanInfo?.trackingUrl && (
                              <a

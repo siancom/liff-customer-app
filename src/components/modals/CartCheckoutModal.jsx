@@ -85,12 +85,13 @@ export default function CartCheckoutModal({
     const [couponDismissed, setCouponDismissed] = useState(false);
     const [showCouponSelector, setShowCouponSelector] = useState(false);
     const [showVipTermsModal, setShowVipTermsModal] = useState(false);
-    // 🛵 LINE MAN Express Delivery (Koh Samui) state
-    const [shippingMethod, setShippingMethod] = useState('parcel'); // 'parcel' | 'lineman'
+    // 🛵 Express / Store Delivery (Koh Samui) state
+    const [shippingMethod, setShippingMethod] = useState('parcel'); // 'parcel' | 'store_delivery' | 'lineman'
     const [linemanGps, setLinemanGps] = useState(null); // { lat, lng, distanceKm, estimatedFee, mapsUrl }
     const [linemanLocating, setLinemanLocating] = useState(false);
     const [linemanGpsError, setLinemanGpsError] = useState('');
     const [linemanRiderNote, setLinemanRiderNote] = useState('');
+    const [storeDeliverySlot, setStoreDeliverySlot] = useState('ส่งด่วนวันนี้ (ภายใน 1–2 ชม.)');
 
     // Samui branch coordinates for distance & estimated LINE MAN fee calculation
     const getBranchCoords = (branchName) => {
@@ -412,14 +413,15 @@ export default function CartCheckoutModal({
         setErrorMsg('');
 
         if (hasPhysicalProducts) {
-            if (shippingMethod === 'lineman') {
+            if (shippingMethod === 'lineman' || shippingMethod === 'store_delivery') {
+                const label = shippingMethod === 'store_delivery' ? 'พนักงานจัดส่งของร้าน' : 'ไรเดอร์ LINE MAN';
                 if (!String(deliveryInfo.name || '').trim() || !String(deliveryInfo.phone || '').trim()) {
-                    setErrorMsg('กรุณากรอกชื่อและเบอร์โทรผู้รับสำหรับไรเดอร์ LINE MAN ติดต่อค่ะ');
+                    setErrorMsg(`กรุณากรอกชื่อและเบอร์โทรผู้รับสำหรับ${label}ติดต่อค่ะ`);
                     setIsEditingAddress(true);
                     return;
                 }
                 if (!linemanGps && !String(linemanRiderNote || '').trim() && !String(deliveryInfo.addressNo || '').trim()) {
-                    setErrorMsg('กรุณากดปักหมุด GPS หรือระบุจุดรับของ/ที่อยู่ให้ไรเดอร์ LINE MAN ค่ะ');
+                    setErrorMsg(`กรุณากดปักหมุด GPS หรือระบุจุดรับของ/ที่อยู่ให้${label}ค่ะ`);
                     return;
                 }
             } else {
@@ -476,6 +478,19 @@ export default function CartCheckoutModal({
                               riderNote: String(linemanRiderNote || '').trim(),
                               originBranch: selectedBranch,
                               feeMode: 'pay_rider_on_delivery',
+                          }
+                        : null,
+                storeDeliveryInfo:
+                    hasPhysicalProducts && shippingMethod === 'store_delivery'
+                        ? {
+                              lat: linemanGps?.lat || null,
+                              lng: linemanGps?.lng || null,
+                              mapsUrl: linemanGps?.mapsUrl || '',
+                              distanceKm: linemanGps?.distanceKm ?? null,
+                              timeSlot: storeDeliverySlot,
+                              note: String(linemanRiderNote || '').trim(),
+                              originBranch: selectedBranch,
+                              deliveryStatus: 'pending',
                           }
                         : null,
                 paymentMethod: finalPrice === 0 ? 'free_discount' : paymentMethod,
@@ -729,27 +744,39 @@ export default function CartCheckoutModal({
                         </div>
                     ) : (
                         <>
-                            {/* 🛵 ตัวเลือกวิธีจัดส่งสินค้า (ส่งพัสดุปกติ vs ส่งด่วน LINE MAN เกาะสมุย) */}
+                            {/* 🛵 ตัวเลือกวิธีจัดส่งสินค้า (ส่งพัสดุทั่วไป vs ร้านจัดส่งเอง vs ส่งด่วน LINE MAN) */}
                             {hasPhysicalProducts && (
                                 <div className="bg-white rounded-2xl p-3 shadow-sm border border-gray-100 space-y-2.5">
                                     <div className="text-[11px] font-black text-gray-800 flex items-center justify-between">
                                         <span className="flex items-center gap-1.5">
                                             <Truck size={14} className="text-teal-600" /> เลือกวิธีจัดส่งสินค้า
                                         </span>
-                                        <span className="text-[9.5px] font-bold text-emerald-600">มีส่งด่วนในเกาะสมุย!</span>
+                                        <span className="text-[9.5px] font-bold text-emerald-600">เกาะสมุยมีส่งด่วน!</span>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-3 gap-1.5">
                                         <button
                                             type="button"
                                             onClick={() => setShippingMethod('parcel')}
-                                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                            className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
                                                 shippingMethod === 'parcel'
                                                     ? 'bg-teal-50/90 border-teal-500 ring-1 ring-teal-500/30'
                                                     : 'bg-gray-50/70 border-gray-200 hover:border-teal-300'
                                             }`}
                                         >
-                                            <div className="text-xs font-black text-gray-900">📦 ส่งพัสดุทั่วไป</div>
-                                            <div className="text-[10px] text-gray-500 mt-0.5">ส่งทั่วประเทศ (1–3 วัน)</div>
+                                            <div className="text-[11px] font-black text-gray-900 leading-tight">📦 ส่งพัสดุ</div>
+                                            <div className="text-[9.5px] text-gray-500 mt-0.5 leading-tight">ทั่วประเทศ 1–3 วัน</div>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShippingMethod('store_delivery')}
+                                            className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                                                shippingMethod === 'store_delivery'
+                                                    ? 'bg-indigo-50 border-indigo-500 ring-1 ring-indigo-500/30'
+                                                    : 'bg-gray-50/70 border-gray-200 hover:border-indigo-300'
+                                            }`}
+                                        >
+                                            <div className="text-[11px] font-black text-indigo-700 leading-tight">🚗 ร้านส่งเอง</div>
+                                            <div className="text-[9.5px] text-indigo-600/80 mt-0.5 leading-tight">สมุย • นัดเวลาได้</div>
                                         </button>
                                         <button
                                             type="button"
@@ -757,18 +784,92 @@ export default function CartCheckoutModal({
                                                 setShippingMethod('lineman');
                                                 if (paymentMethod === 'cod') setPaymentMethod('promptpay');
                                             }}
-                                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                            className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
                                                 shippingMethod === 'lineman'
                                                     ? 'bg-[#00B900]/10 border-[#00B900] ring-1 ring-[#00B900]/30'
                                                     : 'bg-gray-50/70 border-gray-200 hover:border-[#00B900]/50'
                                             }`}
                                         >
-                                            <div className="text-xs font-black text-[#008C00] flex items-center gap-1">
-                                                <span>🛵 ส่งด่วน LINE MAN</span>
-                                            </div>
-                                            <div className="text-[10px] text-emerald-700/80 mt-0.5">เกาะสมุย • รับใน 1 ชม.</div>
+                                            <div className="text-[11px] font-black text-[#008C00] leading-tight">🛵 LINE MAN</div>
+                                            <div className="text-[9.5px] text-emerald-700/80 mt-0.5 leading-tight">ด่วนใน 1 ชม.</div>
                                         </button>
                                     </div>
+
+                                    {shippingMethod === 'store_delivery' && (
+                                        <div className="rounded-xl bg-gradient-to-br from-indigo-50 via-purple-50/50 to-white border border-indigo-200 p-3 space-y-2.5 animate-in fade-in duration-150">
+                                            <div>
+                                                <div className="text-[11px] font-black text-indigo-900">
+                                                    🚗 จัดส่งโดยพนักงานร้าน IRIS Clinic (พื้นที่เกาะสมุย)
+                                                </div>
+                                                <p className="text-[10px] text-indigo-800/85 mt-0.5 leading-snug">
+                                                    พนักงานจาก <b>{selectedBranch}</b> นำส่งตรงถึงมือคุณตามช่วงเวลาที่เลือก รองรับทั้งโอนและชำระปลายทาง
+                                                </p>
+                                            </div>
+
+                                            <div className="space-y-1">
+                                                <label className="text-[10px] font-black text-indigo-900 block">⏰ เลือกช่วงเวลาที่สะดวกรับสินค้า</label>
+                                                <div className="grid grid-cols-2 gap-1.5">
+                                                    {[
+                                                        'ส่งด่วนวันนี้ (ภายใน 1–2 ชม.)',
+                                                        'ช่วงเช้า (10:00–12:00)',
+                                                        'ช่วงบ่าย (13:00–17:00)',
+                                                        'ช่วงเย็น (17:00–20:00)',
+                                                    ].map((slot) => (
+                                                        <button
+                                                            key={slot}
+                                                            type="button"
+                                                            onClick={() => setStoreDeliverySlot(slot)}
+                                                            className={`px-2 py-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
+                                                                storeDeliverySlot === slot
+                                                                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                                                                    : 'bg-white text-indigo-800 border-indigo-200 hover:bg-indigo-50'
+                                                            }`}
+                                                        >
+                                                            {slot}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <button
+                                                    type="button"
+                                                    onClick={handlePinLinemanGps}
+                                                    disabled={linemanLocating}
+                                                    className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+                                                >
+                                                    <MapPin size={13} />
+                                                    {linemanLocating
+                                                        ? 'กำลังดึงพิกัด GPS...'
+                                                        : linemanGps
+                                                            ? '📍 ปักหมุด GPS แล้ว (อัปเดตใหม่)'
+                                                            : '📍 ปักหมุดพิกัด GPS ปัจจุบัน'}
+                                                </button>
+                                                {linemanGps && (
+                                                    <a
+                                                        href={linemanGps.mapsUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-[10px] font-black text-indigo-700 bg-white border border-indigo-200 px-2.5 py-1.5 rounded-xl underline"
+                                                    >
+                                                        ดูหมุด (ห่าง {linemanGps.distanceKm} กม.)
+                                                    </a>
+                                                )}
+                                            </div>
+
+                                            {linemanGpsError && (
+                                                <p className="text-[10px] font-bold text-rose-600">{linemanGpsError}</p>
+                                            )}
+
+                                            <input
+                                                type="text"
+                                                value={linemanRiderNote}
+                                                onChange={(e) => setLinemanRiderNote(e.target.value)}
+                                                placeholder="จุดสังเกตให้พนักงานส่ง เช่น ชื่อโรงแรม / ซอย / ฝากหน้าเคาน์เตอร์"
+                                                className="w-full bg-white border border-indigo-200 focus:border-indigo-500 rounded-xl px-3 py-2 text-xs text-gray-800 placeholder:text-gray-400 outline-none"
+                                            />
+                                        </div>
+                                    )}
 
                                     {shippingMethod === 'lineman' && (
                                         <div className="rounded-xl bg-gradient-to-br from-[#00B900]/10 via-emerald-50 to-white border border-[#00B900]/30 p-3 space-y-2.5 animate-in fade-in duration-150">

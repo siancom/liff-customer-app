@@ -209,6 +209,12 @@ export default function CartCheckoutModal({
         }
     }, [isOpen, cart, totals?.subtotal, MOCK_COUPONS, appliedCoupon, couponDismissed]);
 
+    const parseNumber = (val) => {
+        if (typeof val === 'number') return val;
+        if (!val) return 0;
+        return Number(String(val).replace(/[^0-9.-]+/g, ""));
+    };
+
     const baseTotal = totals?.subtotal || 0;
     const isVipMember = Boolean(customerData?.isApproved);
     const accumulatedProductSpend = Number(customerData?.productAccumulatedAmount || 0);
@@ -398,12 +404,6 @@ export default function CartCheckoutModal({
     }, [availablePaymentMethods, paymentMethod]);
 
     if (!isOpen) return null;
-
-    const parseNumber = (val) => {
-        if (typeof val === 'number') return val;
-        if (!val) return 0;
-        return Number(String(val).replace(/[^0-9.-]+/g, ""));
-    };
 
     const hasPhysicalProducts = cart.some(item => item.type === 'product');
 

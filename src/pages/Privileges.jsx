@@ -4,6 +4,7 @@ import { parseThaiDate, getFuzzyKey } from '../utils/helpers';
 import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
+import LuxuryPrivilegeIcon from '../components/ui/LuxuryPrivilegeIcon';
 
 export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, onOpenAiChat, onOpenSpaGame, onOpenBubbleGame, onOpenAcneGame, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
@@ -385,220 +386,202 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
       {onOpenAiChat && (
         <div
           onClick={onOpenAiChat}
-          className="bg-gradient-to-r from-[#f5f3ff] via-[#fdf4ff] to-[#ecfeff] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
+          className="bg-white/95 border border-purple-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(55,32,94,0.07)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-500 to-pink-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              ✨
-            </div>
+            <LuxuryPrivilegeIcon name="ai" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>น้องไอริส AI แชต &amp; ค้นหาจากรูป</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-black">24 ชม.</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 font-black">24 ชม.</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 ปรึกษาผิวฟรี • ถ่ายรูป/ส่งรูปครีมให้น้องไอริสช่วยหาสินค้าในร้านทันที
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-violet-500 to-pink-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            แชต AI 💬
+          <span className="bg-gradient-to-r from-[#1E1438] to-[#3B2266] text-amber-200 border border-amber-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            แชต AI <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🫧 แบนเนอร์เกมสปาหน้าใส กดสิว & ดูดสิวเสี้ยน (ASMR Facial Spa Game) */}
+      {/* ลอกสิวเสี้ยน 3 มิติสมจริง */}
       {onOpenSpaGame && (
         <div
           onClick={onOpenSpaGame}
-          className="bg-gradient-to-r from-[#fff1f6] via-[#fef2f8] to-[#eefdf8] border border-pink-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-rose-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(91,40,64,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-500 via-rose-400 to-teal-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              🫧
-            </div>
+            <LuxuryPrivilegeIcon name="spa" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-pink-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>ลอกสิวเสี้ยน 3 มิติสมจริง</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-pink-100 text-pink-600 font-black">3D ASMR</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70 font-black">3D ASMR</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 แผ่นลอกชาร์โคล 3D • สิวเสี้ยน 135 ตอ + ขนอ่อน 68 เส้น • หมุนส่อง 360°!
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-pink-500 to-rose-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            เล่นเลย 🎮
+          <span className="bg-gradient-to-r from-[#2D1824] to-[#5B2840] text-amber-100 border border-rose-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            เล่นเลย <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🎈 แบนเนอร์เกมยิงลูกโป่งสี (IRIS Bubble Shooter) */}
+      {/* เกมยิงลูกโป่งสี (Bubble Pop) */}
       {onOpenBubbleGame && (
         <div
           onClick={onOpenBubbleGame}
-          className="bg-gradient-to-r from-[#fdf2f8] via-[#f5f3ff] to-[#ecfeff] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-purple-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(59,45,99,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-purple-500 to-sky-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              🎈
-            </div>
+            <LuxuryPrivilegeIcon name="bubble" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>เกมยิงลูกโป่งสี (Bubble Pop)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-black">60 FPS</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/70 font-black">60 FPS</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 เล็งชิ่งกำแพงยิงลูกโป่งสีเดียวกัน 3 ลูกระเบิดคอมโบทำลายสถิติ!
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-rose-500 to-purple-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            ยิงเลย 🎈
+          <span className="bg-gradient-to-r from-[#1B1E3D] to-[#3B2D63] text-amber-100 border border-purple-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            เล่นเลย <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🎯 แบนเนอร์เกมกดสิวสมจริง 3D ตามประเภทสิว */}
+      {/* เกมกดสิวสมจริง 3D (4 ประเภทสิว) */}
       {onOpenAcneGame && (
         <div
           onClick={onOpenAcneGame}
-          className="bg-gradient-to-r from-[#fff1f2] via-[#fdf2f8] to-[#f0fdfa] border border-rose-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-rose-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(109,33,60,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-pink-500 to-emerald-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              🎯
-            </div>
+            <LuxuryPrivilegeIcon name="acne" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>เกมกดสิวสมจริง 3D (4 ประเภทสิว)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">3D คลินิก</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70 font-black">3D คลินิก</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 สิวหัวดำ • หัวปิด • หัวหนอง • อักเสบไม่มีหัว เลือกเครื่องมือให้ถูกหลัก!
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-rose-500 to-pink-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            กดสิว 🎯
+          <span className="bg-gradient-to-r from-[#32131F] to-[#6D213C] text-amber-100 border border-rose-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            เล่นเลย <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🔥 แบนเนอร์เช็กอินผิวใสทุกวัน + สะสม Streak (Daily Glow Check-in) */}
+      {/* เช็กอินผิวใสทุกวัน (Glow Streak) */}
       {onOpenDailyGlow && (
         <div
           onClick={onOpenDailyGlow}
-          className="bg-gradient-to-r from-[#fff1f2] via-[#fff5eb] to-[#fef9e7] border border-rose-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
+          className="bg-white/95 border border-amber-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(107,54,32,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-400 via-pink-500 to-amber-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              🔥
-            </div>
+            <LuxuryPrivilegeIcon name="dailyGlow" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>เช็กอินผิวใสทุกวัน (Glow Streak)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">รับคูปอง</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 font-black">รับคูปอง</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 เช็กอินดื่มน้ำ-ทากันแดด สะสมครบ 7/14/30 วัน แลกส่วนลดฟรี!
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            เช็กอิน ✨
+          <span className="bg-gradient-to-r from-[#331B12] to-[#6B3620] text-amber-200 border border-amber-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            เช็กอิน <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🎁 แบนเนอร์กล่องสุ่มดีลลับรายวัน (Daily Mystery Deal) */}
+      {/* กล่องสุ่มดีลลับประจำวัน */}
       {onOpenMysteryDeal && (
         <div
           onClick={onOpenMysteryDeal}
-          className="bg-gradient-to-r from-[#fdf4ff] via-[#fff1f2] to-[#fffbeb] border border-fuchsia-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-purple-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(88,32,100,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-fuchsia-500 via-pink-500 to-amber-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              🎁
-            </div>
+            <LuxuryPrivilegeIcon name="mystery" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-fuchsia-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>กล่องสุ่มดีลลับประจำวัน</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-700 font-black">วันละ 1 ครั้ง</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200/70 font-black">วันละ 1 ครั้ง</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 เปิดกล่องลุ้นส่วนลด ฿30–฿100 หรือฟรีมาส์กหน้าใส ใช้ได้ใน 24 ชม.
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            เปิดกล่อง 🎉
+          <span className="bg-gradient-to-r from-[#281330] to-[#582064] text-amber-200 border border-amber-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            เปิดกล่อง <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 👕 แบนเนอร์สีเสื้อมงคล & ฤกษ์สวยประจำวัน */}
+      {/* สีเสื้อมงคล & ฤกษ์สวยประจำวัน */}
       {onOpenLuckyColor && (
         <div
           onClick={onOpenLuckyColor}
-          className="bg-gradient-to-r from-[#f5f3ff] via-[#fdf4ff] to-[#fff7ed] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-purple-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(74,46,117,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-500 to-pink-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              👕
-            </div>
+            <LuxuryPrivilegeIcon name="luckyColor" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>สีเสื้อมงคล &amp; ฤกษ์สวยประจำวัน</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-black">อัปเดตทุกวัน</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/70 font-black">อัปเดตทุกวัน</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 สีมงคลการงาน-การเงิน-เสน่ห์ • สีกาลกิณี • สีลิป/สีเล็บเสริมดวง
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-violet-500 to-pink-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            ดูสีวันนี้ 🎨
+          <span className="bg-gradient-to-r from-[#22173A] to-[#4A2E75] text-amber-200 border border-amber-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            ดูสีวันนี้ <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 📸 แบนเนอร์ไดอารี่ผิวใส 30 วัน (Before - After ส่วนตัว) */}
+      {/* ไดอารี่ผิวใส 30 วัน (Glow Diary) */}
       {onOpenGlowDiary && (
         <div
           onClick={onOpenGlowDiary}
-          className="bg-gradient-to-r from-[#f0fdfa] via-[#f0fdf4] to-[#fff1f2] border border-teal-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-teal-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(23,82,76,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 via-emerald-500 to-pink-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              📸
-            </div>
+            <LuxuryPrivilegeIcon name="diary" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-teal-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>ไดอารี่ผิวใส 30 วัน (Glow Diary)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-700 font-black">ส่วนตัว</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200/70 font-black">ส่วนตัว</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 เก็บภาพผิวหน้าส่วนตัว + เลื่อนแถบเทียบ Before–After ดูความใสเอง
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            บันทึกผิว 📷
+          <span className="bg-gradient-to-r from-[#0D2927] to-[#17524C] text-amber-100 border border-teal-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            บันทึกผิว <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🔮 แบนเนอร์ดูไพ่ยิปซีเสริมออร่า IRIS AI (อยู่ใกล้คูปองส่วนลดในหน้าสิทธิพิเศษ) */}
+      {/* ไพ่ยิปซี AI & ตรวจสลากฯ */}
       {onOpenTarot && (
         <div
           onClick={onOpenTarot}
           className="bg-gradient-to-r from-[#090e2c] via-[#172363] to-[#1e1b4b] border border-amber-400/40 rounded-[24px] p-4 text-white shadow-lg flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-500 text-[#090e2c] flex items-center justify-center text-xl shadow-sm shrink-0">
-              🔮
-            </div>
+            <LuxuryPrivilegeIcon name="tarot" />
             <div className="min-w-0">
               <div className="text-xs font-black text-amber-200 flex items-center gap-1.5">
                 <span>ไพ่ยิปซี AI &amp; ตรวจสลากฯ</span>
@@ -609,22 +592,20 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               </p>
             </div>
           </div>
-          <span className="bg-amber-400 text-[#090e2c] text-[11px] font-black px-3 py-2 rounded-xl shrink-0">
-            เปิดไพ่ ✨
+          <span className="bg-gradient-to-r from-amber-300 to-yellow-400 text-[#090e2c] text-[11px] font-black px-3 py-2 rounded-xl shrink-0 inline-flex items-center gap-0.5 shadow-sm">
+            เปิดไพ่ <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🏃‍♀️ แบนเนอร์แคมเปญวิ่งเอาหน้า (Run for Glow) */}
+      {/* แคมเปญวิ่งเอาหน้า (Run for Glow) */}
       {onOpenRunCampaign && (
         <div
           onClick={onOpenRunCampaign}
           className="bg-gradient-to-r from-[#07142b] via-[#0f3d4c] to-[#065f46] border border-emerald-400/40 rounded-[24px] p-4 text-white shadow-lg flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-300 to-teal-500 text-[#07142b] flex items-center justify-center text-xl shadow-sm shrink-0">
-              🏃‍♀️
-            </div>
+            <LuxuryPrivilegeIcon name="run" />
             <div className="min-w-0">
               <div className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
                 <span>แคมเปญวิ่งเอาหน้า (Run for Glow)</span>
@@ -635,112 +616,104 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               </p>
             </div>
           </div>
-          <span className="bg-emerald-400 text-[#07142b] text-[11px] font-black px-3 py-2 rounded-xl shrink-0">
-            ร่วมวิ่ง 🏃
+          <span className="bg-gradient-to-r from-emerald-300 to-teal-300 text-[#07142b] text-[11px] font-black px-3 py-2 rounded-xl shrink-0 inline-flex items-center gap-0.5 shadow-sm">
+            ร่วมวิ่ง <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 🎧 แบนเนอร์วิทยุออนไลน์ & เพลงสปา IRIS Radio (โทนพาสเทล) */}
+      {/* วิทยุสด & เพลงสปา IRIS Radio */}
       {onOpenRadio && (
         <div
           onClick={onOpenRadio}
-          className="bg-gradient-to-r from-[#fff1f6] via-[#f5efff] to-[#e9fbf6] border border-purple-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-purple-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(58,44,104,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 via-purple-500 to-pink-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              🎧
-            </div>
+            <LuxuryPrivilegeIcon name="radio" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-purple-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>วิทยุสด &amp; เพลงสปา IRIS Radio</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">LIVE</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 font-black">LIVE</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 ลูกทุ่ง • เพื่อชีวิตใต้ • ธรรมะ/พุทธวจน • พอดแคสต์ • วิทยุไทย • สปา
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-rose-400 to-purple-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            ฟังเลย 🎵
+          <span className="bg-gradient-to-r from-[#1A1734] to-[#3A2C68] text-amber-200 border border-purple-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            ฟังเลย <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* ⛅ แบนเนอร์พยากรณ์อากาศ & ดัชนี UV เกาะสมุย */}
+      {/* พยากรณ์อากาศ & ดัชนี UV */}
       {onOpenWeather && (
         <div
           onClick={onOpenWeather}
-          className="bg-gradient-to-r from-[#eef9ff] via-[#f0f7ff] to-[#eefdf8] border border-sky-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-sky-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(26,70,110,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 via-cyan-400 to-teal-400 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              ⛅
-            </div>
+            <LuxuryPrivilegeIcon name="weather" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-sky-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>พยากรณ์อากาศ &amp; ดัชนี UV</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-black">สมุย/GPS</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/70 font-black">สมุย/GPS</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 เช็กฝนก่อนออกไปวิ่ง • คำแนะนำทากันแดดตามค่า UV ล่วงหน้า 5 วัน
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-sky-500 to-teal-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            เช็กเลย ☀️
+          <span className="bg-gradient-to-r from-[#0D2238] to-[#1A466E] text-amber-200 border border-sky-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            เช็กเลย <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* 📺 แบนเนอร์ทีวีสด & ค้นหาคลิปในแอป (IRIS TV & Video Search) */}
+      {/* ทีวีสด & ค้นหาคลิป (IRIS TV) */}
       {onOpenTvVideo && (
         <div
           onClick={onOpenTvVideo}
-          className="bg-gradient-to-r from-[#fff1f2] via-[#fef2f8] to-[#f3f0ff] border border-rose-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-rose-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(84,32,65,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-500 via-pink-500 to-violet-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              📺
-            </div>
+            <LuxuryPrivilegeIcon name="tv" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-rose-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>ทีวีสด &amp; ค้นหาคลิป (IRIS TV)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">HD</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 font-black">HD</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 ทีวีดิจิทัลไทย 9 ช่องสด • ค้นหาคลิป YouTube ดูในแอปได้ทันที
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-rose-500 to-violet-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            ดูเลย 🎬
+          <span className="bg-gradient-to-r from-[#271222] to-[#542041] text-amber-200 border border-rose-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            ดูเลย <ChevronRight size={13} />
           </span>
         </div>
       )}
 
-      {/* ⛴️ แบนเนอร์คู่มือคนสมุย (Samui Quick Hub: รอบเรือ, น้ำขึ้น-ลง, เบอร์ฉุกเฉิน) */}
+      {/* คู่มือคนสมุย (Samui Hub) */}
       {onOpenSamuiHub && (
         <div
           onClick={onOpenSamuiHub}
-          className="bg-gradient-to-r from-[#ecfeff] via-[#f0f9ff] to-[#f0fdf4] border border-cyan-200 rounded-[24px] p-4 text-slate-800 shadow-sm flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="bg-white/95 border border-cyan-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(21,78,97,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 via-sky-500 to-teal-500 text-white flex items-center justify-center text-xl shadow-sm shrink-0">
-              ⛴️
-            </div>
+            <LuxuryPrivilegeIcon name="samui" />
             <div className="min-w-0">
-              <div className="text-xs font-black text-cyan-900 flex items-center gap-1.5">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
                 <span>คู่มือคนสมุย (Samui Hub)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-100 text-cyan-700 font-black">LIVE</span>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200/70 font-black">LIVE</span>
               </div>
-              <p className="text-[10px] text-slate-600 mt-0.5 truncate">
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
                 รอบเรือ • ไฟลท์บิน • รถติด • น้ำขึ้น-ลง • ตลาดคืนนี้ • จุดชาร์จ EV • ฉุกเฉิน
               </p>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-[11px] font-black px-3 py-2 rounded-xl shrink-0 shadow-xs">
-            เช็กเลย 🌊
+          <span className="bg-gradient-to-r from-[#0B2530] to-[#154E61] text-amber-200 border border-cyan-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
+            เช็กเลย <ChevronRight size={13} />
           </span>
         </div>
       )}

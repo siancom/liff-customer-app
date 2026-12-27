@@ -5352,6 +5352,8 @@ export default function CustomerApp() {
                           chargeId: orderData.chargeId || '',
                           shippingAddress: stdShippingStr,
                           ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {}),
+                          ...(hasOrderProducts && orderData.shippingMethod ? { shippingMethod: orderData.shippingMethod } : {}),
+                          ...(hasOrderProducts && orderData.linemanInfo ? { linemanInfo: orderData.linemanInfo } : {}),
                           branch: normBranch,
                           createdAt: customDateObj.toISOString(),
                           updatedAt: customDateObj.toISOString()
@@ -5472,6 +5474,8 @@ export default function CustomerApp() {
                           chargeId: orderData.chargeId || '',
                           shippingAddress: stdShippingStr,
                           ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {}),
+                          ...(hasOrderProducts && orderData.shippingMethod ? { shippingMethod: orderData.shippingMethod } : {}),
+                          ...(hasOrderProducts && orderData.linemanInfo ? { linemanInfo: orderData.linemanInfo } : {}),
                           branch: normBranch,
                           createdAt: customDateObj.toISOString(),
                           updatedAt: customDateObj.toISOString()
@@ -5506,7 +5510,9 @@ export default function CustomerApp() {
                           "slipImage": orderData.slipImage || '',
                           "chargeId": orderData.chargeId || '',
                           "shippingAddress": stdShippingStr,
-                          ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {})
+                          ...(hasOrderProducts && orderData.shippingDetails ? { shippingDetails: orderData.shippingDetails } : {}),
+                          ...(hasOrderProducts && orderData.shippingMethod ? { shippingMethod: orderData.shippingMethod } : {}),
+                          ...(hasOrderProducts && orderData.linemanInfo ? { linemanInfo: orderData.linemanInfo } : {})
                       });
 
                       // 2.5 Create store_installments contract when customer chooses Store BNPL

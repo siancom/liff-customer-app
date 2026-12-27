@@ -268,97 +268,120 @@ function playReelSlamLock(reelIndex = 0) {
   } catch {}
 }
 
-/** 😱🎉 Excited Happy Scream & Crowd Cheer SFX (Formant Vocal Glissando + Applause/Cheer Swell) */
+/** 🎉 Natural Stadium Crowd Cheer & Applause Swell (clean, non-robotic) */
 function playExcitedScreamCheer(winTier = 1) {
   try {
     const ctx = getLottoAudioCtx();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const now = ctx.currentTime + 0.04;
-    const duration = winTier === 3 ? 3.8 : winTier === 2 ? 2.8 : 2.0;
+    const duration = winTier === 3 ? 4.0 : winTier === 2 ? 3.0 : 2.2;
 
-    // 1. Happy high-pitched celebratory "วู้ววว / กรี๊ดดด!" vocal formant sweeps
-    const voiceCount = winTier === 3 ? 4 : winTier === 2 ? 3 : 2;
-    for (let v = 0; v < voiceCount; v++) {
-      const startT = now + v * 0.22;
-      const vDur = 0.65 + (v % 2) * 0.25;
-      const osc = ctx.createOscillator();
-      const formant1 = ctx.createBiquadFilter();
-      const formant2 = ctx.createBiquadFilter();
+    // Warm layered stadium crowd applause & cheering swell
+    const noiseBuf = getNoiseBuffer(ctx, Math.min(4.2, duration));
+    [
+      { freq1: 1100, freq2: 1800, q: 0.9, vol: winTier === 3 ? 0.14 : 0.1 },
+      { freq1: 2200, freq2: 3100, q: 1.4, vol: winTier === 3 ? 0.08 : 0.055 },
+    ].forEach(({ freq1, freq2, q, vol }) => {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(freq1, now);
+      filter.frequency.linearRampToValueAtTime(freq2, now + duration * 0.35);
+      filter.frequency.linearRampToValueAtTime(freq1 * 0.9, now + duration);
+      filter.Q.setValueAtTime(q, now);
+
       const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.32);
+      gain.gain.setValueAtTime(vol * 0.85, now + duration * 0.68);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-      osc.type = 'sawtooth';
-      const baseF = 540 + v * 95;
-      osc.frequency.setValueAtTime(baseF, startT);
-      osc.frequency.exponentialRampToValueAtTime(baseF * 1.48, startT + vDur * 0.45);
-      osc.frequency.exponentialRampToValueAtTime(baseF * 1.22, startT + vDur);
-
-      formant1.type = 'bandpass';
-      formant1.frequency.setValueAtTime(1150 + v * 160, startT);
-      formant1.Q.setValueAtTime(4.5, startT);
-
-      formant2.type = 'bandpass';
-      formant2.frequency.setValueAtTime(2450 + v * 210, startT);
-      formant2.Q.setValueAtTime(5.5, startT);
-
-      gain.gain.setValueAtTime(0.001, startT);
-      gain.gain.linearRampToValueAtTime(0.075, startT + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, startT + vDur);
-
-      osc.connect(formant1);
-      osc.connect(formant2);
-      formant1.connect(gain);
-      formant2.connect(gain);
+      src.connect(filter);
+      filter.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(startT);
-      osc.stop(startT + vDur + 0.04);
-    }
-
-    // 2. Stadium crowd cheer & applause swell (layered filtered noise)
-    const noiseBuf = getNoiseBuffer(ctx, Math.min(4.0, duration));
-    const cheerSrc = ctx.createBufferSource();
-    cheerSrc.buffer = noiseBuf;
-    const cheerFilter = ctx.createBiquadFilter();
-    cheerFilter.type = 'bandpass';
-    cheerFilter.frequency.setValueAtTime(1400, now);
-    cheerFilter.frequency.linearRampToValueAtTime(2200, now + duration * 0.4);
-    cheerFilter.frequency.linearRampToValueAtTime(1200, now + duration);
-    cheerFilter.Q.setValueAtTime(1.1, now);
-
-    const cheerGain = ctx.createGain();
-    cheerGain.gain.setValueAtTime(0.001, now);
-    cheerGain.gain.linearRampToValueAtTime(winTier === 3 ? 0.16 : 0.11, now + 0.28);
-    cheerGain.gain.setValueAtTime(winTier === 3 ? 0.14 : 0.09, now + duration * 0.65);
-    cheerGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-    cheerSrc.connect(cheerFilter);
-    cheerFilter.connect(cheerGain);
-    cheerGain.connect(ctx.destination);
-    cheerSrc.start(now);
-    cheerSrc.stop(now + duration + 0.05);
+      src.start(now);
+      src.stop(now + duration + 0.06);
+    });
   } catch {}
 }
 
-/** 🗣️ Thai Voice Announcement (Web Speech API) */
-function speakThaiLotteryResult(text, { excited = false } = {}) {
+/** 🗣️ Lifelike Emotional Thai Human Voice via Gemini 2.5 Flash TTS (with browser fallback) */
+const LOTTERY_VOICE_API_URL = 'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/irisLotteryVoice';
+const _aiVoiceBlobCache = new Map();
+let _currentVoiceAudio = null;
+
+function stopCurrentVoiceAudio() {
   try {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'th-TH';
-    utter.rate = excited ? 1.06 : 1.0;
-    utter.pitch = excited ? 1.24 : 1.05;
-    utter.volume = 1.0;
-
-    const voices = synth.getVoices?.() || [];
-    const thaiVoice =
-      voices.find((v) => /th/i.test(v.lang) && /kanya|premwadee|google|female/i.test(v.name)) ||
-      voices.find((v) => /th/i.test(v.lang));
-    if (thaiVoice) utter.voice = thaiVoice;
-
-    synth.speak(utter);
+    if (_currentVoiceAudio) {
+      _currentVoiceAudio.pause();
+      _currentVoiceAudio.currentTime = 0;
+      _currentVoiceAudio = null;
+    }
   } catch {}
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  } catch {}
+}
+
+async function fetchLifelikeThaiVoiceUrl(text, mood = 'win') {
+  const key = `${mood}:${text}`;
+  if (_aiVoiceBlobCache.has(key)) return _aiVoiceBlobCache.get(key);
+  try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 9000);
+    const res = await fetch(LOTTERY_VOICE_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, mood }),
+      signal: controller.signal,
+    });
+    clearTimeout(tid);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || !data?.audioBase64) return null;
+
+    const binary = atob(data.audioBase64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const blob = new Blob([bytes], { type: data.mimeType || 'audio/wav' });
+    const url = URL.createObjectURL(blob);
+    _aiVoiceBlobCache.set(key, url);
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function playLifelikeVoiceFromPromise(urlPromise, fallbackText, { excited = false } = {}) {
+  stopCurrentVoiceAudio();
+  Promise.resolve(urlPromise).then((blobUrl) => {
+    if (blobUrl) {
+      try {
+        const audio = new Audio(blobUrl);
+        audio.volume = 1.0;
+        _currentVoiceAudio = audio;
+        audio.play().catch(() => {});
+        return;
+      } catch {}
+    }
+    // Fallback only if AI voice API was unavailable
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const utter = new SpeechSynthesisUtterance(fallbackText);
+      utter.lang = 'th-TH';
+      utter.rate = excited ? 1.04 : 0.98;
+      utter.pitch = excited ? 1.15 : 1.02;
+      const voices = window.speechSynthesis.getVoices?.() || [];
+      const thaiVoice =
+        voices.find((v) => /th/i.test(v.lang) && /kanya|premwadee|google|female/i.test(v.name)) ||
+        voices.find((v) => /th/i.test(v.lang));
+      if (thaiVoice) utter.voice = thaiVoice;
+      window.speechSynthesis.speak(utter);
+    } catch {}
+  });
 }
 
 /** 🎰💥 MEGA SLOT-BREAK JACKPOT / WIN EXPLOSION (Tiered by Prize: 1=Normal, 2=Big, 3=Mega Jackpot) */
@@ -1464,9 +1487,7 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
     return () => {
       window.removeEventListener('pointerdown', unlock);
       if (checkTimerRef.current) clearTimeout(checkTimerRef.current);
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch {}
-      }
+      stopCurrentVoiceAudio();
     };
   }, []);
 
@@ -1477,6 +1498,28 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
 
     const results = validTickets.map((t) => checkTicketAgainstPrizes(t, currentPrizes));
     const totalWin = results.reduce((s, r) => s + r.totalPrize, 0);
+    const winTier = totalWin >= 1000000 ? 3 : totalWin >= 80000 ? 2 : totalWin > 0 ? 1 : 0;
+    const hasNear = results.some((r) => (r.nearMisses || []).length > 0);
+    const allWinTitles = [...new Set(results.flatMap((r) => r.wins.map((w) => w.title)))].join(' และ ');
+
+    const voiceMood =
+      winTier === 3 ? 'mega' : winTier === 2 ? 'big' : winTier === 1 ? 'win' : hasNear ? 'nearmiss' : 'miss';
+    const voiceLine =
+      winTier === 3
+        ? `กรี๊ดดดด! แจ็คพอตแตกแล้วค่ะ! ยินดีด้วยนะคะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท เฮงสุดๆ ไปเลยค่ะ!`
+        : winTier === 2
+          ? `ว้าว กรี๊ดดด! ยินดีด้วยนะคะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท ปังมากเลยค่ะ!`
+          : winTier === 1
+            ? `เย้! ยินดีด้วยนะคะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท เฮงรับทรัพย์แล้วค่ะ!`
+            : hasNear
+              ? 'โอ๊ย เสียดายจังค่ะ ยังไม่ถูกรางวัลในงวดนี้ แต่ดวงกำลังมาเลยนะคะ เฉียดนิดเดียวเอง งวดหน้าปังแน่นอนค่ะ!'
+              : 'ยังไม่ถูกรางวัลในงวดนี้ ไม่เป็นไรนะคะ เป็นกำลังใจให้ งวดหน้าเฮงๆ รับทรัพย์แน่นอนค่ะ!';
+
+    // Pre-fetch lifelike Gemini AI voice IN PARALLEL while the 6 slot reels are spinning!
+    stopCurrentVoiceAudio();
+    const voiceUrlPromise = soundEnabledRef.current
+      ? fetchLifelikeThaiVoiceUrl(voiceLine, voiceMood)
+      : Promise.resolve(null);
 
     setCheckResults(null);
     setSpinningTicketNum(validTickets[0]);
@@ -1488,7 +1531,6 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
       setIsSpinningCheck(false);
       setCheckResults(results);
       if (totalWin > 0) {
-        const winTier = totalWin >= 1000000 ? 3 : totalWin >= 80000 ? 2 : 1;
         // Auto-expand secondary prizes section if any matched win is in near1 or 2nd-5th prizes
         const hasSecondaryWin = results.some((r) =>
           r.wins.some((w) => ['near1', 'second', 'third', 'fourth', 'fifth'].includes(w.key))
@@ -1509,26 +1551,19 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
         }
         if (soundEnabledRef.current) {
           playWinFanfare(winTier);
-          const allWinTitles = [...new Set(results.flatMap((r) => r.wins.map((w) => w.title)))].join(' และ ');
-          const voiceLine =
-            winTier === 3
-              ? `กรี๊ดดดด! แจ็คพอตแตกแล้วค่ะ! ยินดีด้วยนะคะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท เฮงสุดๆ ไปเลยค่ะ!`
-              : winTier === 2
-                ? `กรี๊ดดด! ยินดีด้วยค่ะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท ปังมากเลยค่ะ!`
-                : `เย้! ยินดีด้วยค่ะ คุณถูก${allWinTitles} รับเงินรางวัลรวม ${totalWin.toLocaleString()} บาท เฮงรับทรัพย์แล้วนะคะ!`;
           setTimeout(() => {
-            if (soundEnabledRef.current) speakThaiLotteryResult(voiceLine, { excited: true });
-          }, 550);
+            if (soundEnabledRef.current) {
+              playLifelikeVoiceFromPromise(voiceUrlPromise, voiceLine, { excited: true });
+            }
+          }, 420);
         }
       } else if (soundEnabledRef.current) {
         playMissSound();
-        const hasNear = results.some((r) => (r.nearMisses || []).length > 0);
-        const missVoice = hasNear
-          ? 'เสียดายจังค่ะ ยังไม่ถูกรางวัลในงวดนี้ แต่ดวงกำลังมาเลยนะคะ เฉียดนิดเดียวเอง งวดหน้าปังแน่นอนค่ะ!'
-          : 'ยังไม่ถูกรางวัลในงวดนี้ ไม่เป็นไรนะคะ เป็นกำลังใจให้ งวดหน้าเฮงๆ รับทรัพย์แน่นอนค่ะ!';
         setTimeout(() => {
-          if (soundEnabledRef.current) speakThaiLotteryResult(missVoice, { excited: false });
-        }, 650);
+          if (soundEnabledRef.current) {
+            playLifelikeVoiceFromPromise(voiceUrlPromise, voiceLine, { excited: false });
+          }
+        }, 520);
       }
     }, 2280);
   }, [triggerShake]);

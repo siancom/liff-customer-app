@@ -49,6 +49,7 @@ function compressImage(file, maxWidth = 768, quality = 0.78) {
 function extractProductDisplay(item) {
   if (!item) return null;
   const id = String(item.id || item['รหัส'] || item['รหัสคอส'] || item.code || '');
+  const sku = String(item.sku || item.SKU || item['รหัสสินค้า'] || item['รหัส'] || item.code || item['รหัสคอส'] || id || '').trim();
   const name = String(
     item.name || item['ชื่อสินค้า'] || item['ชื่อคอส'] || item.col_2 || item.col_4 || ''
   ).trim();
@@ -69,7 +70,7 @@ function extractProductDisplay(item) {
     (Array.isArray(item.images) ? item.images[0] : '') ||
     '';
   const category = String(item.category || item['ประเภท'] || item.itemCategory || 'สินค้า/คอร์ส IRIS');
-  return { id, name, price, image, category, raw: item };
+  return { id, sku, name, price, image, category, raw: item };
 }
 
 export default function IrisAiChatModal({
@@ -111,6 +112,7 @@ export default function IrisAiChatModal({
       map.set(p.id, p);
       list.push({
         id: p.id,
+        sku: p.sku,
         name: p.name.slice(0, 90),
         price: p.price,
         category: p.category.slice(0, 35),
@@ -329,6 +331,9 @@ export default function IrisAiChatModal({
                     <p className="text-[10px] font-black text-purple-700 pl-1 flex items-center gap-1">
                       <Sparkles size={11} /> สินค้า/คอร์สที่แนะนำจากร้าน IRIS ({m.matchedProducts.length})
                     </p>
+                    <div className="rounded-xl bg-amber-50 border border-amber-200/80 px-2.5 py-1.5 text-[10px] font-bold text-amber-800 leading-snug">
+                      📦 กรุณาเช็ครหัสสินค้า (SKU) ข้างกล่องหรือบนผลิตภัณฑ์เทียบกับรหัสด้านล่าง เพื่อให้ตรงตามที่ต้องการนะคะ
+                    </div>
                     <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
                       {m.matchedProducts.map((p) => (
                         <div
@@ -341,7 +346,7 @@ export default function IrisAiChatModal({
                           }}
                           className="w-44 shrink-0 bg-white rounded-2xl border border-purple-100 shadow-xs overflow-hidden cursor-pointer active:scale-95 transition-all"
                         >
-                          <div className="h-24 bg-slate-100 overflow-hidden">
+                          <div className="h-24 bg-slate-100 overflow-hidden relative">
                             {p.image ? (
                               <img src={p.image} alt={p.name} className="w-full h-full object-cover" />
                             ) : (
@@ -349,8 +354,18 @@ export default function IrisAiChatModal({
                                 🧴
                               </div>
                             )}
+                            {p.sku && (
+                              <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/80 text-white text-[9px] font-black tracking-wide">
+                                SKU: {p.sku}
+                              </span>
+                            )}
                           </div>
                           <div className="p-2.5">
+                            {p.sku && (
+                              <div className="text-[9.5px] font-black text-purple-700 bg-purple-50 border border-purple-100 rounded-md px-1.5 py-0.5 inline-block mb-1">
+                                รหัส SKU: {p.sku}
+                              </div>
+                            )}
                             <p className="text-[11px] font-black text-slate-800 line-clamp-2 leading-snug">
                               {p.name}
                             </p>
@@ -490,3 +505,4 @@ export default function IrisAiChatModal({
     </div>
   );
 }
+

@@ -101,13 +101,14 @@ const Shop = ({
             const allItems = [...(dbProducts || []), ...(dbMasterCourses || [])];
             for (const item of allItems) {
                 const id = String(item.id || getFuzzyKey(item, ["รหัส", "รหัสคอส", "col_1"]) || '');
+                const sku = String(item.sku || item.SKU || getFuzzyKey(item, ["รหัสสินค้า", "รหัส", "รหัสคอส", "col_1"]) || item.code || id || '').trim();
                 const name = String(item.name || getFuzzyKey(item, ["ชื่อสินค้า", "ชื่อคอส", "col_2", "col_4"]) || '').trim();
                 if (!id || !name || lookupMap.has(id)) continue;
                 const price = parseNumber(item.price || getFuzzyKey(item, ["ราคาขายเต็ม", "ราคาขาย", "ราคา", "col_6", "col_5"])) || 0;
                 const image = item.image || item["รูปภาพ"] || item.firebaseImageUrl || item.col_13 || (Array.isArray(item.images) ? item.images[0] : '') || '';
                 const category = String(item.category || item["ประเภท"] || item.itemCategory || 'สินค้า/คอร์ส IRIS');
-                lookupMap.set(id, { id, name, price, image, category, raw: item });
-                compactCatalog.push({ id, name: name.slice(0, 90), price, category: category.slice(0, 35) });
+                lookupMap.set(id, { id, sku, name, price, image, category, raw: item });
+                compactCatalog.push({ id, sku, name: name.slice(0, 90), price, category: category.slice(0, 35) });
             }
 
             const res = await fetch('https://asia-southeast1-iris-clinic-app.cloudfunctions.net/irisAiChat', {
@@ -829,7 +830,7 @@ const Shop = ({
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
                     <input 
                         type="text" 
-                        placeholder={shopTab === 'products' ? "ค้นหาสินค้า หรือแตะกล้องค้นหาด้วยรูป..." : "ค้นหาคอร์ส หรือแตะกล้องค้นหาด้วยรูป..."}
+                        placeholder={shopTab === 'products' ? "ค้นหาชื่อ/รหัส SKU หรือแตะกล้องค้นหาด้วยรูป..." : "ค้นหาคอร์ส/รหัส หรือแตะกล้องค้นหาด้วยรูป..."}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className={`w-full bg-white border border-gray-200 rounded-xl py-2.5 pl-9 ${imageSearchEnabled ? 'pr-20' : 'pr-9'} text-sm focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all`}
@@ -868,6 +869,13 @@ const Shop = ({
                         )}
                     </div>
                 </div>
+
+                {imageSearchEnabled && !isImageSearching && !imageSearchResult && (
+                    <p className="mt-1.5 px-1 text-[10.5px] font-medium text-amber-700/90 flex items-center gap-1">
+                        <span>📦</span>
+                        <span>ค้นหาจากรูป: กรุณาเช็ครหัสสินค้า (SKU) ข้างกล่องหรือผลิตภัณฑ์ เพื่อให้ตรงตามที่ต้องการค่ะ</span>
+                    </p>
+                )}
 
                 {/* 📸 Shopee-style Visual Search Results Panel */}
                 {(isImageSearching || imageSearchResult) && (
@@ -931,21 +939,34 @@ const Shop = ({
                                         เลือกรูปใหม่
                                     </button>
                                 </div>
+                                <div className="rounded-xl bg-amber-50 border border-amber-200/80 px-2.5 py-1.5 text-[10.5px] font-bold text-amber-800 leading-snug">
+                                    📦 กรุณาเช็ครหัสสินค้า (SKU) ข้างกล่องหรือบนผลิตภัณฑ์เทียบกับรหัสด้านล่าง เพื่อตรวจสอบว่าสินค้าตรงตามที่ต้องการนะคะ
+                                </div>
                                 <div className="flex gap-2.5 overflow-x-auto pb-1 hide-scrollbar">
                                     {imageSearchResult.matchedItems.map((m) => (
                                         <div
                                             key={m.id}
                                             onClick={() => setSelectedProduct && setSelectedProduct(m.raw)}
-                                            className="w-40 shrink-0 bg-white rounded-2xl border border-rose-100 shadow-xs overflow-hidden cursor-pointer active:scale-95 transition-all"
+                                            className="w-44 shrink-0 bg-white rounded-2xl border border-rose-100 shadow-xs overflow-hidden cursor-pointer active:scale-95 transition-all"
                                         >
-                                            <div className="h-24 bg-slate-100 overflow-hidden">
+                                            <div className="h-24 bg-slate-100 overflow-hidden relative">
                                                 {m.image ? (
                                                     <img src={m.image} alt={m.name} className="w-full h-full object-cover" />
                                                 ) : (
                                                     <div className="w-full h-full flex items-center justify-center text-2xl bg-rose-50">🧴</div>
                                                 )}
+                                                {m.sku && (
+                                                    <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-slate-900/80 text-white text-[9px] font-black tracking-wide backdrop-blur-xs">
+                                                        SKU: {m.sku}
+                                                    </span>
+                                                )}
                                             </div>
                                             <div className="p-2">
+                                                {m.sku && (
+                                                    <div className="text-[9.5px] font-black text-purple-700 bg-purple-50 border border-purple-100 rounded-md px-1.5 py-0.5 inline-block mb-1">
+                                                        รหัส SKU: {m.sku}
+                                                    </div>
+                                                )}
                                                 <p className="text-[11px] font-black text-slate-800 line-clamp-2 leading-snug">{m.name}</p>
                                                 <div className="flex items-center justify-between mt-1.5">
                                                     <span className="text-xs font-black text-teal-600">

@@ -107,6 +107,7 @@ import {
   normalizeShippingAddressString,
   extractCustomerStandardAddress,
   buildCustomerAddressFirestorePayload,
+  buildAddressBookFirestorePayload,
 } from './utils/thaiAddress';
 
 // --- UTILS ---
@@ -5737,10 +5738,13 @@ export default function CustomerApp() {
           customerData={customerData}
           lineProfile={lineProfile}
           isActionLoading={isActionLoading}
-          onSaveStandardAddress={async (addrForm) => {
+          onSaveStandardAddress={async (addrInput) => {
             setIsActionLoading(true);
             try {
-              const payload = buildCustomerAddressFirestorePayload(addrForm);
+              const isBookPayload = addrInput && Array.isArray(addrInput.addressBook);
+              const payload = isBookPayload
+                ? buildAddressBookFirestorePayload(addrInput.addressBook)
+                : buildCustomerAddressFirestorePayload(addrInput);
               if (customerData?.id) {
                 await updateDoc(doc(getAppCollection('customers'), customerData.id), {
                   ...payload,
@@ -5748,8 +5752,10 @@ export default function CustomerApp() {
                 });
               }
               setCustomerData((prev) => (prev ? { ...prev, ...payload } : prev));
-              setIsAddressModalOpen(false);
-              showToast('บันทึกที่อยู่จัดส่งมาตรฐานเรียบร้อยแล้วค่ะ ✨');
+              if (!isBookPayload || addrInput.closeModal) {
+                setIsAddressModalOpen(false);
+              }
+              showToast('บันทึกสมุดที่อยู่จัดส่งเรียบร้อยแล้วค่ะ ✨');
             } catch (err) {
               console.error('Save address error:', err);
               showToast('บันทึกที่อยู่ไม่สำเร็จ กรุณาลองใหม่อีกครั้งค่ะ', 'error');

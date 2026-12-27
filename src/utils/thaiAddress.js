@@ -578,3 +578,89 @@ export function buildCustomerAddressFirestorePayload(addr = {}) {
   return payload;
 }
 
+/**
+ * Extract normalized multi-address book from customer document.
+ * Backward-compatible: if savedAddresses is empty but customer has a legacy primary address, wraps it as item #1.
+ */
+export function extractCustomerAddressBook(customer = {}) {
+  if (!customer) return [];
+  if (Array.isArray(customer.savedAddresses) && customer.savedAddresses.length > 0) {
+    const normalized = customer.savedAddresses
+      .filter((a) => a && typeof a === 'object')
+      .map((a, idx) => {
+        const lat = a.lat !== null && a.lat !== undefined && a.lat !== '' && Number.isFinite(Number(a.lat)) ? Number(a.lat) : null;
+        const lng = a.lng !== null && a.lng !== undefined && a.lng !== '' && Number.isFinite(Number(a.lng)) ? Number(a.lng) : null;
+        return {
+          id: String(a.id || `addr_${idx + 1}`),
+          label: String(a.label || (idx === 0 ? '🏠 บ้าน' : '📍 อื่นๆ')).trim(),
+          isDefault: Boolean(a.isDefault),
+          name: String(a.name || '').trim(),
+          phone: String(a.phone || '').replace(/[^0-9]/g, ''),
+          addressNo: String(a.addressNo || '').trim(),
+          subDistrict: cleanAreaPrefix(a.subDistrict || '', 'subDistrict'),
+          district: cleanAreaPrefix(a.district || '', 'district'),
+          province: cleanAreaPrefix(a.province || '', 'province'),
+          zipcode: String(a.zipcode || '').replace(/\D/g, '').slice(0, 5),
+          lat,
+          lng,
+          mapsUrl: String(a.mapsUrl || (lat != null && lng != null ? `https://www.google.com/maps?q=${lat},${lng}` : '')).trim(),
+        };
+      });
+    if (normalized.length > 0 && !normalized.some((a) => a.isDefault)) {
+      normalized[0].isDefault = true;
+    }
+    return normalized.sort((a, b) => (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0));
+  }
+
+  const primary = extractCustomerStandardAddress(customer);
+  const hasAnyAddress = Boolean(primary.addressNo || primary.subDistrict || primary.district || primary.province || primary.zipcode || primary.lat != null);
+  if (!hasAnyAddress) return [];
+  return [
+    {
+      id: 'primary',
+      label: '🏠 บ้าน',
+      isDefault: true,
+      ...primary,
+    },
+  ];
+}
+
+/**
+ * Build Firestore payload for multi-address book + mirror default address to legacy top-level fields
+ * so Admin Dashboard, POS, iShip, and LINE Webhook stay 100% compatible.
+ */
+export function buildAddressBookFirestorePayload(addressBook = []) {
+  const cleanList = (Array.isArray(addressBook) ? addressBook : [])
+    .filter((a) => a && typeof a === 'object')
+    .slice(0, 8)
+    .map((a, idx) => {
+      const lat = a.lat !== null && a.lat !== undefined && a.lat !== '' && Number.isFinite(Number(a.lat)) ? Number(Number(a.lat).toFixed(6)) : null;
+      const lng = a.lng !== null && a.lng !== undefined && a.lng !== '' && Number.isFinite(Number(a.lng)) ? Number(Number(a.lng).toFixed(6)) : null;
+      return {
+        id: String(a.id || `addr_${Date.now()}_${idx}`),
+        label: String(a.label || '🏠 บ้าน').trim(),
+        isDefault: Boolean(a.isDefault),
+        name: String(a.name || '').trim(),
+        phone: String(a.phone || '').replace(/[^0-9]/g, ''),
+        addressNo: String(a.addressNo || '').trim(),
+        subDistrict: cleanAreaPrefix(a.subDistrict || '', 'subDistrict'),
+        district: cleanAreaPrefix(a.district || '', 'district'),
+        province: cleanAreaPrefix(a.province || '', 'province'),
+        zipcode: String(a.zipcode || '').replace(/\D/g, '').slice(0, 5),
+        lat,
+        lng,
+        mapsUrl: String(a.mapsUrl || (lat != null && lng != null ? `https://www.google.com/maps?q=${lat},${lng}` : '')).trim(),
+      };
+    });
+
+  if (cleanList.length > 0 && !cleanList.some((a) => a.isDefault)) {
+    cleanList[0].isDefault = true;
+  }
+  const defaultAddr = cleanList.find((a) => a.isDefault) || cleanList[0] || null;
+  const legacyPayload = defaultAddr ? buildCustomerAddressFirestorePayload(defaultAddr) : {};
+  return {
+    ...legacyPayload,
+    savedAddresses: cleanList,
+  };
+}
+

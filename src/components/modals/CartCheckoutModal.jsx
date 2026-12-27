@@ -6,6 +6,7 @@ import { getBestCouponForCart, getBestCouponForItem } from '../../utils/couponUt
 import StandardAddressForm from '../ui/StandardAddressForm';
 import {
     extractCustomerStandardAddress,
+    extractCustomerAddressBook,
     formatStandardAddress,
     validateStandardAddress,
 } from '../../utils/thaiAddress';
@@ -169,32 +170,74 @@ export default function CartCheckoutModal({
     const [bnplTerms, setBnplTerms] = useState(2);
     const [mobileBank, setMobileBank] = useState('mobile_banking_kbank');
 
+    const savedAddresses = React.useMemo(
+        () => extractCustomerAddressBook(customerData || {}),
+        [customerData]
+    );
+    const [selectedSavedAddressId, setSelectedSavedAddressId] = useState('');
+
+    const handleSelectSavedAddress = (addr) => {
+        if (!addr) return;
+        setSelectedSavedAddressId(addr.id || '');
+        const nextAddr = {
+            name: addr.name || lineProfile?.displayName || '',
+            phone: addr.phone || '',
+            addressNo: addr.addressNo || '',
+            subDistrict: addr.subDistrict || '',
+            district: addr.district || '',
+            province: addr.province || '',
+            zipcode: addr.zipcode || '',
+            lat: addr.lat ?? null,
+            lng: addr.lng ?? null,
+            mapsUrl: addr.mapsUrl || '',
+        };
+        setDeliveryInfo(nextAddr);
+        const check = validateStandardAddress(nextAddr, { requireRecipient: true });
+        setIsEditingAddress(!check.isValid);
+        if (addr.lat != null && addr.lng != null) {
+            const origin = getBranchCoords(selectedBranch);
+            const distanceKm = calcDistanceKm(origin.lat, origin.lng, addr.lat, addr.lng);
+            const estimatedFee = Math.max(35, Math.round(32 + distanceKm * 9));
+            setLinemanGps({
+                lat: addr.lat,
+                lng: addr.lng,
+                distanceKm,
+                estimatedFee,
+                mapsUrl: addr.mapsUrl || `https://www.google.com/maps?q=${addr.lat},${addr.lng}`,
+            });
+        } else {
+            setLinemanGps(null);
+        }
+    };
+
     React.useEffect(() => {
         if (customerData || lineProfile) {
-            const extracted = extractCustomerStandardAddress(customerData || {});
+            const book = extractCustomerAddressBook(customerData || {});
+            const primary = book[0] || extractCustomerStandardAddress(customerData || {});
+            if (book[0]?.id) setSelectedSavedAddressId(book[0].id);
             const initialAddr = {
-                name: extracted.name || lineProfile?.displayName || '',
-                phone: extracted.phone || '',
-                addressNo: extracted.addressNo || '',
-                subDistrict: extracted.subDistrict || '',
-                district: extracted.district || '',
-                province: extracted.province || '',
-                zipcode: extracted.zipcode || '',
-                lat: extracted.lat ?? null,
-                lng: extracted.lng ?? null,
-                mapsUrl: extracted.mapsUrl || '',
+                name: primary.name || lineProfile?.displayName || '',
+                phone: primary.phone || '',
+                addressNo: primary.addressNo || '',
+                subDistrict: primary.subDistrict || '',
+                district: primary.district || '',
+                province: primary.province || '',
+                zipcode: primary.zipcode || '',
+                lat: primary.lat ?? null,
+                lng: primary.lng ?? null,
+                mapsUrl: primary.mapsUrl || '',
             };
             setDeliveryInfo(initialAddr);
-            if (extracted.lat != null && extracted.lng != null) {
+            if (primary.lat != null && primary.lng != null) {
                 const origin = getBranchCoords(selectedBranch);
-                const distanceKm = calcDistanceKm(origin.lat, origin.lng, extracted.lat, extracted.lng);
+                const distanceKm = calcDistanceKm(origin.lat, origin.lng, primary.lat, primary.lng);
                 const estimatedFee = Math.max(35, Math.round(32 + distanceKm * 9));
                 setLinemanGps({
-                    lat: extracted.lat,
-                    lng: extracted.lng,
+                    lat: primary.lat,
+                    lng: primary.lng,
                     distanceKm,
                     estimatedFee,
-                    mapsUrl: extracted.mapsUrl || `https://www.google.com/maps?q=${extracted.lat},${extracted.lng}`,
+                    mapsUrl: primary.mapsUrl || `https://www.google.com/maps?q=${primary.lat},${primary.lng}`,
                 });
             }
             const check = validateStandardAddress(initialAddr, { requireRecipient: true });
@@ -979,9 +1022,27 @@ export default function CartCheckoutModal({
                                 </div>
                             )}
 
-                            {/* 📍 ที่อยู่จัดส่งสินค้า + สาขา (ยุบกระชับสุดเมื่อกรอกครบแล้ว) */}
+                            {/* 📍 ที่อยู่จัดส่งสินค้า + สาขา (รองรับสลับที่อยู่ที่บันทึกไว้หลายรายการใน 1 แตะ) */}
                             {hasPhysicalProducts && !isEditingAddress ? (
-                                <div className="bg-white rounded-2xl px-3 py-2.5 shadow-sm border border-gray-100">
+                                <div className="bg-white rounded-2xl px-3 py-2.5 shadow-sm border border-gray-100 space-y-2">
+                                    {savedAddresses.length > 1 && (
+                                        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 hide-scrollbar">
+                                            {savedAddresses.map((addr) => (
+                                                <button
+                                                    key={addr.id}
+                                                    type="button"
+                                                    onClick={() => handleSelectSavedAddress(addr)}
+                                                    className={`px-2.5 py-1 rounded-xl text-[10px] font-black border shrink-0 transition-all cursor-pointer ${
+                                                        selectedSavedAddressId === addr.id
+                                                            ? 'bg-teal-600 text-white border-teal-600 shadow-2xs'
+                                                            : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-teal-50'
+                                                    }`}
+                                                >
+                                                    {addr.label || '🏠 บ้าน'}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-center gap-1.5 flex-wrap text-xs font-black text-gray-900 leading-tight">

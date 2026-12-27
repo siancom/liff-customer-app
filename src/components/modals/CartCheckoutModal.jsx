@@ -48,6 +48,7 @@ export default function CartCheckoutModal({
     recommendedProducts = [],
     totals,
     customerData,
+    onRequestVIPUpgrade,
     lineProfile,
     onConfirmOrder,
     MOCK_COUPONS = [],
@@ -83,6 +84,7 @@ export default function CartCheckoutModal({
     const [appliedCoupon, setAppliedCoupon] = useState(null);
     const [couponDismissed, setCouponDismissed] = useState(false);
     const [showCouponSelector, setShowCouponSelector] = useState(false);
+    const [showVipTermsModal, setShowVipTermsModal] = useState(false);
     const [slipImage, setSlipImage] = useState(null);
     const [orderNote, setOrderNote] = useState('');
     const [installmentBank, setInstallmentBank] = useState('');
@@ -154,20 +156,43 @@ export default function CartCheckoutModal({
     }, [isOpen, cart, totals?.subtotal, MOCK_COUPONS, appliedCoupon, couponDismissed]);
 
     const baseTotal = totals?.subtotal || 0;
-    const memberSavings = React.useMemo(() => {
+    const isVipMember = Boolean(customerData?.isApproved);
+    const accumulatedProductSpend = Number(customerData?.productAccumulatedAmount || 0);
+    const cartPhysicalProductTotal = React.useMemo(
+        () =>
+            (cart || [])
+                .filter((item) => item.type === 'product' || (!item.isCourse && item.type !== 'course' && item.type !== 'service'))
+                .reduce((s, item) => s + parseNumber(item.price) * Number(item.qty || 1), 0),
+        [cart]
+    );
+    const projectedAccumulatedSpend = accumulatedProductSpend + cartPhysicalProductTotal;
+    const needForVipTarget = Math.max(0, 5000 - accumulatedProductSpend);
+    const vipProgressPct = Math.min(100, Math.round((accumulatedProductSpend / 5000) * 100));
+
+    const { memberSavings, potentialVipSavings } = React.useMemo(() => {
         const toNum = (v) => (typeof v === 'number' ? v : v ? Number(String(v).replace(/[^0-9.-]+/g, '')) || 0 : 0);
-        return (cart || []).reduce((sum, item) => {
+        let actual = 0;
+        let potential = 0;
+        (cart || []).forEach((item) => {
             const qty = Number(item.qty || 1);
             const p = Number(item.price || 0);
             const orig = Number(item.originalPrice || 0);
             const fallbackRetail = toNum(item['ราคาขายเต็ม'] || item['ราคาปกติ'] || item.col_6 || 0);
-            const compareOrig = orig > p ? orig : (customerData?.isApproved && fallbackRetail > p ? fallbackRetail : 0);
-            if ((item.isUsingMemberPrice || customerData?.isApproved) && compareOrig > p) {
-                return sum + (compareOrig - p) * qty;
+            const compareOrig = orig > p ? orig : (isVipMember && fallbackRetail > p ? fallbackRetail : 0);
+            if ((item.isUsingMemberPrice || isVipMember) && compareOrig > p) {
+                actual += (compareOrig - p) * qty;
             }
-            return sum;
-        }, 0);
-    }, [cart, customerData?.isApproved]);
+            if (!isVipMember && (item.type === 'product' || (!item.isCourse && item.type !== 'course' && item.type !== 'service'))) {
+                const memP = toNum(item.memberPrice || item['ราคาสมาชิก'] || item.col_7 || 0);
+                if (memP > 0 && memP < p) {
+                    potential += (p - memP) * qty;
+                } else if (p > 0) {
+                    potential += Math.round(p * 0.25) * qty;
+                }
+            }
+        });
+        return { memberSavings: actual, potentialVipSavings: potential };
+    }, [cart, isVipMember]);
     let discountAmount = 0;
     if (appliedCoupon) {
         if (appliedCoupon.type === 'percent') {
@@ -728,6 +753,13 @@ export default function CartCheckoutModal({
                             <div className="space-y-3">
                                 {cart.map(item => {
                                     const itemDiscount = getBestCouponForItem(item, MOCK_COUPONS);
+                                    const qty = Number(item.qty || 1);
+                                    const unitPrice = parseNumber(item.price);
+                                    const rawOrig = parseNumber(item.originalPrice || item['ราคาขายเต็ม'] || item['ราคาปกติ'] || item.col_6 || 0);
+                                    const showOrigPrice = rawOrig > unitPrice ? rawOrig : 0;
+                                    const finalUnitPrice = itemDiscount ? itemDiscount.discountedPrice : unitPrice;
+                                    const compareBase = showOrigPrice > 0 ? showOrigPrice : (itemDiscount ? unitPrice : 0);
+                                    const itemTotalSaved = compareBase > finalUnitPrice ? (compareBase - finalUnitPrice) * qty : 0;
                                     return (
                                     <div key={item.id} className="bg-white p-3 rounded-2xl flex gap-3 shadow-sm border border-gray-100 relative">
                                         <div className="w-16 h-16 bg-gray-50 rounded-xl overflow-hidden shrink-0 flex items-center justify-center border border-gray-100">
@@ -737,7 +769,7 @@ export default function CartCheckoutModal({
                                                 <Store size={24} className="text-gray-300" />
                                             )}
                                         </div>
-                                        <div className="flex-1 min-w-0 py-1">
+                                        <div className="flex-1 min-w-0 py-0.5">
                                             <h3 className="text-xs font-bold text-gray-800 line-clamp-1">{item.name}</h3>
                                             {item.isAddon && (
                                                 <span className="inline-flex items-center gap-1 text-[9px] font-bold text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded-md mt-0.5 border border-pink-100">
@@ -746,19 +778,29 @@ export default function CartCheckoutModal({
                                             )}
                                             <div className="flex items-center gap-1.5 flex-wrap mt-1">
                                                 <span className={`${itemDiscount ? 'text-[#EE4D2D]' : 'text-teal-600'} font-black text-sm leading-none`}>
-                                                    ฿{(itemDiscount ? itemDiscount.discountedPrice : parseNumber(item.price)).toLocaleString()}
+                                                    ฿{finalUnitPrice.toLocaleString()}
                                                 </span>
+                                                {compareBase > finalUnitPrice && (
+                                                    <span className="text-[11px] text-gray-400 line-through">
+                                                        ฿{compareBase.toLocaleString()}
+                                                    </span>
+                                                )}
+                                                {itemTotalSaved > 0 && (
+                                                    <span className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-black px-1.5 py-0.5 rounded-md">
+                                                        ประหยัด ฿{itemTotalSaved.toLocaleString()}
+                                                    </span>
+                                                )}
                                                 {itemDiscount && (
-                                                    <>
-                                                        <span className="text-[11px] text-gray-400 line-through">
-                                                            ฿{parseNumber(item.price).toLocaleString()}
-                                                        </span>
-                                                        <span className="inline-flex items-center gap-0.5 bg-[#EE4D2D]/10 text-[#EE4D2D] border border-[#EE4D2D]/30 text-[9px] font-black px-1.5 py-0.5 rounded shadow-2xs">
-                                                            <Ticket size={9} className="stroke-[2.5]" /> โค้ดลด {itemDiscount.tagLabel}
-                                                        </span>
-                                                    </>
+                                                    <span className="inline-flex items-center gap-0.5 bg-[#EE4D2D]/10 text-[#EE4D2D] border border-[#EE4D2D]/30 text-[9px] font-black px-1.5 py-0.5 rounded shadow-2xs">
+                                                        <Ticket size={9} className="stroke-[2.5]" /> โค้ดลด {itemDiscount.tagLabel}
+                                                    </span>
                                                 )}
                                             </div>
+                                            {qty > 1 && (
+                                                <p className="text-[10px] text-gray-500 font-medium mt-0.5">
+                                                    รวม {qty} ชิ้น: <span className="font-black text-gray-700">฿{(finalUnitPrice * qty).toLocaleString()}</span>
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="flex flex-col items-end justify-between">
                                             <button onClick={() => removeFromCart(item.id)} className="p-1 text-red-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={16} /></button>
@@ -772,6 +814,90 @@ export default function CartCheckoutModal({
                                     );
                                 })}
                             </div>
+
+                            {/* 👑 แถบอัปเกรดสมาชิก VIP / ดูเงื่อนไขสะสมยอด ฿5,000 ในตะกร้า */}
+                            {!isVipMember ? (
+                                <div className="bg-gradient-to-br from-teal-50 via-emerald-50/70 to-amber-50/60 rounded-2xl p-3.5 shadow-sm border border-teal-200/80 space-y-2.5">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <Sparkles size={15} className="text-amber-500 shrink-0" />
+                                                <h3 className="text-xs font-black text-teal-900">
+                                                    อัปเกรดสมาชิก VIP ลดสูงสุด 25% ตลอดชีพ
+                                                </h3>
+                                            </div>
+                                            <p className="text-[10.5px] text-teal-800/90 mt-1 leading-snug">
+                                                {accumulatedProductSpend >= 5000 ? (
+                                                    <>🎉 ยอดสะสมสินค้าของคุณครบ <b>฿5,000</b> แล้ว! กดอัปเกรดเป็นสมาชิก VIP ได้เลย</>
+                                                ) : projectedAccumulatedSpend >= 5000 ? (
+                                                    <>🔥 สั่งซื้อออเดอร์นี้ครบ <b>฿5,000</b> ทันที! หรือหากมีบัตรสมาชิกเดิมกดอัปเกรดได้เลย</>
+                                                ) : (
+                                                    <>มีบัตรสมาชิกเดิม หรือสะสมยอดซื้อสินค้าครบ <b>฿5,000</b> เพื่อรับราคาสมาชิก (สะสมอีก <b>฿{needForVipTarget.toLocaleString()}</b>)</>
+                                                )}
+                                            </p>
+                                            {potentialVipSavings > 0 && (
+                                                <div className="mt-1 inline-flex items-center gap-1 bg-amber-100/90 text-amber-900 border border-amber-200 px-2 py-0.5 rounded-full text-[10px] font-black">
+                                                    💰 หากเป็น VIP ออเดอร์นี้ประหยัดเพิ่มอีก ~฿{potentialVipSavings.toLocaleString()}!
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* แถบความคืบหน้ายอดสะสม 5,000 บาท */}
+                                    <div className="space-y-1">
+                                        <div className="flex justify-between text-[10px] font-bold text-teal-800">
+                                            <span>ยอดสะสมปัจจุบัน ฿{accumulatedProductSpend.toLocaleString()}</span>
+                                            <span>เป้าหมาย ฿5,000 ({vipProgressPct}%)</span>
+                                        </div>
+                                        <div className="h-2 bg-white/80 rounded-full overflow-hidden border border-teal-100">
+                                            <div
+                                                className="h-full bg-gradient-to-r from-teal-500 to-emerald-400 rounded-full transition-all duration-500"
+                                                style={{ width: `${vipProgressPct}%` }}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-2 pt-0.5">
+                                        {onRequestVIPUpgrade && (
+                                            <button
+                                                type="button"
+                                                onClick={onRequestVIPUpgrade}
+                                                className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:brightness-105 text-white text-[11px] font-black shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                                            >
+                                                👑 อัปเกรด / มีบัตรสมาชิกแล้ว
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowVipTermsModal(true)}
+                                            className="py-2 px-3 rounded-xl bg-white hover:bg-teal-50 text-teal-700 border border-teal-200 text-[11px] font-black shadow-2xs active:scale-[0.98] transition-all cursor-pointer shrink-0"
+                                        >
+                                            📋 ดูเงื่อนไข
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="bg-gradient-to-r from-teal-50 to-emerald-50/70 rounded-2xl p-3 border border-teal-200/80 flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-black text-teal-800 flex items-center gap-1.5">
+                                            <Sparkles size={14} className="text-amber-500 shrink-0" />
+                                            <span>คุณได้รับสิทธิ์สมาชิก VIP แล้ว (ลดสูงสุด 25% ตลอดชีพ)</span>
+                                        </div>
+                                        {memberSavings > 0 && (
+                                            <p className="text-[10.5px] font-bold text-emerald-700 mt-0.5">
+                                                🎉 ออเดอร์นี้ประหยัดจากราคาสมาชิกไปแล้ว ฿{memberSavings.toLocaleString()}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowVipTermsModal(true)}
+                                        className="text-[10px] font-black text-teal-700 bg-white border border-teal-200 px-2.5 py-1.5 rounded-xl shrink-0 cursor-pointer active:scale-95"
+                                    >
+                                        สิทธิ์ VIP
+                                    </button>
+                                </div>
+                            )}
 
                             {/* 🎟️ คูปองส่วนลด (ล่างรายการสินค้าทันที) */}
                             <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100">
@@ -1538,6 +1664,117 @@ export default function CartCheckoutModal({
                     }
                 }}
             />
+
+            {/* 👑 Modal เงื่อนไขการสะสมยอดและการสมัครสมาชิก VIP */}
+            {showVipTermsModal && (
+                <div
+                    className="fixed inset-0 z-[130] bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+                    onClick={() => setShowVipTermsModal(false)}
+                >
+                    <div
+                        className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-teal-100 max-h-[86vh] flex flex-col"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 p-4 text-white flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <div className="w-9 h-9 rounded-2xl bg-white/20 flex items-center justify-center text-lg">👑</div>
+                                <div>
+                                    <h3 className="text-sm font-black">เงื่อนไขสะสมยอด &amp; สมัครสมาชิก VIP</h3>
+                                    <p className="text-[10.5px] text-teal-100">สิทธิพิเศษส่วนลดสูงสุด 25% ตลอดชีพ</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowVipTermsModal(false)}
+                                className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white cursor-pointer"
+                                aria-label="ปิด"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <div className="p-4 overflow-y-auto space-y-3 text-xs text-slate-700">
+                            {/* สถานะยอดสะสมปัจจุบัน */}
+                            <div className="rounded-2xl bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200/80 p-3.5 space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="font-black text-teal-900">สถานะของคุณปัจจุบัน</span>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${isVipMember ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 border border-amber-200'}`}>
+                                        {isVipMember ? '👑 สมาชิก VIP แล้ว' : 'สมาชิกทั่วไป'}
+                                    </span>
+                                </div>
+                                {!isVipMember && (
+                                    <>
+                                        <div className="flex justify-between text-[11px] font-bold text-teal-800">
+                                            <span>ยอดสะสมซื้อสินค้า: ฿{accumulatedProductSpend.toLocaleString()}</span>
+                                            <span>เป้าหมาย ฿5,000 ({vipProgressPct}%)</span>
+                                        </div>
+                                        <div className="h-2.5 bg-white rounded-full overflow-hidden border border-teal-100">
+                                            <div
+                                                className="h-full bg-gradient-to-r from-teal-500 to-emerald-400 rounded-full"
+                                                style={{ width: `${vipProgressPct}%` }}
+                                            />
+                                        </div>
+                                        <p className="text-[10.5px] text-teal-700">
+                                            {needForVipTarget <= 0
+                                                ? '🎉 ยอดสะสมของคุณครบ ฿5,000 แล้ว สามารถกดอัปเกรดเป็น VIP ได้ทันที!'
+                                                : `สะสมยอดซื้อสินค้าเพิ่มอีก ฿${needForVipTarget.toLocaleString()} เพื่อปลดล็อกสิทธิ์ VIP ตลอดชีพ`}
+                                        </p>
+                                    </>
+                                )}
+                            </div>
+
+                            {/* วิธีสมัคร / อัปเกรด 2 ช่องทาง */}
+                            <div className="space-y-2">
+                                <h4 className="font-black text-slate-900 text-xs">📌 ช่องทางการอัปเกรดเป็นสมาชิก VIP</h4>
+                                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+                                    <div className="font-black text-teal-800">1. สะสมยอดซื้อผลิตภัณฑ์ครบ ฿5,000</div>
+                                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                                        สะสมยอดซื้อผลิตภัณฑ์ดูแลผิว IRIS Clinic ครบ 5,000 บาท (สามารถสะสมรวมหลายบิลได้ ไม่จำกัดระยะเวลา) เมื่อครบแล้วกดปุ่มอัปเกรดเพื่อเปิดใช้ราคาสมาชิก VIP ทันที
+                                    </p>
+                                </div>
+                                <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+                                    <div className="font-black text-teal-800">2. ลูกค้าที่มีบัตรสมาชิก IRIS เดิมอยู่แล้ว</div>
+                                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                                        หากคุณมีบัตรสมาชิกหรือเคยสมัครสมาชิกไว้ที่หน้าสาขา สามารถกด <b>"อัปเกรด / ยืนยันบัตรสมาชิก"</b> แล้วกรอกข้อมูล/แนบรูปบัตรเพื่อให้แอดมินอนุมัติสิทธิ์ VIP เข้าแอปได้ทันทีโดยไม่ต้องสะสมยอดใหม่ค่ะ
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* สิทธิพิเศษที่จะได้รับ */}
+                            <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-3 space-y-1.5">
+                                <h4 className="font-black text-amber-900 text-xs">✨ สิทธิพิเศษสมาชิก VIP ตลอดชีพ</h4>
+                                <ul className="text-[11px] text-amber-900/90 space-y-1 list-disc pl-4 leading-relaxed">
+                                    <li>รับ <b>ราคาสมาชิก VIP ส่วนลดสูงสุด 25% ตลอดชีพ</b> ไม่มีหมดอายุ</li>
+                                    <li>ใช้ร่วมกับโค้ดส่วนลดและโปรส่งฟรี COD ในตะกร้าได้ตามเงื่อนไข</li>
+                                    <li>สะสมแต้มแลกของรางวัล คูปองวันเกิด และสิทธิ์จองคิว/โปรโมชั่นพิเศษก่อนใคร</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div className="p-3.5 border-t border-slate-100 bg-white flex gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowVipTermsModal(false)}
+                                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer"
+                            >
+                                ปิด
+                            </button>
+                            {!isVipMember && onRequestVIPUpgrade && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowVipTermsModal(false);
+                                        onRequestVIPUpgrade();
+                                    }}
+                                    className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:brightness-105 text-white text-xs font-black shadow-md shadow-teal-500/20 cursor-pointer active:scale-[0.98]"
+                                >
+                                    👑 อัปเกรด / ยืนยันบัตรสมาชิกเลย
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

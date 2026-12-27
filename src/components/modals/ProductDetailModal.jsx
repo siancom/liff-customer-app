@@ -1367,27 +1367,43 @@ export default function ProductDetailModal({
                            Number(selectedProduct.originalPrice || 0) > itemPriceNum
                        );
                        const hasPromoCode = Boolean(itemAutoDiscount || hasFreeCodPromo);
+                       const finalCtaPrice = itemAutoDiscount ? Number(itemAutoDiscount.discountedPrice || itemPriceNum) : itemPriceNum;
+                       const memberSaveAmt = isMemberDiscounted ? Math.max(0, Number(selectedProduct.originalPrice || 0) - itemPriceNum) : 0;
+                       const couponSaveAmt = itemAutoDiscount ? Math.max(0, itemPriceNum - finalCtaPrice) : 0;
+                       const totalCtaSave = memberSaveAmt + couponSaveAmt;
                        return (
                            <div className="flex gap-2 mt-6">
                                {onChatAboutProduct && (
                                    <button
                                        type="button"
                                        onClick={() => onChatAboutProduct(selectedProduct)}
-                                       className="px-3.5 py-3.5 bg-[#0f1b4c] hover:bg-[#16215a] text-amber-300 rounded-xl font-black text-xs transition-colors flex flex-col items-center justify-center shrink-0"
+                                       className="px-3.5 py-3 bg-[#0f1b4c] hover:bg-[#16215a] text-amber-300 rounded-xl font-black text-xs transition-colors flex flex-col items-center justify-center shrink-0"
                                        title="แชทสอบถามสินค้านี้"
                                    >
                                        <MessageCircle size={16} />
                                        <span className="text-[9px] mt-0.5 leading-none">แชท</span>
                                    </button>
                                )}
-                               <button onClick={() => { if(handleModalAddToCart()) setSelectedProduct(null); }} className="flex-1 py-3.5 bg-teal-50 text-teal-600 rounded-xl font-bold text-xs hover:bg-teal-100 transition-colors border border-teal-100 flex items-center justify-center"><ShoppingCart size={16} className="mr-1.5"/> เพิ่มลงตะกร้า</button>
-                               <button onClick={handleModalBuyNow} className="flex-[1.15] py-3.5 px-2 bg-gradient-to-r from-[#FF6B2B] via-[#EE4D2D] to-[#E5391B] hover:from-[#FF5719] hover:to-[#D93215] text-white rounded-xl font-black text-xs transition-all shadow-md shadow-orange-500/25 active:scale-[0.98] flex items-center justify-center gap-1">
-                                   {hasPromoCode ? (
-                                       <><Ticket size={14} className="shrink-0" /> <span>{isMemberDiscounted ? 'ซื้อใช้โค้ด (สมาชิก)' : 'ซื้อโดยใช้โค้ด'}</span></>
-                                   ) : isMemberDiscounted ? (
-                                       <><Sparkles size={14} className="shrink-0 text-yellow-200" /> <span>สั่งซื้อราคาสมาชิก</span></>
-                                   ) : (
-                                       <span>ซื้อเลย</span>
+                               <button onClick={() => { if(handleModalAddToCart()) setSelectedProduct(null); }} className="flex-1 py-3 bg-teal-50 text-teal-600 rounded-xl font-bold text-xs hover:bg-teal-100 transition-colors border border-teal-100 flex items-center justify-center"><ShoppingCart size={16} className="mr-1.5"/> เพิ่มลงตะกร้า</button>
+                               <button onClick={handleModalBuyNow} className="flex-[1.25] py-2.5 px-2.5 bg-gradient-to-r from-[#FF6B2B] via-[#EE4D2D] to-[#E5391B] hover:from-[#FF5719] hover:to-[#D93215] text-white rounded-xl font-black text-xs transition-all shadow-md shadow-orange-500/25 active:scale-[0.98] flex flex-col items-center justify-center leading-tight">
+                                   <div className="flex items-center justify-center gap-1">
+                                       {hasPromoCode ? (
+                                           <><Ticket size={13} className="shrink-0" /> <span>{isMemberDiscounted ? 'ซื้อใช้โค้ด (สมาชิก)' : 'ซื้อโดยใช้โค้ด'}</span></>
+                                       ) : isMemberDiscounted ? (
+                                           <><Sparkles size={13} className="shrink-0 text-yellow-200" /> <span>สั่งซื้อราคาสมาชิก</span></>
+                                       ) : (
+                                           <span>ซื้อเลย</span>
+                                       )}
+                                   </div>
+                                   {finalCtaPrice > 0 && (
+                                       <div className="flex items-center justify-center gap-1.5 mt-0.5 text-[10px] font-bold text-orange-100">
+                                           <span className="text-white font-black">฿{finalCtaPrice.toLocaleString()}</span>
+                                           {totalCtaSave > 0 && (
+                                               <span className="bg-white/20 text-yellow-100 px-1.5 py-0.2 rounded-full text-[9px] font-black">
+                                                   ประหยัด ฿{totalCtaSave.toLocaleString()}
+                                               </span>
+                                           )}
+                                       </div>
                                    )}
                                </button>
                            </div>

@@ -5078,6 +5078,10 @@ export default function CustomerApp() {
                })}
              totals={calculateCartTotals()}
              customerData={customerData}
+             onRequestVIPUpgrade={() => {
+               setIsCartModalOpen(false);
+               setIsVipRegistrationOpen(true);
+             }}
              lineProfile={lineProfile}
              MOCK_COUPONS={systemCoupons}
              dbBranches={dbBranches}

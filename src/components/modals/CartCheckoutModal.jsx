@@ -115,6 +115,27 @@ export default function CartCheckoutModal({
         return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
     };
 
+    const handleShareLocationToLine = () => {
+        const custName = String(deliveryInfo.name || customerData?.name || 'ลูกค้า').trim();
+        const custPhone = String(deliveryInfo.phone || customerData?.phone || '').trim();
+        const addrStr = formatStandardAddress(deliveryInfo, { includeRecipient: false });
+        const mapsLink = linemanGps?.mapsUrl || (linemanGps?.lat && linemanGps?.lng ? `https://www.google.com/maps?q=${linemanGps.lat},${linemanGps.lng}` : '');
+        const modeTitle = shippingMethod === 'store_delivery' ? '🚗 จัดส่งโดยร้าน IRIS' : '🛵 ส่งด่วน LINE MAN';
+        const lines = [
+            `${modeTitle} (${selectedBranch})`,
+            `ผู้รับ: ${custName}${custPhone ? ` (${custPhone})` : ''}`,
+            addrStr ? `ที่อยู่: ${addrStr}` : '',
+            linemanGps?.lat && linemanGps?.lng ? `พิกัด GPS: ${linemanGps.lat}, ${linemanGps.lng}` : '',
+            mapsLink ? `ลิงก์แผนที่: ${mapsLink}` : '',
+            linemanRiderNote ? `จุดสังเกต: ${linemanRiderNote}` : '',
+        ].filter(Boolean);
+        const msg = lines.join('\n');
+        try {
+            navigator.clipboard?.writeText?.(msg);
+        } catch {}
+        window.open(`https://line.me/R/share?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    };
+
     const handlePinLinemanGps = () => {
         if (typeof navigator === 'undefined' || !navigator.geolocation) {
             setLinemanGpsError('อุปกรณ์นี้ไม่รองรับการปักหมุด GPS กรุณาระบุจุดสังเกตในช่องหมายเหตุแทนค่ะ');
@@ -861,6 +882,13 @@ export default function CartCheckoutModal({
                                                             ? '📍 ปักหมุด GPS แล้ว (อัปเดตใหม่)'
                                                             : '📍 ปักหมุดพิกัด GPS ปัจจุบัน'}
                                                 </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleShareLocationToLine}
+                                                    className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#008C00] border border-[#00B900]/40 text-[11px] font-black flex items-center gap-1 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                                                >
+                                                    💬 ส่งลิงก์ไปที่ LINE
+                                                </button>
                                                 {linemanGps && (
                                                     <a
                                                         href={linemanGps.mapsUrl}
@@ -913,6 +941,13 @@ export default function CartCheckoutModal({
                                                         : linemanGps
                                                             ? '📍 ปักหมุด GPS แล้ว (อัปเดตใหม่)'
                                                             : '📍 ปักหมุดพิกัด GPS ปัจจุบัน'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleShareLocationToLine}
+                                                    className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#008C00] border border-[#00B900]/50 text-[11px] font-black flex items-center gap-1 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                                                >
+                                                    💬 ส่งลิงก์ไปที่ LINE
                                                 </button>
                                                 {linemanGps && (
                                                     <a

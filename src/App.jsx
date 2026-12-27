@@ -615,6 +615,47 @@ export default function CustomerApp() {
       }
     } catch {}
   }, [customerData]);
+
+  // 📍 Auto-merge GPS pin shared via LINE OA before customer registered (line_pending_locations/{lineUid})
+  const pendingLocCheckedRef = useRef('');
+  useEffect(() => {
+    const uid = String(lineProfile?.userId || customerData?.lineUid || '').trim();
+    const custId = customerData?.id;
+    if (!custId || !uid || uid.includes('mock')) return;
+    if (customerData?.deliveryLat != null && customerData?.deliveryLng != null) return;
+    const guardKey = `${custId}:${uid}`;
+    if (pendingLocCheckedRef.current === guardKey) return;
+    pendingLocCheckedRef.current = guardKey;
+
+    (async () => {
+      try {
+        const pendingRef = getAppDoc('line_pending_locations', uid);
+        const snap = await getDoc(pendingRef);
+        if (!snap.exists()) return;
+        const p = snap.data() || {};
+        if (p.mergedAt || p.lat == null || p.lng == null) return;
+        const lat = Number(p.lat);
+        const lng = Number(p.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        const mapsUrl = String(p.mapsUrl || `https://www.google.com/maps?q=${lat},${lng}`);
+        const nowIso = new Date().toISOString();
+        await updateDoc(getAppDoc('customers', custId), {
+          deliveryLat: lat,
+          deliveryLng: lng,
+          deliveryMapsUrl: mapsUrl,
+          lat,
+          lng,
+          mapsUrl,
+          ...(p.address ? { lineSharedAddress: String(p.address) } : {}),
+          gpsUpdatedVia: 'line_pending_auto_merge',
+          updatedAt: nowIso,
+        });
+        await setDoc(pendingRef, { mergedAt: nowIso, mergedCustomerId: custId }, { merge: true });
+      } catch (err) {
+        console.warn('Auto-merge pending LINE location skipped:', err?.message || err);
+      }
+    })();
+  }, [customerData?.id, customerData?.deliveryLat, customerData?.deliveryLng, customerData?.lineUid, lineProfile?.userId]);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   
   // 🌟 WALLET STATE 🌟

@@ -590,6 +590,30 @@ export default function CustomerApp() {
   const [isPromotionModalOpen, setIsPromotionModalOpen] = useState(false);
   const [isMemberCardModalOpen, setIsMemberCardModalOpen] = useState(false);
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+
+  // 📍 Deep-link support: ?openAddress=1 (from LINE broadcast) -> auto-open GPS Standard Address modal
+  useEffect(() => {
+    try {
+      const search = window.location.search || '';
+      const params = new URLSearchParams(search);
+      const liffState = params.get('liff.state') || '';
+      const shouldOpen =
+        params.get('openAddress') === '1' ||
+        params.get('action') === 'pin_address' ||
+        liffState.includes('openAddress=1') ||
+        liffState.includes('action=pin_address');
+      if (shouldOpen && customerData) {
+        setIsAddressModalOpen(true);
+        if (window.history?.replaceState) {
+          params.delete('openAddress');
+          params.delete('action');
+          const nextSearch = params.toString();
+          const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash || ''}`;
+          window.history.replaceState({}, '', nextUrl);
+        }
+      }
+    } catch {}
+  }, [customerData]);
   const [isNoticeDismissed, setIsNoticeDismissed] = useState(false);
   
   // 🌟 WALLET STATE 🌟

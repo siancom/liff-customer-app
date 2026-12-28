@@ -6,7 +6,7 @@ import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 import LuxuryPrivilegeIcon from '../components/ui/LuxuryPrivilegeIcon';
 
-export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, onOpenAiChat, onOpenSpaGame, onOpenBubbleGame, onOpenAcneGame, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
+export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenMoleFortune, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, onOpenAiChat, onOpenSpaGame, onOpenBubbleGame, onOpenAcneGame, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
@@ -574,51 +574,105 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
         </div>
       )}
 
-      {/* ไพ่ยิปซี AI & ตรวจสลากฯ */}
+      {/* ไพ่ยิปซี AI & ตรวจสลากฯ (Luxury Artwork Banner) */}
       {onOpenTarot && (
         <div
           onClick={onOpenTarot}
-          className="bg-gradient-to-r from-[#090e2c] via-[#172363] to-[#1e1b4b] border border-amber-400/40 rounded-[24px] p-4 text-white shadow-lg flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-4 mb-2"
+          className="relative overflow-hidden rounded-[26px] border border-amber-300/45 shadow-[0_12px_30px_rgba(15,23,66,0.35)] cursor-pointer active:scale-[0.985] transition-all mt-4 mb-2.5 min-h-[126px] flex items-center bg-[#090e2c]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="tarot" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-amber-200 flex items-center gap-1.5">
-                <span>ไพ่ยิปซี AI &amp; ตรวจสลากฯ</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/30">ฟรี</span>
+          <img
+            src="/banner-tarot-lottery.jpg"
+            alt="ไพ่ยิปซี AI และตรวจสลากฯ"
+            className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#070b24]/95 via-[#0e1647]/80 to-[#0e1647]/15" />
+          <div className="relative z-10 w-full p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 max-w-[70%]">
+              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-300/20 text-amber-200 border border-amber-300/40 backdrop-blur-sm">
+                  ✨ ฟรี • LIVE หวยออก
+                </span>
               </div>
-              <p className="text-[10px] text-indigo-200/90 mt-0.5 truncate">
-                เปิดไพ่ 1–3 ใบ • ตรวจผลสลากกินแบ่งรัฐบาลล่าสุด
+              <div className="text-[15px] font-black text-amber-100 leading-tight drop-shadow-sm">
+                ไพ่ยิปซี AI &amp; ตรวจสลากฯ
+              </div>
+              <p className="text-[11px] text-indigo-100/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
+                เปิดไพ่ 1–3 ใบ • ดูถ่ายทอดสดวันหวยออก • ตรวจผลสลากฯ แบบสล็อตพร้อมเสียงพากย์
               </p>
+              <span className="mt-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 text-[#090e2c] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
+                เปิดไพ่ / ตรวจหวย <ChevronRight size={13} />
+              </span>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-amber-300 to-yellow-400 text-[#090e2c] text-[11px] font-black px-3 py-2 rounded-xl shrink-0 inline-flex items-center gap-0.5 shadow-sm">
-            เปิดไพ่ <ChevronRight size={13} />
-          </span>
         </div>
       )}
 
-      {/* แคมเปญวิ่งเอาหน้า (Run for Glow) */}
+      {/* ทำนายไฝบนใบหน้า & โหงวเฮ้ง (Luxury Artwork Banner) */}
+      {onOpenMoleFortune && (
+        <div
+          onClick={onOpenMoleFortune}
+          className="relative overflow-hidden rounded-[26px] border border-rose-300/40 shadow-[0_12px_30px_rgba(66,18,52,0.32)] cursor-pointer active:scale-[0.985] transition-all mt-2.5 mb-2.5 min-h-[122px] flex items-center bg-[#230c20]"
+        >
+          <img
+            src="/banner-mole-fortune.jpg"
+            alt="ทำนายไฝบนใบหน้าและโหงวเฮ้ง"
+            className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#210b1f]/95 via-[#2e102b]/80 to-[#2e102b]/15" />
+          <div className="relative z-10 w-full p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 max-w-[70%]">
+              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-300/20 text-amber-200 border border-amber-300/40 backdrop-blur-sm">
+                  ✨ ใหม่ • โหงวเฮ้ง 18 จุด
+                </span>
+              </div>
+              <div className="text-[15px] font-black text-amber-100 leading-tight drop-shadow-sm">
+                ทำนายไฝบนใบหน้า
+              </div>
+              <p className="text-[11px] text-rose-100/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
+                แตะตำแหน่งไฝบนหน้า เช็กไฝมงคลเสริมดวง vs ไฝควรจี้ออกเปิดโหงวเฮ้ง
+              </p>
+              <span className="mt-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-amber-200 via-rose-200 to-amber-300 text-[#260b22] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
+                ทำนายไฝเลย <ChevronRight size={13} />
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* แคมเปญวิ่งเอาหน้า (Run for Glow — Luxury Artwork Banner) */}
       {onOpenRunCampaign && (
         <div
           onClick={onOpenRunCampaign}
-          className="bg-gradient-to-r from-[#07142b] via-[#0f3d4c] to-[#065f46] border border-emerald-400/40 rounded-[24px] p-4 text-white shadow-lg flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="relative overflow-hidden rounded-[26px] border border-emerald-300/45 shadow-[0_12px_30px_rgba(6,78,59,0.32)] cursor-pointer active:scale-[0.985] transition-all mt-2.5 mb-3 min-h-[126px] flex items-center bg-[#062426]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="run" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
-                <span>แคมเปญวิ่งเอาหน้า (Run for Glow)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-300/30">ฟรี</span>
+          <img
+            src="/banner-run-for-glow.jpg"
+            alt="แคมเปญวิ่งเอาหน้า Run for Glow"
+            className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#051b24]/95 via-[#083038]/78 to-[#083038]/12" />
+          <div className="relative z-10 w-full p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 max-w-[70%]">
+              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/40 backdrop-blur-sm">
+                  🏃‍♀️ ฟรี • แลกทำหน้าใส
+                </span>
               </div>
-              <p className="text-[10px] text-emerald-100/90 mt-0.5 truncate">
-                วิ่งจับ GPS สด / ส่งรูปผลวิ่ง สะสม กม. แลกทำหน้าใสฟรี!
+              <div className="text-[15px] font-black text-emerald-100 leading-tight drop-shadow-sm">
+                แคมเปญวิ่งเอาหน้า (Run for Glow)
+              </div>
+              <p className="text-[11px] text-emerald-50/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
+                วิ่งจับ GPS สด / ส่งรูปผลวิ่ง สะสม กม. แลกทำหน้าใสฟรีที่ IRIS เกาะสมุย!
               </p>
+              <span className="mt-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-emerald-300 via-teal-200 to-amber-200 text-[#051b24] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
+                ร่วมวิ่งสะสม กม. <ChevronRight size={13} />
+              </span>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-emerald-300 to-teal-300 text-[#07142b] text-[11px] font-black px-3 py-2 rounded-xl shrink-0 inline-flex items-center gap-0.5 shadow-sm">
-            ร่วมวิ่ง <ChevronRight size={13} />
-          </span>
         </div>
       )}
 

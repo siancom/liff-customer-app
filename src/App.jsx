@@ -99,6 +99,7 @@ import IrisAiChatModal from './components/modals/IrisAiChatModal';
 import IrisFacialSpaGameModal from './components/modals/IrisFacialSpaGameModal';
 import IrisBubbleShooterModal from './components/modals/IrisBubbleShooterModal';
 import IrisAcneExtractionGameModal from './components/modals/IrisAcneExtractionGameModal';
+import IrisMoleFortuneModal from './components/modals/IrisMoleFortuneModal';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -498,6 +499,7 @@ export default function CustomerApp() {
   const [showSpaGameModal, setShowSpaGameModal] = useState(false);
   const [showBubbleGameModal, setShowBubbleGameModal] = useState(false);
   const [showAcneGameModal, setShowAcneGameModal] = useState(false);
+  const [showMoleFortuneModal, setShowMoleFortuneModal] = useState(false);
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4420,6 +4422,7 @@ export default function CustomerApp() {
                 handleRequestVIPUpgrade={() => setIsVipRegistrationOpen(true)}
                 onOpenTarot={featureFlags.tarotLottery !== false ? () => setShowTarotModal(true) : null}
                 onOpenRunCampaign={featureFlags.runCampaign !== false ? () => setShowRunCampaignModal(true) : null}
+                onOpenMoleFortune={featureFlags.irisMoleFortune !== false ? () => setShowMoleFortuneModal(true) : null}
                 onOpenRadio={featureFlags.irisRadio !== false ? () => setShowRadioModal(true) : null}
                 onOpenWeather={featureFlags.samuiWeather !== false ? () => setShowWeatherModal(true) : null}
                 onOpenTvVideo={featureFlags.irisTvVideo !== false ? () => setShowTvModal(true) : null}
@@ -4812,7 +4815,7 @@ export default function CustomerApp() {
         </footer>
 
         {/* --- BOTTOM NAVIGATION BAR (Mobile Only < 1024px) --- */}
-        {!(showTarotModal || showRunCampaignModal || showRadioModal || showWeatherModal || showTvModal || showDailyGlowModal || showSamuiHubModal || showLuckyColorModal || showMysteryDealModal || showGlowDiaryModal || showAiChatModal || showSpaGameModal || showBubbleGameModal || showAcneGameModal) && (
+        {!(showTarotModal || showRunCampaignModal || showMoleFortuneModal || showRadioModal || showWeatherModal || showTvModal || showDailyGlowModal || showSamuiHubModal || showLuckyColorModal || showMysteryDealModal || showGlowDiaryModal || showAiChatModal || showSpaGameModal || showBubbleGameModal || showAcneGameModal) && (
         <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-xl border-t border-gray-200/60 pb-safe z-40">
           <div className="flex justify-between items-center px-1 h-[70px] relative">
              <button onClick={() => setActiveNav('home')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'home' ? 'text-teal-600' : 'text-gray-400 hover:text-gray-600'}`}>
@@ -4948,6 +4951,12 @@ export default function CustomerApp() {
           onClose={() => setShowAcneGameModal(false)}
           onGoToBooking={() => setActiveNav('booking')}
           showToast={showToast}
+        />
+
+        <IrisMoleFortuneModal
+          isOpen={showMoleFortuneModal}
+          onClose={() => setShowMoleFortuneModal(false)}
+          onOpenBooking={() => setActiveNav('booking')}
         />
 
         {/* --- DETAIL MODALS --- */}

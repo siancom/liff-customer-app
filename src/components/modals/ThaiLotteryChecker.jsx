@@ -19,6 +19,8 @@ import {
   Volume2,
   VolumeX,
   X,
+  Tv,
+  Radio,
 } from 'lucide-react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 
@@ -1474,7 +1476,87 @@ function checkTicketAgainstPrizes(ticket6, prizes) {
   return { ticket: num, wins, nearMisses, totalPrize };
 }
 
+const LOTTERY_LIVE_CHANNELS = [
+  {
+    id: 'glo',
+    name: 'สำนักงานสลากฯ (GLO)',
+    badge: 'ทางการ',
+    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCd9z4eJ3kK0g1i9Z-4k0M9Q&autoplay=1',
+    watchUrl: 'https://www.youtube.com/@glo_official/live',
+    webUrl: 'https://www.glo.or.th',
+  },
+  {
+    id: 'thairath',
+    name: 'ไทยรัฐทีวี 32',
+    badge: 'HD สด',
+    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCrFDdD-EE05N7gjwZho2wqw&autoplay=1',
+    watchUrl: 'https://www.youtube.com/@thairathonline/live',
+  },
+  {
+    id: 'amarin',
+    name: 'อมรินทร์ทีวี 34',
+    badge: 'HD สด',
+    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UCzMoibQRslh_1bTuW0L5bgA&autoplay=1',
+    watchUrl: 'https://www.youtube.com/@AMARINTVHD/live',
+  },
+  {
+    id: 'thaipbs',
+    name: 'Thai PBS ช่อง 3',
+    badge: 'HD สด',
+    embedUrl: 'https://www.youtube.com/embed/live_stream?channel=UC5_72v844_K28gK8S9P-n9Q&autoplay=1',
+    watchUrl: 'https://www.youtube.com/@ThaiPBS/live',
+  },
+];
+
+function getThailandDrawLiveStatus() {
+  try {
+    const now = new Date();
+    const bkkStr = now.toLocaleString('en-US', { timeZone: 'Asia/Bangkok' });
+    const bkk = new Date(bkkStr);
+    const day = bkk.getDate();
+    const month = bkk.getMonth() + 1;
+    const hour = bkk.getHours();
+    const minute = bkk.getMinutes();
+    const minutesOfDay = hour * 60 + minute;
+
+    const isDrawDay =
+      day === 1 ||
+      day === 16 ||
+      (month === 1 && day === 17) ||
+      (month === 5 && day === 2) ||
+      (month === 12 && day === 30);
+
+    const isLiveNow = isDrawDay && minutesOfDay >= 14 * 60 && minutesOfDay <= 16 * 60 + 15;
+
+    const nextDraw = new Date(bkk);
+    if (day < 16 && !(day === 1 && minutesOfDay <= 16 * 60 + 15)) {
+      nextDraw.setDate(16);
+    } else if (day === 1 && minutesOfDay <= 16 * 60 + 15) {
+      nextDraw.setDate(1);
+    } else if (day === 16 && minutesOfDay <= 16 * 60 + 15) {
+      nextDraw.setDate(16);
+    } else {
+      nextDraw.setMonth(nextDraw.getMonth() + 1, 1);
+    }
+    const thaiMonthsShort = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const nextLabel = `${nextDraw.getDate()} ${thaiMonthsShort[nextDraw.getMonth()]} ${nextDraw.getFullYear() + 543}`;
+    const diffMs = new Date(nextDraw.getFullYear(), nextDraw.getMonth(), nextDraw.getDate(), 14, 30) - bkk;
+    const daysLeft = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+
+    return { isDrawDay, isLiveNow, nextLabel, daysLeft };
+  } catch {
+    return { isDrawDay: false, isLiveNow: false, nextLabel: 'งวดวันที่ 1 / 16', daysLeft: 0 };
+  }
+}
+
 export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, onClose }) {
+  const [livePanelOpen, setLivePanelOpen] = useState(() => getThailandDrawLiveStatus().isDrawDay);
+  const [selectedLiveChannel, setSelectedLiveChannel] = useState('thairath');
+  const liveStatus = useMemo(() => getThailandDrawLiveStatus(), []);
+  const activeLiveChannelObj = useMemo(
+    () => LOTTERY_LIVE_CHANNELS.find((c) => c.id === selectedLiveChannel) || LOTTERY_LIVE_CHANNELS[0],
+    [selectedLiveChannel]
+  );
   const [lotteryData, setLotteryData] = useState(null);
   const [latestDateIso, setLatestDateIso] = useState('');
   const [selectedDrawKey, setSelectedDrawKey] = useState('latest');
@@ -1888,6 +1970,130 @@ export default function ThaiLotteryChecker({ onSwitchToTarot, onNavigateShop, on
       />
 
       <div className={`space-y-4 pb-6 ${screenShake ? 'iris-lotto-shake' : ''}`}>
+      {/* 📺 ถ่ายทอดสดวันหวยออก (Live Draw Broadcast Section) */}
+      <div
+        className={`rounded-2xl border overflow-hidden shadow-sm transition-all ${
+          liveStatus.isLiveNow
+            ? 'bg-gradient-to-br from-rose-950 via-red-950 to-slate-950 border-rose-400/60 text-white'
+            : liveStatus.isDrawDay
+              ? 'bg-gradient-to-br from-indigo-950 via-purple-950 to-slate-950 border-amber-400/50 text-white'
+              : 'bg-gradient-to-r from-[#121738] via-[#1c2356] to-[#171c42] border-indigo-400/35 text-white'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setLivePanelOpen((v) => !v)}
+          className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                liveStatus.isLiveNow
+                  ? 'bg-rose-500 text-white animate-pulse shadow-md shadow-rose-500/40'
+                  : 'bg-amber-400/20 text-amber-300 border border-amber-300/30'
+              }`}
+            >
+              {liveStatus.isLiveNow ? <Radio size={18} /> : <Tv size={18} />}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-black flex items-center gap-1.5 flex-wrap">
+                <span>
+                  {liveStatus.isLiveNow
+                    ? '🔴 กำลังถ่ายทอดสดออกรางวัล!'
+                    : liveStatus.isDrawDay
+                      ? '🎉 วันนี้วันหวยออก! ดูถ่ายทอดสด'
+                      : '📺 ถ่ายทอดสดวันหวยออก (14:30 น.)'}
+                </span>
+                <span
+                  className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
+                    liveStatus.isLiveNow
+                      ? 'bg-rose-500 text-white'
+                      : 'bg-amber-400/20 text-amber-200 border border-amber-300/30'
+                  }`}
+                >
+                  {liveStatus.isLiveNow
+                    ? 'LIVE NOW'
+                    : liveStatus.isDrawDay
+                      ? 'วันนี้ 14:30 น.'
+                      : `งวดถัดไป ${liveStatus.nextLabel}`}
+                </span>
+              </div>
+              <p className="text-[10px] text-indigo-100/80 mt-0.5 truncate">
+                รับชมสดจากสำนักงานสลากฯ • ไทยรัฐทีวี 32 • อมรินทร์ 34 • Thai PBS
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-black px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 shrink-0 flex items-center gap-1">
+            {livePanelOpen ? 'ซ่อนจอ' : 'เปิดดูสด'}
+            {livePanelOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </span>
+        </button>
+
+        {livePanelOpen && (
+          <div className="px-3.5 pb-3.5 space-y-2.5 border-t border-white/10 pt-3">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+              {LOTTERY_LIVE_CHANNELS.map((ch) => {
+                const active = ch.id === selectedLiveChannel;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setSelectedLiveChannel(ch.id)}
+                    className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black shrink-0 border transition-all cursor-pointer flex items-center gap-1 ${
+                      active
+                        ? 'bg-gradient-to-r from-amber-300 to-yellow-400 text-[#121738] border-amber-200 shadow-xs'
+                        : 'bg-white/10 text-indigo-100 border-white/15 hover:bg-white/15'
+                    }`}
+                  >
+                    <span>{ch.name}</span>
+                    <span className={`text-[8px] px-1 rounded ${active ? 'bg-[#121738]/15 text-[#121738]' : 'bg-white/10 text-amber-200'}`}>
+                      {ch.badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-white/15 shadow-inner">
+              <iframe
+                key={activeLiveChannelObj.id}
+                src={activeLiveChannelObj.embedUrl}
+                title={`ถ่ายทอดสดหวยออก - ${activeLiveChannelObj.name}`}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 flex-wrap text-[10px]">
+              <span className="text-indigo-200/85">
+                {liveStatus.isLiveNow
+                  ? 'กำลังออกอากาศสด หากภาพไม่ขึ้นกดปุ่มเปิดใน YouTube ด้านขวา'
+                  : 'ถ่ายทอดสดทุกวันที่ 1 และ 16 เวลา 14:30 – 16:00 น.'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <a
+                  href={activeLiveChannelObj.watchUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black inline-flex items-center gap-1"
+                >
+                  เปิดใน YouTube <ExternalLink size={11} />
+                </a>
+                <a
+                  href="https://www.glo.or.th"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 border border-white/15 font-black inline-flex items-center gap-1"
+                >
+                  เว็บกองสลากฯ <ExternalLink size={11} />
+                </a>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Draw Selector & Refresh Bar */}
       <div className="flex items-center gap-2">
         <select

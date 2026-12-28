@@ -1,5 +1,49 @@
-import React, { useState, useMemo } from 'react';
-import { X, Sparkles, ShieldAlert, CheckCircle2, Calendar, Briefcase, Coins, Heart, Info, ChevronRight } from 'lucide-react';
+import React, { useState, useMemo, useRef } from 'react';
+import {
+  X,
+  Sparkles,
+  ShieldAlert,
+  CheckCircle2,
+  Calendar,
+  Briefcase,
+  Coins,
+  Heart,
+  Info,
+  ChevronRight,
+  Camera,
+  Upload,
+  Loader2,
+  Wand2,
+  Lock,
+  RotateCcw,
+} from 'lucide-react';
+
+const MOLE_FORTUNE_AI_URL = 'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/irisMoleFortuneAI';
+
+async function compressFaceImage(file, maxDim = 920) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์รูปได้'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('ไฟล์รูปภาพไม่ถูกต้อง'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 const MOLE_SPOTS = [
   {
@@ -286,10 +330,20 @@ export default function IrisMoleFortuneModal({
   onClose,
   onOpenBooking,
 }) {
+  const [activeTab, setActiveTab] = useState('ai_scan'); // 'ai_scan' | 'face_map'
   const [selectedSpotId, setSelectedSpotId] = useState('between_brows');
   const [gender, setGender] = useState('female'); // 'female' | 'male'
   const [moleType, setMoleType] = useState('dark_flat');
   const [zoneFilter, setZoneFilter] = useState('ทั้งหมด');
+
+  // AI Photo Scan & AI Deep Reading states
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [userQuestion, setUserQuestion] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiResult, setAiResult] = useState(null);
+  const cameraInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
 
   const selectedSpot = useMemo(
     () => MOLE_SPOTS.find((s) => s.id === selectedSpotId) || MOLE_SPOTS[0],
@@ -310,6 +364,62 @@ export default function IrisMoleFortuneModal({
   const filteredSpots = zoneFilter === 'ทั้งหมด'
     ? MOLE_SPOTS
     : MOLE_SPOTS.filter((s) => s.zone === zoneFilter);
+
+  const handleSelectPhoto = async (e) => {
+    const file = e.target?.files?.[0];
+    if (!file) return;
+    setAiError('');
+    setAiResult(null);
+    try {
+      const compressed = await compressFaceImage(file, 920);
+      setPhotoPreview(compressed);
+    } catch (err) {
+      setAiError(err?.message || 'ไม่สามารถโหลดรูปภาพได้ กรุณาลองใหม่อีกครั้งค่ะ');
+    } finally {
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const runAiMoleAnalysis = async ({ usePhoto = true } = {}) => {
+    if (usePhoto && !photoPreview) {
+      setAiError('กรุณาถ่ายรูปหรือเลือกรูปใบหน้าก่อนกดวิเคราะห์ด้วย AI ค่ะ');
+      return;
+    }
+    setAiLoading(true);
+    setAiError('');
+    setAiResult(null);
+    try {
+      const payload = usePhoto
+        ? {
+            imageBase64: photoPreview,
+            imageMimeType: 'image/jpeg',
+            gender,
+            question: userQuestion.trim(),
+          }
+        : {
+            gender,
+            spotLabel: selectedSpot.label,
+            zone: selectedSpot.zone,
+            moleTypeLabel: selectedTypeObj.label,
+            question: userQuestion.trim(),
+          };
+
+      const res = await fetch(MOLE_FORTUNE_AI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok || !json.data) {
+        throw new Error(json.error || 'AI ไม่สามารถวิเคราะห์ได้ชั่วคราว กรุณาลองใหม่อีกครั้งค่ะ');
+      }
+      setAiResult(json.data);
+    } catch (err) {
+      setAiError(err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AI กรุณาลองใหม่อีกครั้งค่ะ');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -348,7 +458,41 @@ export default function IrisMoleFortuneModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          {/* Gender & Mole Type Controls */}
+          {/* 2-Mode Switcher: AI Face Photo Scan vs Interactive Face Map */}
+          <div className="grid grid-cols-2 gap-1.5 bg-white/5 border border-amber-300/20 rounded-2xl p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('ai_scan');
+                setAiError('');
+              }}
+              className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === 'ai_scan'
+                  ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-rose-300 text-[#220a1f] shadow-md'
+                  : 'text-amber-100/80 hover:text-white'
+              }`}
+            >
+              <Camera size={14} />
+              <span>สแกนหน้าด้วย AI</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('face_map');
+                setAiError('');
+              }}
+              className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === 'face_map'
+                  ? 'bg-gradient-to-r from-amber-300 via-yellow-300 to-rose-300 text-[#220a1f] shadow-md'
+                  : 'text-amber-100/80 hover:text-white'
+              }`}
+            >
+              <Sparkles size={14} />
+              <span>แตะแผนที่ 18 จุด</span>
+            </button>
+          </div>
+
+          {/* Gender Switcher */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="inline-flex rounded-xl bg-white/5 border border-white/10 p-1">
               {[
@@ -369,10 +513,276 @@ export default function IrisMoleFortuneModal({
                 </button>
               ))}
             </div>
-            <span className="text-[10px] font-bold text-amber-200/85 bg-amber-400/10 border border-amber-300/20 px-2.5 py-1 rounded-full">
-              ✨ แตะจุดสีทองบนใบหน้าได้เลย
+            <span className="text-[10px] font-bold text-amber-200/85 bg-amber-400/10 border border-amber-300/20 px-2.5 py-1 rounded-full flex items-center gap-1">
+              <Wand2 size={11} /> ขับเคลื่อนด้วย Gemini Vision AI
             </span>
           </div>
+
+          {/* ================= MODE 1: AI PHOTO SCAN ================= */}
+          {activeTab === 'ai_scan' && (
+            <div className="space-y-3.5">
+              {/* Hidden File Inputs */}
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="user"
+                onChange={handleSelectPhoto}
+                className="hidden"
+              />
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleSelectPhoto}
+                className="hidden"
+              />
+
+              {/* Photo Upload / Preview Box */}
+              <div className="rounded-3xl bg-gradient-to-b from-[#2b122a] via-[#1c0f22] to-[#140a1a] border border-amber-300/25 p-4 text-center space-y-3">
+                {photoPreview ? (
+                  <div className="relative mx-auto max-w-[240px]">
+                    <img
+                      src={photoPreview}
+                      alt="ภาพใบหน้าสำหรับวิเคราะห์ไฝด้วย AI"
+                      className="w-full max-h-[260px] object-cover rounded-2xl border-2 border-amber-300/50 shadow-lg"
+                    />
+                    {aiLoading && (
+                      <div className="absolute inset-0 rounded-2xl bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 p-3">
+                        <Loader2 size={28} className="text-amber-300 animate-spin" />
+                        <span className="text-xs font-black text-amber-100">AI กำลังสแกนตำแหน่งไฝและโหงวเฮ้ง...</span>
+                      </div>
+                    )}
+                    {!aiLoading && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhotoPreview('');
+                          setAiResult(null);
+                          setAiError('');
+                        }}
+                        className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center border border-white/20 cursor-pointer"
+                        title="เปลี่ยนรูป"
+                      >
+                        <RotateCcw size={14} />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="py-4 space-y-2.5">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-amber-300/20 to-rose-400/20 border border-amber-300/35 flex items-center justify-center text-amber-200">
+                      <Camera size={26} />
+                    </div>
+                    <div className="text-sm font-black text-amber-100">
+                      ถ่ายเซลฟี่หน้าตรง หรืออัปโหลดรูปใบหน้า
+                    </div>
+                    <p className="text-[11px] text-rose-100/80 max-w-xs mx-auto leading-relaxed">
+                      AI จะช่วยสแกนตำแหน่งไฝบนใบหน้า วิเคราะห์ไฝมงคล vs ไฝขวางโหงวเฮ้ง พร้อมคำทำนายการงาน-การเงิน-ความรักเฉพาะคุณ
+                    </p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-amber-300/30 text-amber-100 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Camera size={14} /> ถ่ายรูปหน้าตรง
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    onClick={() => galleryInputRef.current?.click()}
+                    className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Upload size={14} /> เลือกรูปจากเครื่อง
+                  </button>
+                </div>
+
+                {/* Optional Question Input */}
+                <input
+                  type="text"
+                  value={userQuestion}
+                  onChange={(e) => setUserQuestion(e.target.value)}
+                  placeholder="ถามเพิ่มเติมได้ (ไม่บังคับ) เช่น เน้นดูไฝที่แก้มขวา / ดวงการเงิน..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-amber-300 text-xs text-white placeholder:text-slate-400 outline-none"
+                />
+
+                {/* Analyze CTA */}
+                <button
+                  type="button"
+                  disabled={aiLoading || !photoPreview}
+                  onClick={() => runAiMoleAnalysis({ usePhoto: true })}
+                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-300 to-rose-300 hover:brightness-105 text-[#220a1f] text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-lg active:scale-[0.985] transition-all cursor-pointer disabled:opacity-45"
+                >
+                  {aiLoading ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>AI กำลังวิเคราะห์โหงวเฮ้งใบหน้า...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 size={16} />
+                      <span>✨ ให้ AI ทำนายไฝและโหงวเฮ้งจากรูปนี้</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="text-[10px] text-slate-400 flex items-center justify-center gap-1">
+                  <Lock size={11} className="text-emerald-400" />
+                  <span>รูปภาพใช้เพื่อวิเคราะห์ชั่วคราวเท่านั้น ไม่ถูกบันทึกเก็บไว้ในระบบ</span>
+                </div>
+              </div>
+
+              {aiError && (
+                <div className="rounded-2xl bg-rose-500/15 border border-rose-400/40 px-3.5 py-2.5 text-xs text-rose-200 font-bold">
+                  ⚠️ {aiError}
+                </div>
+              )}
+
+              {/* AI Result Card */}
+              {aiResult && (
+                <div className="rounded-3xl p-4 border border-amber-300/40 bg-gradient-to-br from-amber-500/15 via-[#251328] to-[#170c1c] space-y-3.5 shadow-xl">
+                  {!aiResult.isFaceDetected ? (
+                    <div className="text-center py-3 space-y-2">
+                      <div className="text-sm font-black text-amber-200">ไม่พบใบหน้าชัดเจนในภาพค่ะ</div>
+                      <p className="text-xs text-rose-100/85 leading-relaxed">{aiResult.overallSummary || 'กรุณาถ่ายภาพหน้าตรงในที่แสงสว่างชัดเจนแล้วลองใหม่อีกครั้งนะคะ'}</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-amber-300/20 text-amber-200 border border-amber-300/40 inline-flex items-center gap-1">
+                            <Sparkles size={10} /> ผลวิเคราะห์โดย Gemini Vision AI
+                          </span>
+                          <h3 className="text-base font-black text-white mt-1.5 leading-snug">
+                            {aiResult.headline}
+                          </h3>
+                        </div>
+                        <div className="text-center bg-black/35 border border-amber-300/30 rounded-2xl px-3 py-1.5 shrink-0">
+                          <div className="text-[9px] font-bold text-amber-200/80">คะแนนโหงวเฮ้ง</div>
+                          <div className="text-lg font-black text-amber-300">{aiResult.overallScore}%</div>
+                        </div>
+                      </div>
+
+                      {aiResult.overallSummary && (
+                        <p className="text-xs text-rose-50/95 leading-relaxed">{aiResult.overallSummary}</p>
+                      )}
+
+                      {/* Detected Moles List */}
+                      {Array.isArray(aiResult.detectedMoles) && aiResult.detectedMoles.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="text-[11px] font-black text-amber-200">
+                            🔍 ตำแหน่งไฝที่ AI ตรวจพบบนใบหน้า ({aiResult.detectedMoles.length} จุด):
+                          </div>
+                          {aiResult.detectedMoles.map((m, idx) => (
+                            <div
+                              key={idx}
+                              className={`rounded-2xl p-3 border space-y-1 ${
+                                m.auspicious
+                                  ? 'bg-emerald-950/35 border-emerald-400/30'
+                                  : 'bg-rose-950/40 border-rose-400/35'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <span className="text-xs font-black text-white">
+                                  {idx + 1}. {m.position}
+                                  {m.appearance ? <span className="text-[10px] font-normal text-slate-300"> ({m.appearance})</span> : null}
+                                </span>
+                                <span
+                                  className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
+                                    m.auspicious
+                                      ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/35'
+                                      : 'bg-rose-500/25 text-rose-200 border border-rose-300/35'
+                                  }`}
+                                >
+                                  {m.auspicious ? '✨ ไฝมงคล' : '⚠️ แนะนำจี้ออก'}
+                                </span>
+                              </div>
+                              {m.badge && <div className="text-[10px] font-bold text-amber-200">{m.badge}</div>}
+                              <p className="text-[11px] text-slate-200/95 leading-relaxed">{m.meaning}</p>
+                              {m.recommendation && (
+                                <div className="text-[10px] font-bold text-amber-200/90 pt-0.5">
+                                  ➜ คำแนะนำ: {m.recommendation}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* 3 Life Pillars */}
+                      <div className="grid grid-cols-1 gap-2">
+                        {aiResult.work && (
+                          <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex items-start gap-2.5">
+                            <Briefcase size={15} className="text-sky-300 shrink-0 mt-0.5" />
+                            <div>
+                              <div className="text-[11px] font-black text-sky-200">การงาน &amp; บารมี</div>
+                              <p className="text-[11px] text-slate-200/90 mt-0.5 leading-relaxed">{aiResult.work}</p>
+                            </div>
+                          </div>
+                        )}
+                        {aiResult.money && (
+                          <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex items-start gap-2.5">
+                            <Coins size={15} className="text-amber-300 shrink-0 mt-0.5" />
+                            <div>
+                              <div className="text-[11px] font-black text-amber-200">การเงิน &amp; โชคลาภ</div>
+                              <p className="text-[11px] text-slate-200/90 mt-0.5 leading-relaxed">{aiResult.money}</p>
+                            </div>
+                          </div>
+                        )}
+                        {aiResult.love && (
+                          <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex items-start gap-2.5">
+                            <Heart size={15} className="text-pink-300 shrink-0 mt-0.5" />
+                            <div>
+                              <div className="text-[11px] font-black text-pink-200">ความรัก &amp; เสน่ห์</div>
+                              <p className="text-[11px] text-slate-200/90 mt-0.5 leading-relaxed">{aiResult.love}</p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {aiResult.luckyTip && (
+                        <div className="rounded-xl bg-amber-400/10 border border-amber-300/25 px-3 py-2 text-[11px] text-amber-100 leading-relaxed">
+                          ✨ <strong>เคล็ดลับเสริมโหงวเฮ้ง:</strong> {aiResult.luckyTip}
+                        </div>
+                      )}
+
+                      {/* IRIS Clinic CTA */}
+                      <div className="rounded-2xl bg-gradient-to-r from-teal-950/90 to-emerald-950/80 border border-emerald-400/35 p-3.5 space-y-2.5">
+                        <div className="text-[11px] font-black text-emerald-200">
+                          🌿 คำแนะนำจากผู้เชี่ยวชาญ IRIS Clinic เกาะสมุย
+                        </div>
+                        <p className="text-[11px] text-emerald-50/90 leading-relaxed">
+                          {aiResult.clinicAdvice || 'สามารถนัดปรึกษาผู้เชี่ยวชาญเพื่อประเมินจุดจี้ไฝเปิดโหงวเฮ้งหรือดูแลผิวใสออร่าได้ที่ IRIS Clinic เกาะสมุยค่ะ'}
+                        </p>
+                        {onOpenBooking && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose?.();
+                              onOpenBooking();
+                            }}
+                            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 hover:brightness-105 text-[#1f0d1e] text-xs font-black flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+                          >
+                            <Calendar size={14} />
+                            <span>{aiResult.recommendRemoval ? 'จองคิวจี้ไฝเปิดโหงวเฮ้งที่ IRIS Clinic' : 'จองคิวปรึกษาผิวใสเสริมโหงวเฮ้งที่ IRIS'}</span>
+                            <ChevronRight size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ================= MODE 2: INTERACTIVE 18-SPOT FACE MAP ================= */}
+          {activeTab === 'face_map' && (
+          <>
 
           {/* Interactive Luxury Face Map */}
           <div className="relative rounded-3xl bg-gradient-to-b from-[#2a1329] via-[#1c0f22] to-[#140a1a] border border-amber-300/20 p-3 shadow-inner overflow-hidden">
@@ -640,6 +1050,18 @@ export default function IrisMoleFortuneModal({
                 🌿 คำแนะนำจากผู้เชี่ยวชาญ IRIS Clinic เกาะสมุย
               </div>
               <p className="text-[11px] text-emerald-50/90 leading-relaxed">{selectedSpot.clinicAdvice}</p>
+              <button
+                type="button"
+                disabled={aiLoading}
+                onClick={() => {
+                  setActiveTab('ai_scan');
+                  runAiMoleAnalysis({ usePhoto: false });
+                }}
+                className="w-full py-2 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-amber-300/35 text-amber-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Wand2 size={14} />
+                <span>✨ ให้ AI ทำนายเจาะลึกตำแหน่ง "{selectedSpot.label}"</span>
+              </button>
               {onOpenBooking && (
                 <button
                   type="button"
@@ -656,12 +1078,15 @@ export default function IrisMoleFortuneModal({
               )}
             </div>
           </div>
+          </>
+          )}
 
           <p className="text-[10px] text-center text-slate-400 pb-2">
-            * คำทำนายอ้างอิงตำราโหงวเฮ้งโบราณเพื่อความเพลิดเพลินและเสริมความมั่นใจ
+            * คำทำนายอ้างอิงตำราโหงวเฮ้งโบราณและ AI เพื่อความเพลิดเพลินและเสริมความมั่นใจ
           </p>
         </div>
       </div>
     </div>
   );
 }
+

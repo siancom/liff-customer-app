@@ -5,7 +5,8 @@
   "ios": {
     "contentInset": "automatic",
     "backgroundColor": "#090e2c",
-    "allowsLinkPreview": false
+    "allowsLinkPreview": false,
+    "allowsInlineMediaPlayback": true
   },
   "android": {
     "backgroundColor": "#090e2c",

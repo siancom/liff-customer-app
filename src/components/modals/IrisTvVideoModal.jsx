@@ -228,9 +228,10 @@ export default function IrisTvVideoModal({ isOpen, onClose }) {
             <div className="w-full aspect-video relative">
               <iframe
                 key={activeVideo.videoId}
-                src={`https://www.youtube.com/embed/${activeVideo.videoId}?autoplay=1&playsinline=1&rel=0`}
+                src={`https://iris-clinic-app.web.app/yt-player.html?v=${encodeURIComponent(activeVideo.videoId)}`}
                 title={activeVideo.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                referrerPolicy="strict-origin-when-cross-origin"
                 allowFullScreen
                 className="w-full h-full border-0"
               />
@@ -447,3 +448,4 @@ export default function IrisTvVideoModal({ isOpen, onClose }) {
     </div>
   );
 }
+

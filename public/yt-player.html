@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>IRIS TV Player</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    .msg {
+      color: #cbd5e1;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" style="width:100%;height:100%;"></div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search || '');
+      var videoId = (params.get('v') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      var channelId = (params.get('channel') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      var origin = encodeURIComponent(window.location.origin || 'https://iris-clinic-app.web.app');
+      var src = '';
+      if (videoId) {
+        src = 'https://www.youtube.com/embed/' + videoId + '?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=' + origin;
+      } else if (channelId) {
+        src = 'https://www.youtube.com/embed/live_stream?channel=' + channelId + '&autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=' + origin;
+      }
+      var root = document.getElementById('root');
+      if (!src) {
+        root.innerHTML = '<div class="msg">ไม่พบรหัสช่องวิดีโอ</div>';
+        return;
+      }
+      var iframe = document.createElement('iframe');
+      iframe.src = src;
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
+      iframe.allowFullscreen = true;
+      iframe.setAttribute('playsinline', '1');
+      iframe.setAttribute('webkit-playsinline', '1');
+      iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      root.appendChild(iframe);
+    })();
+  </script>
+</body>
+</html>

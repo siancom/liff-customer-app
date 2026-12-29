@@ -32,6 +32,9 @@ const FERRY_OPERATORS = [
   {
     id: 'seatran',
     name: 'Seatran Ferry (ซีทรานเฟอร์รี่)',
+    shortCode: 'ST',
+    logo: 'https://www.google.com/s2/favicons?domain=seatranferry.com&sz=128',
+    pierMapUrl: 'https://www.google.com/maps/search/?api=1&query=Seatran+Ferry+Pier+Nathon+Koh+Samui',
     badge: 'ท่าเรือหน้าทอน ↔ ดอนสัก',
     duration: 'ประมาณ 1 ชม. 30 นาที',
     fares: ['👤 คน ~210–230 ฿', '🚗 รถ 4 ล้อ ~670–730 ฿', '🛵 มอเตอร์ไซค์ ~270–300 ฿'],
@@ -46,6 +49,9 @@ const FERRY_OPERATORS = [
   {
     id: 'raja',
     name: 'Raja Ferry (ราชาเฟอร์รี่)',
+    shortCode: 'RJ',
+    logo: 'https://www.google.com/s2/favicons?domain=rajaferryport.com&sz=128',
+    pierMapUrl: 'https://www.google.com/maps/search/?api=1&query=Raja+Ferry+Pier+Lipa+Noi+Koh+Samui',
     badge: 'ท่าเรือลิปะน้อย ↔ ดอนสัก',
     duration: 'ประมาณ 1 ชม. 30 นาที',
     fares: ['👤 คน ~200–220 ฿', '🚗 รถ 4 ล้อ ~640–700 ฿', '🛵 มอเตอร์ไซค์ ~250–290 ฿'],
@@ -60,6 +66,9 @@ const FERRY_OPERATORS = [
   {
     id: 'seaway',
     name: 'Samui Seaway (ซีเวย์ เฟอร์รี่)',
+    shortCode: 'SW',
+    logo: 'https://www.google.com/s2/favicons?domain=samuiseaway.com&sz=128',
+    pierMapUrl: 'https://www.google.com/maps/search/?api=1&query=Nathon+Pier+Koh+Samui',
     badge: 'ท่าเรือสะพานกลาง หน้าทอน ↔ แหลมทวด (ดอนสัก)',
     duration: 'ประมาณ 1 ชม. 30 นาที • เรือแอร์ทั้งลำ (คน & รถยนต์)',
     fares: ['👤 คน ~200–230 ฿', '🚗 รถ 4 ล้อ ~650–700 ฿', '🛵 มอเตอร์ไซค์ ~260–300 ฿'],
@@ -75,6 +84,9 @@ const FERRY_OPERATORS = [
   {
     id: 'lahkprayah',
     name: 'เรือหลักพระยา / หลักสมุทร (Lahkprayah)',
+    shortCode: 'LP',
+    logo: 'https://www.google.com/s2/favicons?domain=lahkprayahferry.com&sz=128',
+    pierMapUrl: 'https://www.google.com/maps/search/?api=1&query=Nathon+Pier+Koh+Samui',
     badge: 'ท่าเรือหน้าทอน ↔ ดอนสัก / เกาะพะงัน',
     duration: 'ดอนสัก–สมุย 45–50 นาที • เรือเร็วบรรทุกรถยนต์ & EV',
     fares: ['👤 ผู้โดยสารเริ่มต้น ~450 ฿', '🚗 รถยนต์/EV เช็กตามขนาดรถบนเว็บ'],
@@ -90,6 +102,9 @@ const FERRY_OPERATORS = [
   {
     id: 'lomprayah',
     name: 'Lomprayah (ลมพระยา เรือเร็ว)',
+    shortCode: 'LM',
+    logo: 'https://www.google.com/s2/favicons?domain=lomprayah.com&sz=128',
+    pierMapUrl: 'https://www.google.com/maps/search/?api=1&query=Lomprayah+Pralarn+Pier+Koh+Samui',
     badge: 'หน้าทอน / พระลาน ↔ พะงัน / เกาะเต่า / ชุมพร',
     duration: 'พะงัน 30 นาที • เกาะเต่า 1.45 ชม.',
     fares: ['👤 พะงัน ~350–400 ฿', '👤 เกาะเต่า ~700–750 ฿', '👤 ชุมพร ~1,100–1,200 ฿'],
@@ -101,6 +116,14 @@ const FERRY_OPERATORS = [
     fromSamui: ['08:00', '11:15', '12:30', '16:30'],
     toSamui: ['07:00', '11:00', '13:00', '16:20'],
   },
+];
+
+const SAMUI_BEACH_SPOTS = [
+  { name: 'หาดซิลเวอร์บีช (Crystal Bay)', zone: 'ละไม-เฉวงน้อย', bestTime: 'น้ำใสแจ๋วช่วงเช้า 08:00–11:00', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Crystal+Bay+Silver+Beach+Koh+Samui' },
+  { name: 'หาดลิปะน้อย (จุดชมพระอาทิตย์ตก)', zone: 'ฝั่งตะวันตก', bestTime: 'ชมพระอาทิตย์ตกสวยที่สุด 17:30–18:30', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Lipa+Noi+Beach+Koh+Samui' },
+  { name: 'หินตา หินยาย (จุดชมวิวทะเล)', zone: 'ละไม', bestTime: 'เช็กอินทะเล-ของฝากกาละแมสมุย', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Hin+Ta+Hin+Yai+Koh+Samui' },
+  { name: 'วัดพระใหญ่เกาะฟาน (Big Buddha)', zone: 'บางรักษ์', bestTime: 'ไหว้พระขอพร ใกล้สนามบิน & บ่อผุด', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Big+Buddha+Temple+Koh+Samui' },
+  { name: 'หาดเชิงมน (สงบ น้ำตื้น)', zone: 'เชิงมน', bestTime: 'เหมาะพาครอบครัวเล่นน้ำ พักผ่อน', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Choeng+Mon+Beach+Koh+Samui' },
 ];
 
 const TRAFFIC_ZONES = [
@@ -393,6 +416,19 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
   const [travelSubTab, setTravelSubTab] = useState('ferry'); // 'ferry' | 'van' | 'flight'
   const [direction, setDirection] = useState('fromSamui');
   const [stationFilter, setStationFilter] = useState('all'); // 'all' | 'ev' | 'gas'
+  const [fxRates, setFxRates] = useState(null);
+  const [fxAmount, setFxAmount] = useState('1000');
+  const [fxCurrency, setFxCurrency] = useState('USD');
+
+  useEffect(() => {
+    if (!isOpen || fxRates) return;
+    fetch('https://open.er-api.com/v6/latest/THB')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.rates) setFxRates(d.rates);
+      })
+      .catch(() => {});
+  }, [isOpen, fxRates]);
   const [marineData, setMarineData] = useState(null);
   const [sunData, setSunData] = useState(null);
   const [loadingMarine, setLoadingMarine] = useState(false);
@@ -617,16 +653,33 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                     const next = getNextDeparture(times);
                     return (
                       <div key={op.id} className="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h3 className="text-sm font-black text-slate-800">{op.name}</h3>
-                            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                              {op.badge} • {op.duration}
-                            </p>
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <div className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${op.accent} p-[1.5px] shrink-0 shadow-xs`}>
+                              <div className="w-full h-full rounded-[14px] bg-white flex items-center justify-center overflow-hidden relative">
+                                <span className="text-[11px] font-black text-slate-700">{op.shortCode}</span>
+                                {op.logo && (
+                                  <img
+                                    src={op.logo}
+                                    alt={op.name}
+                                    className="absolute inset-0 w-full h-full object-contain p-1.5 bg-white"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = 'none';
+                                    }}
+                                  />
+                                )}
+                              </div>
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-black text-slate-800 leading-snug">{op.name}</h3>
+                              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                                {op.badge} • {op.duration}
+                              </p>
+                            </div>
                           </div>
                           <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border shrink-0 ${op.pillBg}`}>
                             <Clock size={10} className="inline mr-1 -mt-0.5" />
-                            รอบถัดไป {next.time}
+                            {next.time}
                           </span>
                         </div>
 
@@ -673,20 +726,30 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                           <p className="text-[10px] text-slate-500">{op.scheduleNote}</p>
                         )}
 
-                        <div className="flex gap-2 pt-1">
+                        <div className="flex gap-1.5 pt-1">
                           <a
                             href={`tel:${op.phone}`}
-                            className="flex-1 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95"
+                            className="flex-1 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black flex items-center justify-center gap-1 active:scale-95"
                           >
-                            <PhoneCall size={13} /> โทร {op.phoneDisplay}
+                            <PhoneCall size={12} /> {op.phoneDisplay}
                           </a>
+                          {op.pierMapUrl && (
+                            <a
+                              href={op.pierMapUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-black flex items-center justify-center gap-1 active:scale-95 shrink-0"
+                            >
+                              <MapPin size={12} /> ท่าเรือ
+                            </a>
+                          )}
                           <a
                             href={op.website}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className={`flex-1 py-2 rounded-xl bg-gradient-to-r ${op.accent} text-white text-[11px] font-black flex items-center justify-center gap-1.5 active:scale-95 shadow-xs`}
+                            className={`flex-1 py-2 rounded-xl bg-gradient-to-r ${op.accent} text-white text-[11px] font-black flex items-center justify-center gap-1 active:scale-95 shadow-xs`}
                           >
-                            <ExternalLink size={13} /> จองตั๋ว / เช็กสด
+                            <ExternalLink size={12} /> จอง / เช็กสด
                           </a>
                         </div>
                       </div>
@@ -1125,6 +1188,126 @@ export default function SamuiQuickHubModal({ isOpen, onClose }) {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="px-2.5 py-1.5 rounded-xl bg-emerald-500 text-white text-[10px] font-black flex items-center gap-1 shrink-0 active:scale-95"
+                      >
+                        <MapPin size={11} /> นำทาง
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* ⚡ ประกาศดับไฟ กฟภ. สมุย + น้ำประปา + ราคาน้ำมันวันนี้ */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-sky-100 space-y-2.5">
+                <h3 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  ⚡ ไฟฟ้าดับ • ประปาสมุย • ราคาน้ำมันวันนี้
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href="https://www.facebook.com/search/top?q=%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%84%E0%B8%9F%E0%B8%9F%E0%B9%89%E0%B8%B2%E0%B8%AA%E0%B9%88%E0%B8%A7%E0%B8%99%E0%B8%A0%E0%B8%B9%E0%B8%A1%E0%B8%B4%E0%B8%A0%E0%B8%B2%E0%B8%84%E0%B9%80%E0%B8%81%E0%B8%B2%E0%B8%B0%E0%B8%AA%E0%B8%A1%E0%B8%B8%E0%B8%A2"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-3 rounded-2xl bg-purple-50 border border-purple-200 text-purple-900 space-y-1 active:scale-95 transition-transform"
+                  >
+                    <div className="text-xs font-black">⚡ เช็กประกาศดับไฟ</div>
+                    <div className="text-[10px] text-purple-700">กฟภ. เกาะสมุย (PEA)</div>
+                  </a>
+                  <a
+                    href="tel:1129"
+                    className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1 active:scale-95 transition-transform"
+                  >
+                    <div className="text-xs font-black">📞 แจ้งไฟดับ 1129</div>
+                    <div className="text-[10px] text-amber-700">หรือ กฟภ.สมุย 077-421-017</div>
+                  </a>
+                  <a
+                    href="tel:1662"
+                    className="p-3 rounded-2xl bg-cyan-50 border border-cyan-200 text-cyan-900 space-y-1 active:scale-95 transition-transform"
+                  >
+                    <div className="text-xs font-black">💧 แจ้งน้ำไม่ไหล 1662</div>
+                    <div className="text-[10px] text-cyan-700">กปภ.เกาะสมุย 077-421-289</div>
+                  </a>
+                  <a
+                    href="https://www.pttor.com/th/oil_price"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1 active:scale-95 transition-transform"
+                  >
+                    <div className="text-xs font-black">⛽ ราคาน้ำมันวันนี้</div>
+                    <div className="text-[10px] text-emerald-700">ปตท. (บนเกาะ +~0.70 ฿/ลิตร)</div>
+                  </a>
+                </div>
+              </div>
+
+              {/* 💱 แปลงค่าเงินสดเกาะสมุย (Live Exchange Rate) */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-indigo-100 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-black text-slate-800">💱 แปลงค่าเงินสด (เรตวันนี้)</h3>
+                  <a
+                    href="https://www.google.com/maps/search/?api=1&query=Money+Exchange+Chaweng+Koh+Samui"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] font-black text-indigo-600 underline"
+                  >
+                    หาร้านแลกเงินใกล้ฉัน →
+                  </a>
+                </div>
+                <div className="flex gap-2 items-center">
+                  <div className="flex-1 relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">฿</span>
+                    <input
+                      type="number"
+                      value={fxAmount}
+                      onChange={(e) => setFxAmount(e.target.value)}
+                      className="w-full pl-7 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-black text-slate-800 outline-none"
+                      placeholder="1000"
+                    />
+                  </div>
+                  <select
+                    value={fxCurrency}
+                    onChange={(e) => setFxCurrency(e.target.value)}
+                    className="px-2.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-black text-indigo-800 outline-none"
+                  >
+                    {['USD', 'EUR', 'GBP', 'AUD', 'CNY', 'JPY', 'SGD', 'MYR'].map((cur) => (
+                      <option key={cur} value={cur}>{cur}</option>
+                    ))}
+                  </select>
+                </div>
+                {fxRates && fxRates[fxCurrency] ? (
+                  <div className="rounded-2xl bg-indigo-50/70 border border-indigo-100 px-3.5 py-2.5 flex items-center justify-between text-xs">
+                    <span className="text-slate-600 font-bold">
+                      ฿{(Number(fxAmount) || 0).toLocaleString()} ≈
+                    </span>
+                    <span className="font-black text-indigo-700 text-sm">
+                      {((Number(fxAmount) || 0) * fxRates[fxCurrency]).toLocaleString(undefined, { maximumFractionDigits: 2 })} {fxCurrency}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="text-[10px] text-slate-400">กำลังโหลดอัตราแลกเปลี่ยนล่าสุด...</div>
+                )}
+              </div>
+
+              {/* 🏖️ จุดเช็กอิน ชายหาด & วัดดังบนเกาะสมุย */}
+              <div className="bg-white rounded-3xl p-4 shadow-sm border border-teal-100 space-y-2.5">
+                <h3 className="text-xs font-black text-slate-800">🏖️ ชายหาด &amp; จุดเช็กอินยอดฮิตเกาะสมุย</h3>
+                <div className="space-y-2">
+                  {SAMUI_BEACH_SPOTS.map((spot) => (
+                    <div
+                      key={spot.name}
+                      className="p-2.5 rounded-2xl bg-teal-50/50 border border-teal-100 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-teal-100 text-teal-800 shrink-0">
+                            {spot.zone}
+                          </span>
+                          <p className="text-xs font-black text-slate-800 truncate">{spot.name}</p>
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-0.5 truncate">{spot.bestTime}</p>
+                      </div>
+                      <a
+                        href={spot.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 rounded-xl bg-teal-600 text-white text-[10px] font-black flex items-center gap-1 shrink-0 active:scale-95"
                       >
                         <MapPin size={11} /> นำทาง
                       </a>

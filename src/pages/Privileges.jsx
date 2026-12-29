@@ -748,27 +748,37 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
         </div>
       )}
 
-      {/* คู่มือคนสมุย (Samui Hub) */}
+      {/* คู่มือคนสมุย (Samui Hub — Luxury Artwork Banner) */}
       {onOpenSamuiHub && (
         <div
           onClick={onOpenSamuiHub}
-          className="bg-white/95 border border-cyan-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(21,78,97,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="relative overflow-hidden rounded-[26px] border border-cyan-300/45 shadow-[0_12px_30px_rgba(11,37,48,0.34)] cursor-pointer active:scale-[0.985] transition-all mt-3 mb-2.5 min-h-[128px] flex items-center bg-[#08222e]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="samui" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                <span>คู่มือคนสมุย (Samui Hub)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200/70 font-black">LIVE</span>
+          <img
+            src="/banner-samui-hub.jpg"
+            alt="คู่มือคนสมุย Samui Hub"
+            className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#061b26]/95 via-[#0a2f40]/80 to-[#0a2f40]/15" />
+          <div className="relative z-10 w-full p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 max-w-[72%]">
+              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-cyan-300/20 text-cyan-200 border border-cyan-300/40 backdrop-blur-sm">
+                  ⛴️ LIVE • ครบจบเรื่องเกาะสมุย
+                </span>
               </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                รอบเรือ • ไฟลท์บิน • รถติด • น้ำขึ้น-ลง • ตลาดคืนนี้ • จุดชาร์จ EV • ฉุกเฉิน
+              <div className="text-[15px] font-black text-cyan-50 leading-tight drop-shadow-sm">
+                คู่มือคนสมุย (Samui Hub)
+              </div>
+              <p className="text-[11px] text-cyan-100/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
+                รอบเรือ 5 เจ้า • รถตู้ • ไฟลท์บิน • ไฟดับ กฟภ. • น้ำมัน • แลกเงิน • ตลาดคืนนี้
               </p>
+              <span className="mt-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-cyan-300 via-teal-200 to-amber-200 text-[#061b26] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
+                เปิดคู่มือสมุย <ChevronRight size={13} />
+              </span>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-[#0B2530] to-[#154E61] text-amber-200 border border-cyan-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
-            เช็กเลย <ChevronRight size={13} />
-          </span>
         </div>
       )}
 

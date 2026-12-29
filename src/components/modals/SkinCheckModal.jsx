@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Scan, Camera, Sparkles, Upload, Loader2, CheckCircle2, AlertCircle, AlertTriangle, Ban, ArrowRight, Target, Activity, Share2, Smile, Droplets, Eye, Check, Copy, Heart, ShieldCheck, Tag, CircleCheck, Coins, HelpCircle, EyeOff, Layers, Maximize2, ChevronDown, ChevronUp, UserCheck, Calendar, ChevronRight, ShoppingCart, ShoppingBag, History, Gauge, Gift } from 'lucide-react';
+import { X, Scan, Camera, Sparkles, Upload, Loader2, CheckCircle2, AlertCircle, AlertTriangle, Ban, ArrowRight, Target, Activity, Share2, Smile, Droplets, Eye, Check, Copy, Heart, ShieldCheck, Tag, CircleCheck, Coins, HelpCircle, EyeOff, Layers, Maximize2, ChevronDown, ChevronUp, UserCheck, Calendar, ChevronRight, ShoppingCart, ShoppingBag, History, Gauge, Gift, Volume2, VolumeX } from 'lucide-react';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
+import {
+  playSkinScanStartSfx,
+  playSkinScanCompleteSfx,
+  speakExperienceVoice,
+  stopExperienceVoice,
+  getExperienceLang,
+} from '../../utils/irisExperienceAudio';
 
 const AI_SERVER_ENDPOINT = 'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/aiSkinAnalysis';
 
@@ -378,6 +385,8 @@ function CircularGauge({ score, size = 44, stroke = 4, label, sublabel, big = fa
 
 export default function SkinCheckModal({ isOpen, onClose, course, app, shopItems = [], onBookService, onAddToCart, onGoToShop, onScanComplete, onOpenHistory, onOpenSurvey, historyEnabled = true, moleEnabled = true }) {
     const [scanMode, setScanMode] = useState('skin'); // 'skin' | 'mole'
+    const [voiceEnabled, setVoiceEnabled] = useState(true);
+    const [isSpeakingVoice, setIsSpeakingVoice] = useState(false);
     
     const [isCameraOpen, setIsCameraOpen] = useState(false);
     const [lightLevel, setLightLevel] = useState('good'); // 'too-dark', 'good', 'too-bright'
@@ -535,8 +544,33 @@ export default function SkinCheckModal({ isOpen, onClose, course, app, shopItems
     };
 
 
-    // Reset when opened
+    const speakSkinResult = async (data) => {
+        if (!data) return;
+        const lang = getExperienceLang();
+        const overall = data?.scores?.overall;
+        const skinAge = data?.estimatedSkinAge;
+        const summary = String(data?.summary || data?.skinAgeStatus || '').trim().slice(0, 140);
+        let speechText = '';
+        if (lang === 'en') {
+            speechText = `Your IRIS AI skin analysis is complete! ${overall ? `Your overall skin score is ${overall} out of 10.` : ''} ${skinAge ? `Estimated skin age is ${skinAge} years.` : ''} We have prepared a personalized skincare plan just for you at IRIS Clinic Koh Samui!`;
+        } else {
+            speechText = `วิเคราะห์ผิวหน้าด้วยไอริสเอไอเสร็จเรียบร้อยแล้วค่ะ! ${overall ? `คะแนนสุขภาพผิวรวมของคุณอยู่ที่ ${overall} เต็ม 10 คะแนน` : ''} ${skinAge ? `อายุผิวประเมินอยู่ที่ ${skinAge} ปีค่ะ` : ''} ${summary || 'ลองดูคำแนะนำการดูแลผิวเฉพาะบุคคลด้านล่างได้เลยนะคะ'}`;
+        }
+        setIsSpeakingVoice(true);
+        try {
+            await speakExperienceVoice({ text: speechText, mood: 'skin_advisor', lang });
+        } finally {
+            setIsSpeakingVoice(false);
+        }
+    };
+
+    // Reset when opened & stop voice when closed
     useEffect(() => {
+        if (!isOpen) {
+            stopExperienceVoice();
+            setIsSpeakingVoice(false);
+            return;
+        }
         if (isOpen) {
             setScanMode('skin');
             setStep(1);
@@ -606,6 +640,7 @@ export default function SkinCheckModal({ isOpen, onClose, course, app, shopItems
 
     const startScan = async () => {
         incrementDailyUsage();
+        if (voiceEnabled) playSkinScanStartSfx();
         setIsScanning(true);
         setErrorMsg(null);
         
@@ -667,6 +702,10 @@ export default function SkinCheckModal({ isOpen, onClose, course, app, shopItems
 
             setAiResult(data);
             setStep(3);
+            if (voiceEnabled) {
+                playSkinScanCompleteSfx();
+                speakSkinResult(data).catch(() => {});
+            }
 
             // 🌟 บันทึกผลสแกนเข้าประวัติ (Skin Progress / Before-After) — เฉพาะโหมดวิเคราะห์ผิว 🌟
             if (onScanComplete && scanMode === 'skin') {
@@ -783,9 +822,42 @@ export default function SkinCheckModal({ isOpen, onClose, course, app, shopItems
                             <h2 className="text-lg font-black flex items-center"><Scan size={20} className="mr-2"/> AI Skin & Mole Analysis</h2>
                             <p className="text-[10px] font-bold opacity-90 truncate mt-0.5">ระบบสแกนผิว ประเมินอายุผิว & ปักพิกัดวงล้อมจุด Iris AI</p>
                         </div>
-                        <button onClick={onClose} className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors">
-                            <X size={18} />
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (isSpeakingVoice) {
+                                        stopExperienceVoice();
+                                        setIsSpeakingVoice(false);
+                                        return;
+                                    }
+                                    if (voiceEnabled && step === 3 && aiResult) {
+                                        speakSkinResult(aiResult).catch(() => {});
+                                        return;
+                                    }
+                                    const next = !voiceEnabled;
+                                    setVoiceEnabled(next);
+                                    if (!next) {
+                                        stopExperienceVoice();
+                                        setIsSpeakingVoice(false);
+                                    }
+                                }}
+                                className={`h-8 px-2.5 rounded-full flex items-center gap-1 text-[11px] font-black transition-colors cursor-pointer ${
+                                    isSpeakingVoice
+                                        ? 'bg-amber-300 text-teal-950 animate-pulse'
+                                        : voiceEnabled
+                                        ? 'bg-white/25 hover:bg-white/35 text-white'
+                                        : 'bg-black/25 text-white/60'
+                                }`}
+                                title={voiceEnabled ? 'เปิด/ฟังเสียง AI วิเคราะห์ผิว' : 'ปิดเสียงอยู่ (แตะเพื่อเปิด)'}
+                            >
+                                {voiceEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                                <span className="hidden sm:inline">{isSpeakingVoice ? 'กำลังพูด...' : step === 3 ? 'ฟังซ้ำ' : voiceEnabled ? 'เสียง' : 'ปิดเสียง'}</span>
+                            </button>
+                            <button onClick={() => { stopExperienceVoice(); onClose(); }} className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer">
+                                <X size={18} />
+                            </button>
+                        </div>
                     </div>
 
                     {/* Mode Selector Tabs */}

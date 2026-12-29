@@ -1,7 +1,15 @@
-import React, { useState, useMemo } from 'react';
-import { X, Sparkles, RefreshCw, Share2, Check, Lock, Gift, Briefcase, Coins, Heart, Sun, Wand2, ChevronRight, RotateCcw, RotateCw } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { X, Sparkles, RefreshCw, Share2, Check, Lock, Gift, Briefcase, Coins, Heart, Sun, Wand2, ChevronRight, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import { TAROT_DECK } from '../../data/tarotDeck';
 import ThaiLotteryChecker from './ThaiLotteryChecker';
+import {
+  playTarotShuffleSfx,
+  playTarotPickSfx,
+  playTarotRevealSfx,
+  speakExperienceVoice,
+  stopExperienceVoice,
+  getExperienceLang,
+} from '../../utils/irisExperienceAudio';
 
 const QUICK_QUESTIONS = [
   'ช่วงนี้การเงินและโชคลาภจะเป็นอย่างไร?',
@@ -40,6 +48,16 @@ export default function TarotReadingModal({
   const [allowReversed, setAllowReversed] = useState(true);
   const [wheelRotation, setWheelRotation] = useState(0);
   const [isShuffling, setIsShuffling] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [isSpeakingVoice, setIsSpeakingVoice] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopExperienceVoice();
+      setIsSpeakingVoice(false);
+    }
+    return () => stopExperienceVoice();
+  }, [isOpen]);
 
   const guestUsedTrial = useMemo(() => {
     try {
@@ -67,6 +85,9 @@ export default function TarotReadingModal({
     : 'https://iris-clinic-app.web.app';
 
   const handleReset = (nextMode = mode) => {
+    stopExperienceVoice();
+    setIsSpeakingVoice(false);
+    if (voiceEnabled) playTarotShuffleSfx();
     setMode(nextMode);
     setPickedIndices([]);
     setAiReading(null);
@@ -81,6 +102,8 @@ export default function TarotReadingModal({
 
   const handleSelectMode = (nextMode) => {
     if (nextMode === 'lottery') {
+      stopExperienceVoice();
+      setIsSpeakingVoice(false);
       setMode('lottery');
       return;
     }
@@ -114,6 +137,27 @@ export default function TarotReadingModal({
     };
   };
 
+  const speakTarotResult = async (readingObj, cardsList) => {
+    if (!readingObj) return;
+    const lang = getExperienceLang();
+    const cardLabel = (cardsList || []).map((c) => c.thaiName || c.name).slice(0, 3).join(', ');
+    let speechText = '';
+    if (lang === 'en') {
+      const enCards = (cardsList || []).map((c) => c.name).slice(0, 3).join(', ');
+      speechText = `The Tarot cards have spoken! You drew ${enCards}. Embrace your radiant aura today, and let your lucky energy guide you forward with grace and joy.`;
+    } else {
+      const overall = String(readingObj.overall || readingObj.headline || '').slice(0, 155);
+      const lucky = readingObj.luckyColor ? `สีมงคลเสริมดวงคือ ${readingObj.luckyColor}` : '';
+      speechText = `เปิดไพ่ยิปซีเรียบร้อยแล้วค่ะ ไพ่ที่คุณได้คือ ${cardLabel} ${overall} ${lucky} ขอให้วันนี้เป็นวันที่เฮงและปังนะคะ`;
+    }
+    setIsSpeakingVoice(true);
+    try {
+      await speakExperienceVoice({ text: speechText, mood: 'tarot_reader', lang });
+    } finally {
+      setIsSpeakingVoice(false);
+    }
+  };
+
   const runReading = async (cards) => {
     setPhase('loading');
     if (isGuest) {
@@ -131,6 +175,7 @@ export default function TarotReadingModal({
       position: mode === 'three' ? THREE_CARD_POSITIONS[idx] : 'ไพ่ประจำวัน',
     }));
 
+    let finalReading = null;
     try {
       const res = await fetch(
         'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/aiTarotReading',
@@ -147,14 +192,19 @@ export default function TarotReadingModal({
       );
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok && data.reading) {
-        setAiReading(data.reading);
+        finalReading = data.reading;
       } else {
-        setAiReading(buildFallbackReading(cards));
+        finalReading = buildFallbackReading(cards);
       }
     } catch {
-      setAiReading(buildFallbackReading(cards));
+      finalReading = buildFallbackReading(cards);
     } finally {
+      setAiReading(finalReading);
       setPhase('result');
+      if (voiceEnabled && finalReading) {
+        playTarotRevealSfx();
+        speakTarotResult(finalReading, cards).catch(() => {});
+      }
     }
   };
 
@@ -167,6 +217,7 @@ export default function TarotReadingModal({
     if (pickedIndices.includes(boardIdx)) return;
 
     const nextPicked = [...pickedIndices, boardIdx];
+    if (voiceEnabled) playTarotPickSfx(nextPicked.length);
     setPickedIndices(nextPicked);
 
     if (nextPicked.length >= requiredPicks) {
@@ -226,13 +277,51 @@ export default function TarotReadingModal({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-full bg-purple-50 hover:bg-purple-100 flex items-center justify-center text-slate-600 cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-1.5">
+            {mode !== 'lottery' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSpeakingVoice) {
+                    stopExperienceVoice();
+                    setIsSpeakingVoice(false);
+                    return;
+                  }
+                  if (voiceEnabled && phase === 'result' && aiReading) {
+                    speakTarotResult(aiReading, chosenCards).catch(() => {});
+                    return;
+                  }
+                  const next = !voiceEnabled;
+                  setVoiceEnabled(next);
+                  if (!next) {
+                    stopExperienceVoice();
+                    setIsSpeakingVoice(false);
+                  }
+                }}
+                className={`h-9 px-2.5 rounded-full flex items-center gap-1 text-[11px] font-black transition-colors cursor-pointer ${
+                  isSpeakingVoice
+                    ? 'bg-amber-200 text-purple-950 animate-pulse'
+                    : voiceEnabled
+                    ? 'bg-purple-100 hover:bg-purple-200 text-purple-700'
+                    : 'bg-slate-100 text-slate-400'
+                }`}
+                title={voiceEnabled ? 'เสียงพากย์ & เอฟเฟกต์ไพ่ยิปซี' : 'ปิดเสียงอยู่ (แตะเพื่อเปิด)'}
+              >
+                {voiceEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                <span className="hidden sm:inline">{isSpeakingVoice ? 'กำลังอ่าน...' : phase === 'result' ? 'ฟังซ้ำ' : voiceEnabled ? 'เสียง' : 'ปิด'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                stopExperienceVoice();
+                onClose();
+              }}
+              className="w-9 h-9 rounded-full bg-purple-50 hover:bg-purple-100 flex items-center justify-center text-slate-600 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         {/* Mode Switcher */}

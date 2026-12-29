@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { User, Sparkles, Award, Download, Loader2, Database, ShoppingBag, HeartPulse, Banknote, MapPin, Plus, Share2, LogOut, ReceiptText, ChevronRight, QrCode, X, Wallet, ArrowRightLeft, Send, ArrowDownToLine, Star, Calendar, Copy, Check, Trophy, Gift, Users } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { onSnapshot, query, where } from 'firebase/firestore';
@@ -538,9 +539,9 @@ export default function Profile({
         <ChevronRight size={20} className="text-gray-400 group-hover:text-orange-500 transition-colors" />
       </button>
 
-      {/* 🌟 Customer QR FULLSCREEN MODAL 🌟 */}
-      {showCustomerQR && (
-        <div className="fixed inset-0 z-[110] bg-white flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      {/* 🌟 Customer QR FULLSCREEN MODAL (Portaled above Bottom Nav) 🌟 */}
+      {showCustomerQR && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[200] bg-white flex flex-col animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 flex justify-between items-center bg-gray-50 border-b border-gray-100 shrink-0">
                 <h2 className="font-black text-gray-800 text-lg">คิวอาร์โค้ดลูกค้า</h2>
                 <button onClick={() => setShowCustomerQR(false)} className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-300 transition-colors"><X size={20}/></button>
@@ -558,7 +559,8 @@ export default function Profile({
                     ปิดหน้าต่าง
                 </button>
             </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>

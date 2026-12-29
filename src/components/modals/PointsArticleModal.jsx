@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, Star, Gift, Sparkles, Zap, Cake, Award, ChevronRight, 
   CheckCircle2, Ticket, ShieldCheck, HeartHandshake, ArrowRight,
@@ -6,10 +7,10 @@ import {
 } from 'lucide-react';
 
 export default function PointsArticleModal({ isOpen, onClose, onGoToPrivileges }) {
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
-    <div className="fixed inset-0 z-[120] flex flex-col bg-slate-900/70 backdrop-blur-md animate-in fade-in duration-200">
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex flex-col bg-slate-900/70 backdrop-blur-md animate-in fade-in duration-200">
       <div className="flex-1 max-w-xl w-full mx-auto bg-slate-50 flex flex-col overflow-hidden shadow-2xl relative md:my-6 md:rounded-[32px] md:border border-white/20">
         
         {/* Header Bar */}
@@ -341,7 +342,8 @@ export default function PointsArticleModal({ isOpen, onClose, onGoToPrivileges }
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

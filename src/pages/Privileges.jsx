@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Gift, Sparkles, Star, Heart, ArrowRight, ChevronRight, Loader2, Ticket, CheckCircle2, QrCode, Camera, Clock, X, Radio, Tv, Gamepad2, ShieldAlert } from 'lucide-react';
 import { parseThaiDate, getFuzzyKey } from '../utils/helpers';
 import { QRCodeSVG } from 'qrcode.react';
@@ -1015,9 +1016,9 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
       </>
       )}
 
-      {/* QR Code Modal */}
-      {showQRVoucher && (
-         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" onClick={() => setShowQRVoucher(null)}>
+      {/* QR Code Modal (Portaled above Bottom Nav) */}
+      {showQRVoucher && typeof document !== 'undefined' && createPortal(
+         <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" onClick={() => setShowQRVoucher(null)}>
             <div className="bg-white rounded-3xl p-6 w-full max-w-sm flex flex-col items-center shadow-2xl relative" onClick={e => e.stopPropagation()}>
                <div className="absolute -top-12 bg-white/20 p-2 rounded-full backdrop-blur-md" onClick={() => setShowQRVoucher(null)}>
                   <div className="bg-white text-gray-800 rounded-full p-2 cursor-pointer shadow-lg hover:bg-gray-100">
@@ -1048,17 +1049,18 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                   </p>
                </div>
             </div>
-         </div>
+         </div>,
+         document.body
       )}
 
-      {/* 🎮 Games Hub Modal (ศูนย์รวมเกมคลายเครียด IRIS) */}
-      {showGamesHub && (
+      {/* 🎮 Games Hub Modal (ศูนย์รวมเกมคลายเครียด IRIS — Portaled above Bottom Nav) */}
+      {showGamesHub && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
+          className="fixed inset-0 z-[200] bg-slate-950/65 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
           onClick={() => setShowGamesHub(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-gradient-to-b from-[#fff8fb] via-[#fbf5ff] to-white rounded-t-[32px] sm:rounded-[32px] border border-pink-200/80 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8"
+            className="w-full sm:max-w-md max-h-[88vh] overflow-y-auto bg-gradient-to-b from-[#fff8fb] via-[#fbf5ff] to-white rounded-t-[32px] sm:rounded-[32px] border border-pink-200/80 shadow-2xl animate-in slide-in-from-bottom-8"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative h-28 overflow-hidden bg-[#23102b]">
@@ -1079,7 +1081,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               </div>
             </div>
 
-            <div className="p-4 space-y-2.5 pb-6">
+            <div className="p-4 space-y-2.5 pb-[max(28px,env(safe-area-inset-bottom))]">
               {onOpenSpaGame && (
                 <button
                   type="button"
@@ -1150,17 +1152,18 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* 📻📺 Radio & Live TV Hub Modal (ศูนย์ความบันเทิง IRIS Media) */}
-      {showMediaHub && (
+      {/* 📻📺 Radio & Live TV Hub Modal (ศูนย์ความบันเทิง IRIS Media — Portaled above Bottom Nav) */}
+      {showMediaHub && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
+          className="fixed inset-0 z-[200] bg-slate-950/65 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
           onClick={() => setShowMediaHub(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-gradient-to-b from-[#f8f6ff] via-[#f5f3ff] to-white rounded-t-[32px] sm:rounded-[32px] border border-purple-200/80 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8"
+            className="w-full sm:max-w-md max-h-[88vh] overflow-y-auto bg-gradient-to-b from-[#f8f6ff] via-[#f5f3ff] to-white rounded-t-[32px] sm:rounded-[32px] border border-purple-200/80 shadow-2xl animate-in slide-in-from-bottom-8"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative h-28 overflow-hidden bg-[#120e2b]">
@@ -1181,7 +1184,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               </div>
             </div>
 
-            <div className="p-4 space-y-2.5 pb-6">
+            <div className="p-4 space-y-2.5 pb-[max(28px,env(safe-area-inset-bottom))]">
               {onOpenRadio && (
                 <button
                   type="button"
@@ -1233,7 +1236,8 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Points & Rewards Comprehensive Article Modal */}

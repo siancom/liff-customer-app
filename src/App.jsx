@@ -102,6 +102,9 @@ import IrisBubbleShooterModal from './components/modals/IrisBubbleShooterModal';
 import IrisAcneExtractionGameModal from './components/modals/IrisAcneExtractionGameModal';
 import IrisMoleFortuneModal from './components/modals/IrisMoleFortuneModal';
 import BalancePaymentModal from './components/modals/BalancePaymentModal';
+import IrisSplashLoader from './components/IrisSplashLoader';
+import IrisOnboardingModal from './components/IrisOnboardingModal';
+import IrisAppTour from './components/IrisAppTour';
 import { speakCustomerBookingConfirmation } from './utils/bookingVoiceAlert';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
@@ -1011,6 +1014,40 @@ export default function CustomerApp() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [isWriteReviewModalOpen, setIsWriteReviewModalOpen] = useState(false);
   const [isFirstRunPermsOpen, setIsFirstRunPermsOpen] = useState(false);
+  const [showSplashLoader, setShowSplashLoader] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('iris_splash_shown') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const [showOnboardingBoard, setShowOnboardingBoard] = useState(false);
+  const [showAppTour, setShowAppTour] = useState(false);
+
+  const handleSplashFinish = useCallback(() => {
+    setShowSplashLoader(false);
+    try {
+      window.sessionStorage.setItem('iris_splash_shown', '1');
+      if (window.localStorage.getItem('iris_onboarding_v1_seen') !== '1') {
+        setShowOnboardingBoard(true);
+      }
+    } catch {}
+  }, []);
+
+  const handleCloseOnboarding = useCallback(() => {
+    setShowOnboardingBoard(false);
+    try {
+      window.localStorage.setItem('iris_onboarding_v1_seen', '1');
+    } catch {}
+  }, []);
+
+  const handleStartAppTour = useCallback(() => {
+    setShowOnboardingBoard(false);
+    try {
+      window.localStorage.setItem('iris_onboarding_v1_seen', '1');
+    } catch {}
+    setShowAppTour(true);
+  }, []);
   const [bookingStep, setBookingStep] = useState(1);
   const [bookingCourse, setBookingCourse] = useState(null);
   const [bookingForm, setBookingForm] = useState(() => {
@@ -3666,11 +3703,23 @@ export default function CustomerApp() {
         />
 
         <FirstRunPermissionsModal
-          isOpen={isFirstRunPermsOpen}
+          isOpen={isFirstRunPermsOpen && !showSplashLoader && !showOnboardingBoard && !showAppTour}
           onClose={() => setIsFirstRunPermsOpen(false)}
           onEnablePush={enablePushNotifications}
           pushPermission={pushStatus}
           showToast={showToast}
+        />
+
+        {showSplashLoader && <IrisSplashLoader onFinish={handleSplashFinish} />}
+        <IrisOnboardingModal
+          isOpen={showOnboardingBoard}
+          onClose={handleCloseOnboarding}
+          onStartTour={handleStartAppTour}
+        />
+        <IrisAppTour
+          isOpen={showAppTour}
+          onClose={() => setShowAppTour(false)}
+          onNavigateTab={(tab) => setActiveNav(tab)}
         />
 
         <ReviewArticleModal
@@ -5113,6 +5162,25 @@ export default function CustomerApp() {
                 </div>
               )}
               
+              {/* คู่มือแนะนำฟีเจอร์ & ทัวร์สอนใช้งานแอป */}
+              <button
+                type="button"
+                onClick={() => setShowOnboardingBoard(true)}
+                className="w-full rounded-[20px] p-4 shadow-md border border-amber-300/60 flex items-center justify-between mt-4 group active:scale-95 transition-all text-left text-white"
+                style={{ background: 'linear-gradient(135deg, #0D1938 0%, #1B2D5B 100%)' }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-400/20 border border-amber-300/50 flex items-center justify-center text-amber-300 shrink-0">
+                    <Sparkles size={20} />
+                  </div>
+                  <div>
+                    <p className="font-black text-sm text-amber-200">คู่มือแนะนำฟีเจอร์ &amp; สอนใช้งานแอป</p>
+                    <p className="text-[11px] text-slate-300">เปิดดูบอร์ดแนะนำและทัวร์สอนใช้งาน 5 ขั้นตอน</p>
+                  </div>
+                </div>
+                <ChevronRight size={18} className="text-amber-300 group-hover:translate-x-0.5 transition-transform" />
+              </button>
+
               {/* ศูนย์ช่วยเหลือลูกค้า */}
               <button 
                 onClick={() => setIsHelpCenterOpen(true)}
@@ -5200,16 +5268,17 @@ export default function CustomerApp() {
         {!(showTarotModal || showRunCampaignModal || showMoleFortuneModal || showRadioModal || showWeatherModal || showTvModal || showDailyGlowModal || showSamuiHubModal || showLuckyColorModal || showMysteryDealModal || showGlowDiaryModal || showAiChatModal || showSpaGameModal || showBubbleGameModal || showAcneGameModal) && (
         <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-xl border-t border-gray-200/60 pb-safe z-40">
           <div className="flex justify-between items-center px-1 h-[70px] relative">
-             <button onClick={() => setActiveNav('home')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'home' ? 'text-teal-600' : 'text-gray-400 hover:text-gray-600'}`}>
+             <button data-tour-id="nav-home" onClick={() => setActiveNav('home')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'home' ? 'text-teal-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <div className={`p-1.5 rounded-xl transition-all ${activeNav === 'home' ? 'bg-teal-50' : ''}`}><Ticket size={22} className={activeNav === 'home' ? 'fill-teal-100/50' : ''} /></div><span className="text-[9px] font-bold">คอร์สของฉัน</span>
              </button>
-             <button onClick={() => setActiveNav('shop')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors relative ${activeNav === 'shop' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}>
+             <button data-tour-id="nav-shop" onClick={() => setActiveNav('shop')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors relative ${activeNav === 'shop' ? 'text-emerald-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <div className={`p-1.5 rounded-xl transition-all ${activeNav === 'shop' ? 'bg-emerald-50' : ''}`}><ShoppingBag size={22} className={activeNav === 'shop' ? 'fill-emerald-100/50' : ''} /></div><span className="text-[9px] font-bold">ร้านค้า</span>
              </button>
              
              {/* กึ่งกลาง จองคิว */}
              <div className="relative -top-6 flex justify-center w-full max-w-[80px]">
                 <button 
+                  data-tour-id="nav-booking"
                   onClick={() => setActiveNav('booking')}
                   className="bg-blue-600 hover:bg-blue-700 text-white rounded-full p-4 shadow-[0_10px_25px_rgba(37,99,235,0.4)] transition-transform hover:scale-105 relative border-4 border-white"
                 >
@@ -5217,10 +5286,10 @@ export default function CustomerApp() {
                 </button>
              </div>
 
-             <button onClick={() => setActiveNav('privileges')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors relative ${activeNav === 'privileges' ? 'text-pink-600' : 'text-gray-400 hover:text-gray-600'}`}>
+             <button data-tour-id="nav-privileges" onClick={() => setActiveNav('privileges')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors relative ${activeNav === 'privileges' ? 'text-pink-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <div className={`p-1.5 rounded-xl transition-all ${activeNav === 'privileges' ? 'bg-pink-50' : ''}`}><Gift size={22} className={activeNav === 'privileges' ? 'text-pink-500' : ''} /></div><span className="text-[9px] font-bold">สิทธิพิเศษ</span>
              </button>
-             <button onClick={() => setActiveNav('profile')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'profile' ? 'text-indigo-600' : 'text-gray-400 hover:text-gray-600'}`}>
+             <button data-tour-id="nav-profile" onClick={() => setActiveNav('profile')} className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors ${activeNav === 'profile' ? 'text-indigo-600' : 'text-gray-400 hover:text-gray-600'}`}>
                 <div className={`p-1.5 rounded-xl transition-all ${activeNav === 'profile' ? 'bg-indigo-50' : ''}`}><User size={22} className={activeNav === 'profile' ? 'fill-indigo-100/50' : ''} /></div>
                 <span className="text-[9px] font-bold">บัญชี/ยอดสะสม</span>
              </button>
@@ -7081,11 +7150,23 @@ export default function CustomerApp() {
         />
 
         <FirstRunPermissionsModal
-          isOpen={isFirstRunPermsOpen}
+          isOpen={isFirstRunPermsOpen && !showSplashLoader && !showOnboardingBoard && !showAppTour}
           onClose={() => setIsFirstRunPermsOpen(false)}
           onEnablePush={enablePushNotifications}
           pushPermission={pushStatus}
           showToast={showToast}
+        />
+
+        {showSplashLoader && <IrisSplashLoader onFinish={handleSplashFinish} />}
+        <IrisOnboardingModal
+          isOpen={showOnboardingBoard}
+          onClose={handleCloseOnboarding}
+          onStartTour={handleStartAppTour}
+        />
+        <IrisAppTour
+          isOpen={showAppTour}
+          onClose={() => setShowAppTour(false)}
+          onNavigateTab={(tab) => setActiveNav(tab)}
         />
 
         <ReviewArticleModal

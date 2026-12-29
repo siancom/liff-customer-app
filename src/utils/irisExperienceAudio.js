@@ -188,9 +188,13 @@ async function playWavBase64(base64, mimeType = 'audio/wav') {
 
   try {
     stopExperienceVoice();
-    const audio = new Audio(`data:${mimeType};base64,${base64}`);
+    const arr = base64ToArrayBuffer(base64);
+    const blob = new Blob([arr], { type: mimeType });
+    const blobUrl = URL.createObjectURL(blob);
+    const audio = new Audio(blobUrl);
     audio.volume = 1.0;
     audio.playsInline = true;
+    audio.onended = () => URL.revokeObjectURL(blobUrl);
     _expHtmlAudio = audio;
     await audio.play();
     return true;
@@ -207,7 +211,7 @@ export async function speakExperienceVoice({ text, mood = 'skin_advisor', lang }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14000);
+    const timer = setTimeout(() => controller.abort(), 28000);
     const res = await fetch(VOICE_TTS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -236,3 +240,4 @@ export async function speakExperienceVoice({ text, mood = 'skin_advisor', lang }
   } catch {}
   return false;
 }
+

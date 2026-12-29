@@ -191,7 +191,7 @@ export async function speakCustomerBookingConfirmation(ticket, kind = 'new', exp
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14000);
+    const timer = setTimeout(() => controller.abort(), 28000);
     const res = await fetch(VOICE_TTS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

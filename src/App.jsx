@@ -4313,7 +4313,19 @@ export default function CustomerApp() {
 
               {/* 📘 ฟีดโพสต์ล่าสุดจากเพจ Facebook ร้าน (iriskhosamui) */}
               {featureFlags.facebookFeed !== false && (
-                <FacebookPageFeedSection getAppDoc={getAppDoc} />
+                <FacebookPageFeedSection
+                  marketingPromotions={dbMarketingPromotions}
+                  dbReviews={dbCustomerReviews}
+                  dbArticles={dbArticles}
+                  onSelectPromo={() => setActiveNav('privileges')}
+                  onSelectArticleOrReview={(selectedItem) =>
+                    setReviewArticleModal({
+                      open: true,
+                      selectedItem,
+                      browseTab: selectedItem?.type === 'article' ? 'articles' : 'reviews',
+                    })
+                  }
+                />
               )}
 
               {(() => {

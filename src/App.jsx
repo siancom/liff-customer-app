@@ -100,6 +100,7 @@ import IrisFacialSpaGameModal from './components/modals/IrisFacialSpaGameModal';
 import IrisBubbleShooterModal from './components/modals/IrisBubbleShooterModal';
 import IrisAcneExtractionGameModal from './components/modals/IrisAcneExtractionGameModal';
 import IrisMoleFortuneModal from './components/modals/IrisMoleFortuneModal';
+import BalancePaymentModal from './components/modals/BalancePaymentModal';
 import { speakCustomerBookingConfirmation } from './utils/bookingVoiceAlert';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
@@ -501,6 +502,211 @@ export default function CustomerApp() {
   const [showBubbleGameModal, setShowBubbleGameModal] = useState(false);
   const [showAcneGameModal, setShowAcneGameModal] = useState(false);
   const [showMoleFortuneModal, setShowMoleFortuneModal] = useState(false);
+
+  // 💳 Customer Outstanding Balance / Debt Payment states
+  const [debtPayModal, setDebtPayModal] = useState(null);
+  const [debtPayMethod, setDebtPayMethod] = useState('transfer');
+  const [debtPayBranch, setDebtPayBranch] = useState('เฉวง');
+  const [debtSlipImage, setDebtSlipImage] = useState('');
+  const [isSubmittingDebtPay, setIsSubmittingDebtPay] = useState(false);
+
+  const myPendingDebts = useMemo(() => {
+    if (!customerData) return [];
+    const list = [];
+    const custPhone = String(customerData.cleanPhone || customerData.phone || '').replace(/\D/g, '');
+    const custUid = String(lineProfile?.userId || customerData.lineUid || '').trim();
+
+    // 1. คอร์สที่มียอดค้างชำระ
+    (customerData.courses || []).forEach((c) => {
+      const pendingAmt = parseNumber(getFuzzyKey(c, ['ยอดค้างชำระ', 'pending', 'col_pending']));
+      if (pendingAmt > 0 && c.id) {
+        list.push({
+          key: `course:${c.id}`,
+          debtTargetType: 'course',
+          targetCourseId: c.id,
+          targetOrderId: null,
+          name: String(getFuzzyKey(c, ['ชื่อคอส', 'ชื่อคอร์ส', 'col_8']) || 'คอร์สดูแลผิว'),
+          desc: `เลขที่ใบคอร์ส: ${getFuzzyKey(c, ['เลขที่ใบคอส', 'รหัสคอส', 'col_2', 'col_1']) || '-'}`,
+          price: pendingAmt,
+          branch: String(getFuzzyKey(c, ['สาขาที่ซื้อ', 'branch']) || 'เฉวง').replace(/^สาขา/, '').trim() || 'เฉวง',
+        });
+      }
+    });
+
+    // 2. ออเดอร์สินค้า / POS ที่มียอดค้างชำระ / COD
+    (dbOrders || []).forEach((o) => {
+      if (!o || o.isCancelled || o.isRefunded) return;
+      if (o.itemType === 'debt_payment' || o.source === 'LIFF_DEBT_PAY' || String(o.orderNo || '').startsWith('DEBT-')) return;
+      const st = String(o.status || '').trim();
+      if (['ยกเลิก', 'คืนเงินแล้ว', 'ยกเลิก/คืนเงิน'].includes(st)) return;
+
+      const oPhone = String(o.customerPhone || o.cleanPhone || o.deliveryPhone || '').replace(/\D/g, '');
+      const oUid = String(o.lineUid || o.lineUserId || '').trim();
+      const belongs =
+        (custPhone && oPhone && (oPhone === custPhone || oPhone.endsWith(custPhone.slice(-9)))) ||
+        (custUid && !custUid.includes('mock') && oUid && oUid === custUid);
+      if (!belongs) return;
+
+      const pendingAmt = parseNumber(o.pendingAmount ?? o.unpaidAmount ?? o.splitPayment?.cod ?? 0);
+      if (pendingAmt > 0) {
+        const itemSummary =
+          Array.isArray(o.cartItems) && o.cartItems.length > 0
+            ? o.cartItems.map((it) => `${it.name || 'สินค้า'} x${it.qty || 1}`).join(', ')
+            : String(o.courseName || o.itemName || 'รายการสั่งซื้อ');
+        list.push({
+          key: `order:${o.id}`,
+          debtTargetType: 'order',
+          targetCourseId: null,
+          targetOrderId: o.id,
+          name: itemSummary,
+          desc: `ออเดอร์ #${o.orderNo || String(o.id).slice(0, 8)} • ${o.date || ''}`,
+          price: pendingAmt,
+          branch: String(o.branch || 'เฉวง').replace(/^สาขา/, '').trim() || 'เฉวง',
+        });
+      }
+    });
+
+    return list;
+  }, [customerData, dbOrders, lineProfile?.userId]);
+
+  const totalPendingDebt = useMemo(
+    () => myPendingDebts.reduce((sum, d) => sum + (Number(d.price) || 0), 0),
+    [myPendingDebts]
+  );
+
+  const openDebtPaymentModal = (debtItem) => {
+    if (!debtItem || !debtItem.price) return;
+    setDebtSlipImage('');
+    setDebtPayMethod('transfer');
+    setDebtPayBranch(debtItem.branch || 'เฉวง');
+    setDebtPayModal(debtItem);
+  };
+
+  const handleDebtSlipChange = (e) => {
+    const file = e.target?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 900;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setDebtSlipImage(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleBalancePaymentSubmit = async (requestedAmount) => {
+    if (!debtPayModal || !customerData) return;
+    const maxAmt = parseNumber(debtPayModal.price || 0);
+    const payAmt = Math.min(maxAmt, Math.max(0, parseNumber(requestedAmount || maxAmt)));
+    if (payAmt <= 0) {
+      showToast('กรุณาระบุยอดที่ต้องการชำระให้ถูกต้อง', 'error');
+      return;
+    }
+    if (debtPayMethod === 'transfer' && !debtSlipImage) {
+      showToast('กรุณาแนบรูปสลิปโอนเงินก่อนยืนยันค่ะ', 'error');
+      return;
+    }
+    const availableCredit = parseNumber(customerData?.totalCreditValue || customerData?.totalInternalCredit || 0);
+    if (debtPayMethod === 'credit' && availableCredit < payAmt) {
+      showToast('เครดิตในบัญชีไม่เพียงพอสำหรับยอดนี้ค่ะ', 'error');
+      return;
+    }
+
+    setIsSubmittingDebtPay(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const orderNo = `DEBT-${Date.now().toString().slice(-6)}`;
+      const custPhone = String(customerData.cleanPhone || customerData.phone || '').replace(/\D/g, '');
+      const custName = String(customerData.name || customerData.deliveryName || 'ลูกค้า').trim();
+      const userLineUid = lineProfile?.userId || customerData?.lineUid || '';
+      const methodLabel =
+        debtPayMethod === 'credit' ? 'หักเครดิต' : debtPayMethod === 'branch' ? 'ชำระที่สาขา' : 'โอนเงิน';
+
+      const orderPayload = {
+        orderNo,
+        itemType: 'debt_payment',
+        source: 'LIFF_DEBT_PAY',
+        debtTargetType: debtPayModal.debtTargetType,
+        targetCourseId: debtPayModal.targetCourseId || null,
+        targetOrderId: debtPayModal.targetOrderId || null,
+        courseName: `ชำระยอดค้าง: ${debtPayModal.name}`,
+        itemName: `ชำระยอดค้าง: ${debtPayModal.name}`,
+        price: payAmt,
+        totalPrice: payAmt,
+        paymentMethod: methodLabel,
+        branch: debtPayBranch || 'เฉวง',
+        customerName: custName,
+        customerPhone: custPhone,
+        cleanPhone: custPhone,
+        lineUid: userLineUid,
+        slipImage: debtPayMethod === 'transfer' ? debtSlipImage : '',
+        status: debtPayMethod === 'credit' ? 'ชำระเงินแล้ว' : 'รอตรวจสอบ',
+        debtApplied: debtPayMethod === 'credit',
+        cartItems: [
+          {
+            type: 'debt_payment',
+            name: `ชำระยอดค้าง: ${debtPayModal.name}`,
+            price: payAmt,
+            qty: 1,
+            targetCourseId: debtPayModal.targetCourseId || null,
+            targetOrderId: debtPayModal.targetOrderId || null,
+          },
+        ],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      await addDoc(getAppCollection('orders'), orderPayload);
+
+      // หากเลือกหักเครดิตในแอป ให้ตัดยอดค้างบนคอร์ส/ออเดอร์ทันที
+      if (debtPayMethod === 'credit') {
+        const nextPending = Math.max(0, maxAmt - payAmt);
+        if (debtPayModal.debtTargetType === 'course' && debtPayModal.targetCourseId) {
+          await updateDoc(getAppDoc('courses', debtPayModal.targetCourseId), {
+            'ยอดค้างชำระ': String(nextPending),
+            pending: nextPending,
+            updatedAt: nowIso,
+          });
+        } else if (debtPayModal.debtTargetType === 'order' && debtPayModal.targetOrderId) {
+          await updateDoc(getAppDoc('orders', debtPayModal.targetOrderId), {
+            pendingAmount: nextPending,
+            unpaidAmount: nextPending,
+            ...(nextPending === 0 ? { status: 'ชำระเงินแล้ว' } : {}),
+            updatedAt: nowIso,
+          });
+        }
+        if (customerData.id) {
+          const nextCredit = Math.max(0, availableCredit - payAmt);
+          await updateDoc(getAppDoc('customers', customerData.id), {
+            internalCredit: nextCredit,
+            updatedAt: nowIso,
+          });
+        }
+      }
+
+      setDebtPayModal(null);
+      setDebtSlipImage('');
+      showToast(
+        debtPayMethod === 'credit'
+          ? `✅ หักเครดิตชำระยอดค้าง ฿${payAmt.toLocaleString()} เรียบร้อยแล้ว!`
+          : `✅ ส่งแจ้งชำระยอดค้าง ฿${payAmt.toLocaleString()} แล้ว รอแอดมินตรวจสอบสักครู่นะคะ 💚`
+      );
+    } catch (err) {
+      console.error('Balance payment submit error:', err);
+      showToast('เกิดข้อผิดพลาดในการบันทึกชำระยอดค้าง กรุณาลองใหม่ค่ะ', 'error');
+    } finally {
+      setIsSubmittingDebtPay(false);
+    }
+  };
   const [showSkinProgress, setShowSkinProgress] = useState(false);
   const [showSurvey, setShowSurvey] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({});
@@ -4145,6 +4351,44 @@ export default function CustomerApp() {
                 }
                 return (
               <>
+              {/* 💳 การ์ดแจ้งเตือนยอดค้างชำระรวม (แสดงทันทีเมื่อลูกค้ามียอดค้างคอร์สหรือออเดอร์) */}
+              {myPendingDebts.length > 0 && (
+                <div className="mb-4 rounded-[24px] bg-gradient-to-br from-rose-50 via-red-50/80 to-white border-2 border-rose-200 p-4 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <AlertCircle size={17} />
+                      </div>
+                      <div>
+                        <div className="text-xs font-black text-rose-900">คุณมียอดค้างชำระ ({myPendingDebts.length} รายการ)</div>
+                        <div className="text-[10px] font-bold text-rose-600">สามารถโอนแนบสลิป จ่ายเต็ม หรือทยอยจ่ายได้เลย</div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-[10px] font-bold text-rose-500">รวมยอดค้าง</div>
+                      <div className="text-lg font-black text-rose-600 leading-none">฿{totalPendingDebt.toLocaleString()}</div>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5 pt-1">
+                    {myPendingDebts.map((debt) => (
+                      <div key={debt.key} className="bg-white rounded-2xl px-3 py-2.5 border border-rose-100 flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-black text-gray-900 truncate">{debt.name}</div>
+                          <div className="text-[10px] text-gray-500 truncate">{debt.desc} • ค้าง <strong className="text-rose-600">฿{debt.price.toLocaleString()}</strong></div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openDebtPaymentModal(debt)}
+                          className="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-black shrink-0 shadow-xs active:scale-95 transition-all cursor-pointer"
+                        >
+                          ชำระยอดค้าง
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-between items-center mb-3">
                 <h2 className="text-sm font-black text-gray-800 flex items-center"><Ticket size={18} className="mr-2 text-teal-600"/> คอร์สที่ใช้งานได้ ({activeCourses.length})</h2>
                 <button
@@ -4188,9 +4432,29 @@ export default function CustomerApp() {
                     <h3 className="text-base font-black text-gray-900 leading-tight mb-2">{getFuzzyKey(course, "ชื่อคอส")}</h3>
                     
                     {isPendingPayment && (
-                      <div className="mb-3 bg-red-50 p-2.5 rounded-xl border border-red-100 flex items-center">
-                         <AlertCircle size={14} className="text-red-500 mr-2"/>
-                         <span className="text-[11px] font-bold text-red-700">ผ่อนชำระ: มียอดค้าง ฿{parseNumber(getFuzzyKey(course, "ยอดค้างชำระ")).toLocaleString()}</span>
+                      <div className="mb-3 bg-red-50 p-2.5 rounded-xl border border-red-100 flex items-center justify-between gap-2">
+                         <div className="flex items-center min-w-0">
+                           <AlertCircle size={14} className="text-red-500 mr-2 shrink-0"/>
+                           <span className="text-[11px] font-bold text-red-700 truncate">ผ่อนชำระ: มียอดค้าง ฿{parseNumber(getFuzzyKey(course, "ยอดค้างชำระ")).toLocaleString()}</span>
+                         </div>
+                         <button
+                           type="button"
+                           onClick={(e) => {
+                             e.stopPropagation();
+                             openDebtPaymentModal({
+                               debtTargetType: 'course',
+                               targetCourseId: course.id,
+                               targetOrderId: null,
+                               name: String(getFuzzyKey(course, ['ชื่อคอส', 'ชื่อคอร์ส', 'col_8']) || 'คอร์สดูแลผิว'),
+                               desc: `เลขที่ใบคอร์ส: ${getFuzzyKey(course, ['เลขที่ใบคอส', 'รหัสคอส', 'col_2', 'col_1']) || '-'}`,
+                               price: parseNumber(getFuzzyKey(course, ['ยอดค้างชำระ', 'pending', 'col_pending'])),
+                               branch: String(getFuzzyKey(course, ['สาขาที่ซื้อ', 'branch']) || 'เฉวง').replace(/^สาขา/, '').trim() || 'เฉวง',
+                             });
+                           }}
+                           className="bg-red-500 hover:bg-red-600 text-white text-[10px] font-black px-3 py-1.5 rounded-lg shadow-xs shrink-0 active:scale-95 transition-all cursor-pointer"
+                         >
+                           ชำระยอดค้าง
+                         </button>
                       </div>
                     )}
 
@@ -4960,6 +5224,23 @@ export default function CustomerApp() {
           isOpen={showMoleFortuneModal}
           onClose={() => setShowMoleFortuneModal(false)}
           onOpenBooking={() => setActiveNav('booking')}
+        />
+
+        <BalancePaymentModal
+          shopModal={debtPayModal}
+          setShopModal={setDebtPayModal}
+          parseNumber={parseNumber}
+          totalInternalCredit={parseNumber(customerData?.totalCreditValue || customerData?.totalInternalCredit || 0)}
+          paymentMethod={debtPayMethod}
+          setPaymentMethod={setDebtPayMethod}
+          availableBranches={getAvailableBranches()}
+          paymentBranch={debtPayBranch}
+          setPaymentBranch={setDebtPayBranch}
+          showToast={showToast}
+          slipImage={debtSlipImage}
+          handleSlipChange={handleDebtSlipChange}
+          handleBalancePaymentSubmit={handleBalancePaymentSubmit}
+          isSubmittingOrder={isSubmittingDebtPay}
         />
 
         {/* --- DETAIL MODALS --- */}

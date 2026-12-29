@@ -100,6 +100,7 @@ import IrisFacialSpaGameModal from './components/modals/IrisFacialSpaGameModal';
 import IrisBubbleShooterModal from './components/modals/IrisBubbleShooterModal';
 import IrisAcneExtractionGameModal from './components/modals/IrisAcneExtractionGameModal';
 import IrisMoleFortuneModal from './components/modals/IrisMoleFortuneModal';
+import { speakCustomerBookingConfirmation } from './utils/bookingVoiceAlert';
 import { useNotifications } from './utils/useNotifications';
 import { DEFAULT_BOOKING_CONFIG, calculateBookingDuration } from './utils/bookingConfig';
 import { sendBookingLineNotification, sendOrderLineNotification } from './utils/lineUtils';
@@ -2912,6 +2913,7 @@ export default function CustomerApp() {
         setGeneratedTicket(savedTicket);
         setBookingStep(2);
         showToast(duplicateBooking ? 'จองคิวเพิ่มสำเร็จ ได้รับการยืนยันทันที!' : 'จองคิวสำเร็จ ได้รับการยืนยันทันที!');
+        speakCustomerBookingConfirmation(savedTicket, 'new').catch(() => {});
 
         // 🔔 ส่งข้อความเตือน E-Ticket เข้า LINE ผู้จองทันที
         if (userLineUid) {
@@ -2961,6 +2963,7 @@ export default function CustomerApp() {
           setGeneratedTicket(updatedTicket);
           setBookingStep(2);
           showToast('เลื่อนคิวสำเร็จแล้ว!');
+          speakCustomerBookingConfirmation(updatedTicket, 'reschedule').catch(() => {});
 
           // 🔔 ส่งแจ้งเตือนการเลื่อนวันเวลานัดเข้า LINE
           const userLineUid = lineProfile?.userId || customerData?.lineUid || generatedTicket?.lineUid;

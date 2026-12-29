@@ -1055,6 +1055,24 @@ export default function ProductDetailModal({
                    <h2 className="text-xl font-black text-gray-900 mb-2 leading-tight">{productDisplayName}</h2>
                    {/* 🌟 ช่วงราคาสมาชิกของเซต — คำนวณจากราคาสมาชิกแต่ละชิ้นในเซต */}
                    {(() => {
+                     const hasSelectedVar = Boolean(selectedVariation);
+                     const varOrigPrice = hasSelectedVar
+                       ? parseFloat(selectedVariation.regular_price || selectedVariation.originalPrice || selectedVariation.price || 0)
+                       : 0;
+                     const varMemberPrice = hasSelectedVar ? Number(selectedVariation.memberPrice || 0) : 0;
+                     if (hasSelectedVar) {
+                       if (varMemberPrice > 0 && varMemberPrice < varOrigPrice) {
+                         return (
+                           <div className="inline-flex items-center gap-1.5 mb-1.5 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-lg">
+                             <span className="text-[9px] font-black text-emerald-600 uppercase tracking-wide">ราคาสมาชิก</span>
+                             <span className="text-[13px] font-black text-emerald-700">
+                               ฿{varMemberPrice.toLocaleString()}
+                             </span>
+                           </div>
+                         );
+                       }
+                       return null;
+                     }
                      const members = subItems.map(s => Number(s.memberPrice) || 0).filter(v => v > 0);
                      const showMemberRange = ['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType) && members.length > 0;
                      const showMemberSingle = !['grouped', 'bundle', 'woosb'].includes(selectedProduct.wooType) && Number(selectedProduct.memberPrice) > 0;
@@ -1071,11 +1089,26 @@ export default function ProductDetailModal({
                      );
                    })()}
                    {(() => {
-                       const autoDiscount = getBestCouponForItem(selectedProduct, MOCK_COUPONS);
-                       if (selectedProduct.priceRange) {
+                       const effectiveHeroProduct = (() => {
+                           if (!selectedVariation) return selectedProduct;
+                           const vOrig = parseFloat(selectedVariation.regular_price || selectedVariation.originalPrice || selectedVariation.price || 0);
+                           const vPrice = parseFloat(selectedVariation.price || 0);
+                           const vMember = Number(selectedVariation.memberPrice || 0);
+                           const isMember = Boolean(selectedProduct.isUsingMemberPrice) && vMember > 0 && vMember < vOrig;
+                           const finalP = isMember ? vMember : vPrice;
+                           return {
+                               ...selectedProduct,
+                               price: finalP,
+                               originalPrice: vOrig > finalP ? vOrig : finalP,
+                               isUsingMemberPrice: isMember,
+                               priceRange: null,
+                           };
+                       })();
+                       const autoDiscount = getBestCouponForItem(effectiveHeroProduct, MOCK_COUPONS);
+                       if (effectiveHeroProduct.priceRange) {
                            return (
                                <div className="flex flex-col mb-4">
-                                   <span className="text-2xl font-black text-[#EE4D2D]">{selectedProduct.priceRange}</span>
+                                   <span className="text-2xl font-black text-[#EE4D2D]">{effectiveHeroProduct.priceRange}</span>
                                    {autoDiscount && (
                                        <div className="flex items-center gap-1.5 mt-1.5">
                                            <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[10px] font-black px-2 py-0.5 rounded border border-[#EE4D2D]/30 flex items-center gap-1">
@@ -1094,7 +1127,7 @@ export default function ProductDetailModal({
                                            ฿{autoDiscount.discountedPrice.toLocaleString()}
                                        </span>
                                        <span className="text-sm text-gray-400 line-through mb-1">
-                                           ฿{autoDiscount.originalPrice.toLocaleString()}
+                                           ฿{Math.max(Number(effectiveHeroProduct.originalPrice || 0), Number(autoDiscount.originalPrice || 0)).toLocaleString()}
                                        </span>
                                        <span className="bg-[#EE4D2D]/10 text-[#EE4D2D] text-[10px] font-black px-2 py-0.5 rounded border border-[#EE4D2D]/30 flex items-center gap-1 mb-1">
                                            <Ticket size={12} className="stroke-[2.5]" /> {autoDiscount.tagLabel}
@@ -1111,9 +1144,9 @@ export default function ProductDetailModal({
                        }
                        return (
                            <div className="flex items-end gap-2 mb-4">
-                               <span className="text-2xl font-black text-[#EE4D2D]">฿{Number(selectedProduct.price || 0).toLocaleString()}</span>
-                               {!selectedProduct.priceRange && selectedProduct.originalPrice > selectedProduct.price && (
-                                   <span className="text-sm text-gray-400 line-through mb-1">฿{Number(selectedProduct.originalPrice || 0).toLocaleString()}</span>
+                               <span className="text-2xl font-black text-[#EE4D2D]">฿{Number(effectiveHeroProduct.price || 0).toLocaleString()}</span>
+                               {!effectiveHeroProduct.priceRange && Number(effectiveHeroProduct.originalPrice || 0) > Number(effectiveHeroProduct.price || 0) && (
+                                   <span className="text-sm text-gray-400 line-through mb-1">฿{Number(effectiveHeroProduct.originalPrice || 0).toLocaleString()}</span>
                                )}
                            </div>
                        );
@@ -1347,10 +1380,24 @@ export default function ProductDetailModal({
                    })()}
 
                    {(() => {
-                       const itemAutoDiscount = getBestCouponForItem(selectedProduct, MOCK_COUPONS);
-                       const itemPriceNum = Number(selectedProduct.price || 0);
+                       const effectiveCtaProduct = (() => {
+                           if (!selectedVariation) return selectedProduct;
+                           const vOrig = parseFloat(selectedVariation.regular_price || selectedVariation.originalPrice || selectedVariation.price || 0);
+                           const vPrice = parseFloat(selectedVariation.price || 0);
+                           const vMember = Number(selectedVariation.memberPrice || 0);
+                           const isMember = Boolean(selectedProduct.isUsingMemberPrice) && vMember > 0 && vMember < vOrig;
+                           const finalP = isMember ? vMember : vPrice;
+                           return {
+                               ...selectedProduct,
+                               price: finalP,
+                               originalPrice: vOrig > finalP ? vOrig : finalP,
+                               isUsingMemberPrice: isMember,
+                           };
+                       })();
+                       const itemAutoDiscount = getBestCouponForItem(effectiveCtaProduct, MOCK_COUPONS);
+                       const itemPriceNum = Number(effectiveCtaProduct.price || 0);
                        const hasFreeCodPromo =
-                           selectedProduct.type === 'product' &&
+                           effectiveCtaProduct.type === 'product' &&
                            itemPriceNum > 0 &&
                            (MOCK_COUPONS || []).some(
                                c =>
@@ -1363,12 +1410,12 @@ export default function ProductDetailModal({
                                    itemPriceNum >= Number(c.minSpend || 0)
                            );
                        const isMemberDiscounted = Boolean(
-                           selectedProduct.isUsingMemberPrice &&
-                           Number(selectedProduct.originalPrice || 0) > itemPriceNum
+                           effectiveCtaProduct.isUsingMemberPrice &&
+                           Number(effectiveCtaProduct.originalPrice || 0) > itemPriceNum
                        );
                        const hasPromoCode = Boolean(itemAutoDiscount || hasFreeCodPromo);
                        const finalCtaPrice = itemAutoDiscount ? Number(itemAutoDiscount.discountedPrice || itemPriceNum) : itemPriceNum;
-                       const memberSaveAmt = isMemberDiscounted ? Math.max(0, Number(selectedProduct.originalPrice || 0) - itemPriceNum) : 0;
+                       const memberSaveAmt = isMemberDiscounted ? Math.max(0, Number(effectiveCtaProduct.originalPrice || 0) - itemPriceNum) : 0;
                        const couponSaveAmt = itemAutoDiscount ? Math.max(0, itemPriceNum - finalCtaPrice) : 0;
                        const totalCtaSave = memberSaveAmt + couponSaveAmt;
                        return (

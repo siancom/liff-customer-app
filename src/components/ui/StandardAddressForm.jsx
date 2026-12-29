@@ -507,14 +507,24 @@ export default function StandardAddressForm({
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
+          <a
+            href="https://lin.ee/zX1b6gK"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 rounded-lg bg-[#00B900] hover:bg-[#009E00] text-white text-[11px] font-black flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
+          >
+            <MapPin size={12} />
+            <span>💬 ปักหมุดผ่านแชท LINE ร้าน</span>
+          </a>
+
           <button
             type="button"
             onClick={handlePinCurrentGps}
             disabled={locatingGps}
-            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+            className="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 text-[11px] font-black flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
           >
             {locatingGps ? <Loader2 size={12} className="animate-spin" /> : <MapPin size={12} />}
-            <span>{locatingGps ? 'กำลังดึงพิกัด...' : safeVal.lat != null ? 'อัปเดตพิกัดปัจจุบัน' : 'ดึงพิกัด GPS ปัจจุบัน'}</span>
+            <span>{locatingGps ? 'กำลังดึงพิกัด...' : safeVal.lat != null ? 'อัปเดต GPS' : 'ดึง GPS ปัจจุบัน'}</span>
           </button>
 
           {(safeVal.mapsUrl || (safeVal.lat != null && safeVal.lng != null)) && (

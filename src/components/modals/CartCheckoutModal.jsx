@@ -122,7 +122,9 @@ export default function CartCheckoutModal({
         return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
     };
 
-    const handleShareLocationToLine = () => {
+    const IRIS_LINE_OA_URL = 'https://lin.ee/zX1b6gK';
+
+    const handleOpenLinePinRequest = () => {
         const custName = String(deliveryInfo.name || customerData?.name || 'ลูกค้า').trim();
         const custPhone = String(deliveryInfo.phone || customerData?.phone || '').trim();
         const addrStr = formatStandardAddress(deliveryInfo, { includeRecipient: false });
@@ -136,11 +138,15 @@ export default function CartCheckoutModal({
             mapsLink ? `ลิงก์แผนที่: ${mapsLink}` : '',
             linemanRiderNote ? `จุดสังเกต: ${linemanRiderNote}` : '',
         ].filter(Boolean);
-        const msg = lines.join('\n');
         try {
-            navigator.clipboard?.writeText?.(msg);
+            navigator.clipboard?.writeText?.(lines.join('\n'));
         } catch {}
-        window.open(`https://line.me/R/share?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+        // เด้งตรงเข้าแชท LINE OA ร้าน เพื่อให้ลูกค้ากดปุ่ม + → ตำแหน่งที่ตั้ง (แชร์หมุด LINE จริง)
+        window.open(IRIS_LINE_OA_URL, '_blank', 'noopener,noreferrer');
+    };
+
+    const handleShareLocationToLine = () => {
+        handleOpenLinePinRequest();
     };
 
     const handlePinLinemanGps = () => {
@@ -920,23 +926,23 @@ export default function CartCheckoutModal({
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <button
                                                     type="button"
-                                                    onClick={handlePinLinemanGps}
-                                                    disabled={linemanLocating}
-                                                    className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+                                                    onClick={handleOpenLinePinRequest}
+                                                    className="px-3 py-2 rounded-xl bg-[#00B900] hover:bg-[#009E00] text-white text-[11px] font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer"
                                                 >
                                                     <MapPin size={13} />
-                                                    {linemanLocating
-                                                        ? 'กำลังดึงพิกัด GPS...'
-                                                        : linemanGps
-                                                            ? '📍 ปักหมุด GPS แล้ว (อัปเดตใหม่)'
-                                                            : '📍 ปักหมุดพิกัด GPS ปัจจุบัน'}
+                                                    💬 ปักหมุดผ่านแชท LINE ร้าน
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={handleShareLocationToLine}
-                                                    className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#008C00] border border-[#00B900]/40 text-[11px] font-black flex items-center gap-1 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                                                    onClick={handlePinLinemanGps}
+                                                    disabled={linemanLocating}
+                                                    className="px-3 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-black flex items-center gap-1 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
                                                 >
-                                                    💬 ส่งลิงก์ไปที่ LINE
+                                                    {linemanLocating
+                                                        ? 'กำลังดึง GPS...'
+                                                        : linemanGps
+                                                            ? '🎯 อัปเดต GPS'
+                                                            : '🎯 ดึงพิกัด GPS'}
                                                 </button>
                                                 {linemanGps && (
                                                     <a
@@ -949,6 +955,9 @@ export default function CartCheckoutModal({
                                                     </a>
                                                 )}
                                             </div>
+                                            <p className="text-[9.5px] text-indigo-700/80 leading-snug">
+                                                💡 แนะนำแตะ <b>“ปักหมุดผ่านแชท LINE ร้าน”</b> แล้วกด <b>+ → ตำแหน่งที่ตั้ง</b> เพื่อส่งหมุดแม่นยำ 100% ให้ไรเดอร์/พนักงานส่งค่ะ
+                                            </p>
 
                                             {linemanGpsError && (
                                                 <p className="text-[10px] font-bold text-rose-600">{linemanGpsError}</p>
@@ -980,23 +989,23 @@ export default function CartCheckoutModal({
                                             <div className="flex items-center gap-2 flex-wrap">
                                                 <button
                                                     type="button"
-                                                    onClick={handlePinLinemanGps}
-                                                    disabled={linemanLocating}
-                                                    className="px-3 py-2 rounded-xl bg-[#00B900] hover:bg-[#009E00] text-white text-[11px] font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+                                                    onClick={handleOpenLinePinRequest}
+                                                    className="px-3 py-2 rounded-xl bg-[#00B900] hover:bg-[#009E00] text-white text-[11px] font-black flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer"
                                                 >
                                                     <MapPin size={13} />
-                                                    {linemanLocating
-                                                        ? 'กำลังดึงพิกัด GPS...'
-                                                        : linemanGps
-                                                            ? '📍 ปักหมุด GPS แล้ว (อัปเดตใหม่)'
-                                                            : '📍 ปักหมุดพิกัด GPS ปัจจุบัน'}
+                                                    💬 ปักหมุดผ่านแชท LINE ร้าน
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={handleShareLocationToLine}
-                                                    className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#008C00] border border-[#00B900]/50 text-[11px] font-black flex items-center gap-1 shadow-2xs active:scale-95 transition-all cursor-pointer"
+                                                    onClick={handlePinLinemanGps}
+                                                    disabled={linemanLocating}
+                                                    className="px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-[#008C00] border border-[#00B900]/50 text-[11px] font-black flex items-center gap-1 shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-60"
                                                 >
-                                                    💬 ส่งลิงก์ไปที่ LINE
+                                                    {linemanLocating
+                                                        ? 'กำลังดึง GPS...'
+                                                        : linemanGps
+                                                            ? '🎯 อัปเดต GPS'
+                                                            : '🎯 ดึงพิกัด GPS'}
                                                 </button>
                                                 {linemanGps && (
                                                     <a
@@ -1009,6 +1018,9 @@ export default function CartCheckoutModal({
                                                     </a>
                                                 )}
                                             </div>
+                                            <p className="text-[9.5px] text-emerald-800/85 leading-snug">
+                                                💡 แนะนำแตะ <b>“ปักหมุดผ่านแชท LINE ร้าน”</b> แล้วกด <b>+ → ตำแหน่งที่ตั้ง</b> ในแชท LINE เพื่อให้ไรเดอร์ LINE MAN หาพิกัดเจอทันที 100% ค่ะ
+                                            </p>
 
                                             {linemanGpsError && (
                                                 <p className="text-[10px] font-bold text-rose-600">{linemanGpsError}</p>

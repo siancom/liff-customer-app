@@ -461,6 +461,51 @@ export default function CustomerApp() {
   // 🌟 NEW STATE FOR SHOP & CART 🌟
   const [dbProducts, setDbProducts] = useState(() => readIrisCache('iris_cache_products_v1', []));
   const [dbOrders, setDbOrders] = useState([]);
+  const [dismissedLinemanReqKey, setDismissedLinemanReqKey] = useState(() => {
+    try {
+      return localStorage.getItem('iris_dismissed_lineman_req') || '';
+    } catch {
+      return '';
+    }
+  });
+  const activeLinemanAddrRequest = useMemo(() => {
+    if (!customerData || customerData.isGuest || !Array.isArray(dbOrders) || dbOrders.length === 0) return null;
+    const myPhone = String(customerData.cleanPhone || customerData.phone || '').replace(/\D/g, '');
+    const myId = String(customerData.id || '');
+    const nowMs = Date.now();
+    const candidates = dbOrders
+      .filter((o) => {
+        const url = o?.linemanInfo?.addressRequestUrl;
+        const reqAt = o?.linemanInfo?.addressRequestedAt;
+        if (!url || !reqAt) return false;
+        const ageMs = nowMs - new Date(reqAt).getTime();
+        if (Number.isNaN(ageMs) || ageMs > 90 * 60 * 1000) return false;
+        if (['completed', 'cancelled', 'delivered'].includes(String(o.status || '').toLowerCase())) return false;
+        const oPhone = String(o.customerPhone || o.deliveryInfo?.phone || '').replace(/\D/g, '');
+        const matchId = myId && String(o.customerId || '') === myId;
+        const matchPhone = myPhone && oPhone && oPhone === myPhone;
+        return matchId || matchPhone;
+      })
+      .sort((a, b) => new Date(b.linemanInfo.addressRequestedAt).getTime() - new Date(a.linemanInfo.addressRequestedAt).getTime());
+
+    const top = candidates[0];
+    if (!top) return null;
+    const reqKey = `${top.id}:${top.linemanInfo.addressRequestedAt}`;
+    if (reqKey === dismissedLinemanReqKey) return null;
+    return {
+      orderId: top.id,
+      orderNo: top.orderNo || top.id,
+      url: top.linemanInfo.addressRequestUrl,
+      reqKey,
+    };
+  }, [dbOrders, customerData, dismissedLinemanReqKey]);
+
+  const dismissLinemanAddrRequest = (reqKey) => {
+    setDismissedLinemanReqKey(reqKey);
+    try {
+      localStorage.setItem('iris_dismissed_lineman_req', reqKey);
+    } catch {}
+  };
   const [isHistoryDetailModalOpen, setIsHistoryDetailModalOpen] = useState(false);
   const [selectedHistory, setSelectedHistory] = useState(null);
   const [promptpayQRData, setPromptpayQRData] = useState(null);
@@ -7343,6 +7388,44 @@ export default function CustomerApp() {
                 </form>
               )}
               <div id="web-recaptcha-container" />
+            </div>
+          </div>
+        )}
+
+        {/* 🛵 Live Popup: แอดมินส่งลิงก์ปักหมุดที่อยู่ LINE MAN มาให้ลูกค้า */}
+        {activeLinemanAddrRequest && (
+          <div className="fixed inset-0 z-[210] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+            <div className="bg-white rounded-[28px] w-full max-w-sm overflow-hidden shadow-2xl border border-emerald-200 animate-in zoom-in-95">
+              <div className="bg-gradient-to-r from-[#00B900] to-emerald-600 p-4 text-white">
+                <div className="text-[11px] font-black text-emerald-100">🛵 ส่งด่วน LINE MAN • IRIS สมุย</div>
+                <h3 className="text-base font-black leading-snug mt-0.5">
+                  แอดมินส่งลิงก์ปักหมุดที่อยู่มาให้แล้วค่ะ!
+                </h3>
+                <div className="text-[11px] text-emerald-50 mt-0.5">
+                  ออเดอร์ #{activeLinemanAddrRequest.orderNo}
+                </div>
+              </div>
+              <div className="p-4 space-y-3">
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  รบกวนแตะปุ่มสีเขียวด้านล่างเพื่อปักหมุดจุดรับสินค้าในหน้า <b>LINE MAN</b> ได้เลยนะคะ เพื่อให้ไรเดอร์มาส่งได้ตรงพิกัด 100% ค่ะ 📍
+                </p>
+                <a
+                  href={activeLinemanAddrRequest.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => dismissLinemanAddrRequest(activeLinemanAddrRequest.reqKey)}
+                  className="w-full py-3.5 rounded-2xl bg-[#00B900] hover:bg-[#009E00] text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-95 transition-all"
+                >
+                  📍 แตะปักหมุดรับสินค้าบน LINE MAN
+                </a>
+                <button
+                  type="button"
+                  onClick={() => dismissLinemanAddrRequest(activeLinemanAddrRequest.reqKey)}
+                  className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs cursor-pointer"
+                >
+                  ปิดหน้าต่างนี้
+                </button>
+              </div>
             </div>
           </div>
         )}

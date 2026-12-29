@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Gift, Sparkles, Star, Heart, ArrowRight, ChevronRight, Loader2, Ticket, CheckCircle2, QrCode, Camera, Clock, X, Radio, Tv, Gamepad2, ShieldAlert } from 'lucide-react';
+import { Gift, Sparkles, Star, Heart, ArrowRight, ChevronRight, Loader2, Ticket, CheckCircle2, QrCode, Camera, Clock, X, Radio, Tv, Gamepad2, ShieldAlert, Film } from 'lucide-react';
 import { parseThaiDate, getFuzzyKey } from '../utils/helpers';
 import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
+import IrisMovieShowtimesModal from '../components/modals/IrisMovieShowtimesModal';
 import LuxuryPrivilegeIcon from '../components/ui/LuxuryPrivilegeIcon';
 import { fetchOpenMeteo, mapWmoWeather, buildWeatherAlerts } from '../components/modals/SamuiWeatherModal';
 
@@ -14,6 +15,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
   const [showGamesHub, setShowGamesHub] = useState(false);
   const [showMediaHub, setShowMediaHub] = useState(false);
+  const [showMovieModal, setShowMovieModal] = useState(false);
   const [liveWeatherSummary, setLiveWeatherSummary] = useState(null);
 
   // Fetch live Samui weather + UV alert summary for the Weather Banner (15-min sessionStorage cache)
@@ -708,17 +710,17 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                   ● LIVE 24 ชม.
                 </span>
                 <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-300/20 text-amber-200 border border-amber-300/40 backdrop-blur-sm">
-                  วิทยุ 80+ ช่อง • ทีวี HD
+                  วิทยุ 80+ • ทีวี HD • รอบหนัง
                 </span>
               </div>
               <div className="text-[15px] font-black text-amber-100 leading-tight drop-shadow-sm">
-                วิทยุทั่วไทย &amp; ดูทีวีสด (IRIS Media)
+                วิทยุ • ทีวีสด • เช็ครอบหนัง (IRIS Media)
               </div>
               <p className="text-[11px] text-indigo-100/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
-                ฟังวิทยุท้องถิ่นเลือกได้ทุกภาค • เพลงสปา • ดูทีวีดิจิทัลสด &amp; ค้นหาคลิป YouTube
+                ฟังวิทยุท้องถิ่นทุกภาค • ดูทีวีดิจิทัลสด • เช็ครอบหนังเมเจอร์สมุย &amp; ทั่วไทยวันนี้
               </p>
               <span className="mt-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-amber-300 via-yellow-200 to-rose-200 text-[#140e30] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
-                เลือกฟังวิทยุ / ดูทีวี <ChevronRight size={13} />
+                วิทยุ / ทีวี / รอบหนัง <ChevronRight size={13} />
               </span>
             </div>
           </div>
@@ -1180,7 +1182,7 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                 <div className="text-[10px] font-black text-amber-300 flex items-center gap-1">
                   ● IRIS MEDIA HUB • LIVE 24 ชม.
                 </div>
-                <h3 className="text-base font-black text-white">เลือกฟังวิทยุ หรือ ดูทีวีสด</h3>
+                <h3 className="text-base font-black text-white">เลือกฟังวิทยุ ดูทีวี หรือ เช็ครอบหนัง</h3>
               </div>
             </div>
 
@@ -1234,11 +1236,40 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                   <ChevronRight size={17} className="text-rose-600 shrink-0" />
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMediaHub(false);
+                  setShowMovieModal(true);
+                }}
+                className="w-full text-left bg-white hover:bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                  <Film size={22} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                    <span>เช็ครอบหนังวันนี้ (Major สมุย)</span>
+                    <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black">รอบสด 🎬</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    เช็ครอบฉาย เมเจอร์ เซ็นทรัล สมุย • โลตัส สมุย • สุราษฎร์ฯ • ภูเก็ต • กทม. พร้อมกดจองตั๋วทันที
+                  </p>
+                </div>
+                <ChevronRight size={17} className="text-amber-600 shrink-0" />
+              </button>
             </div>
           </div>
         </div>,
         document.body
       )}
+
+      {/* 🎬 Live Movie Showtimes Modal */}
+      <IrisMovieShowtimesModal
+        isOpen={showMovieModal}
+        onClose={() => setShowMovieModal(false)}
+      />
 
       {/* Points & Rewards Comprehensive Article Modal */}
       <PointsArticleModal 

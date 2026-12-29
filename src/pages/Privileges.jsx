@@ -1,15 +1,61 @@
-import React, { useState } from 'react';
-import { Gift, Sparkles, Star, Heart, ArrowRight, ChevronRight, Loader2, Ticket, CheckCircle2, QrCode, Camera, Clock } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Gift, Sparkles, Star, Heart, ArrowRight, ChevronRight, Loader2, Ticket, CheckCircle2, QrCode, Camera, Clock, X, Radio, Tv, Gamepad2, ShieldAlert } from 'lucide-react';
 import { parseThaiDate, getFuzzyKey } from '../utils/helpers';
 import { QRCodeSVG } from 'qrcode.react';
 import Gamification from './Gamification';
 import PointsArticleModal from '../components/modals/PointsArticleModal';
 import LuxuryPrivilegeIcon from '../components/ui/LuxuryPrivilegeIcon';
+import { fetchOpenMeteo, mapWmoWeather, buildWeatherAlerts } from '../components/modals/SamuiWeatherModal';
 
 export default function Privileges({ customerData, parseNumber, handleRedeemReward, MOCK_COUPONS, marketingPromotions, handleCollectCoupon, dbLuckyPrizes, dbRedeemTiers, showToast, handleRequestVIPUpgrade, onOpenTarot, onOpenRunCampaign, onOpenMoleFortune, onOpenRadio, onOpenWeather, onOpenTvVideo, onOpenDailyGlow, onOpenSamuiHub, onOpenLuckyColor, onOpenMysteryDeal, onOpenGlowDiary, onOpenAiChat, onOpenSpaGame, onOpenBubbleGame, onOpenAcneGame, pointsEnabled = true, gamificationEnabled = true, couponsEnabled = true }) {
   const tier = customerData?.memberStatus || 'Member';
   const [activeSubTab, setActiveSubTab] = useState('rewards');
   const [isPointsArticleOpen, setIsPointsArticleOpen] = useState(false);
+  const [showGamesHub, setShowGamesHub] = useState(false);
+  const [showMediaHub, setShowMediaHub] = useState(false);
+  const [liveWeatherSummary, setLiveWeatherSummary] = useState(null);
+
+  // Fetch live Samui weather + UV alert summary for the Weather Banner (15-min sessionStorage cache)
+  useEffect(() => {
+    if (!onOpenWeather) return;
+    let cancelled = false;
+    const CACHE_KEY = 'iris_samui_weather_banner_v1';
+    try {
+      const raw = sessionStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Date.now() - (parsed.ts || 0) < 15 * 60 * 1000 && parsed.data) {
+          setLiveWeatherSummary(parsed.data);
+          return;
+        }
+      }
+    } catch {}
+    fetchOpenMeteo(9.5357, 100.0417)
+      .then((data) => {
+        if (cancelled || !data?.current) return;
+        const wmo = mapWmoWeather(data.current.weather_code ?? 1);
+        const alerts = buildWeatherAlerts(data);
+        const summary = {
+          temp: Math.round(data.current.temperature_2m),
+          emoji: wmo.emoji,
+          label: wmo.label,
+          uv: Number(data.current.uv_index ?? 0),
+          alerts,
+        };
+        setLiveWeatherSummary(summary);
+        try {
+          sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), data: summary }));
+        } catch {}
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [onOpenWeather]);
+
+  const hasAnyGame = Boolean(onOpenSpaGame || onOpenBubbleGame || onOpenAcneGame);
+  const enabledGameCount = [onOpenSpaGame, onOpenBubbleGame, onOpenAcneGame].filter(Boolean).length;
+  const hasAnyMedia = Boolean(onOpenRadio || onOpenTvVideo);
 
   // Calculate birthday month
   const birthdayVal = customerData ? (getFuzzyKey(customerData, ["วันเกิด", "birthday"]) || '') : '';
@@ -406,75 +452,40 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
         </div>
       )}
 
-      {/* ลอกสิวเสี้ยน 3 มิติสมจริง */}
-      {onOpenSpaGame && (
+      {/* 🎮 ศูนย์รวมมินิเกมคลายเครียด IRIS Games (ยุบรวมทุกเกมไว้ในแบนเนอร์เดียว) */}
+      {hasAnyGame && (
         <div
-          onClick={onOpenSpaGame}
-          className="bg-white/95 border border-rose-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(91,40,64,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          onClick={() => setShowGamesHub(true)}
+          className="relative overflow-hidden rounded-[26px] border border-pink-300/45 shadow-[0_12px_30px_rgba(88,28,70,0.28)] cursor-pointer active:scale-[0.985] transition-all mt-3 mb-2.5 min-h-[126px] flex items-center bg-[#23102b]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="spa" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                <span>ลอกสิวเสี้ยน 3 มิติสมจริง</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70 font-black">3D ASMR</span>
+          <img
+            src="/banner-games-hub.jpg"
+            alt="ศูนย์รวมมินิเกมคลายเครียด IRIS Games"
+            className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#1d0c24]/95 via-[#30133a]/80 to-[#30133a]/15" />
+          <div className="relative z-10 w-full p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 max-w-[74%]">
+              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-pink-400/25 text-pink-100 border border-pink-300/40 backdrop-blur-sm">
+                  🎮 รวม {enabledGameCount} เกมฮิต 3D
+                </span>
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-300/20 text-amber-200 border border-amber-300/40 backdrop-blur-sm">
+                  เล่นฟรี ASMR
+                </span>
               </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                แผ่นลอกชาร์โคล 3D • สิวเสี้ยน 135 ตอ + ขนอ่อน 68 เส้น • หมุนส่อง 360°!
+              <div className="text-[15px] font-black text-pink-50 leading-tight drop-shadow-sm">
+                โซนเกมคลายเครียด IRIS Games
+              </div>
+              <p className="text-[11px] text-pink-100/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
+                ลอกสิวเสี้ยน 3 มิติ • กดสิวคลินิก 3D • ยิงลูกโป่งสี Bubble Pop 60 FPS
               </p>
+              <span className="mt-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-pink-300 via-rose-200 to-amber-200 text-[#260c2e] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
+                เลือกเกมเล่นเลย <ChevronRight size={13} />
+              </span>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-[#2D1824] to-[#5B2840] text-amber-100 border border-rose-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
-            เล่นเลย <ChevronRight size={13} />
-          </span>
-        </div>
-      )}
-
-      {/* เกมยิงลูกโป่งสี (Bubble Pop) */}
-      {onOpenBubbleGame && (
-        <div
-          onClick={onOpenBubbleGame}
-          className="bg-white/95 border border-purple-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(59,45,99,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="bubble" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                <span>เกมยิงลูกโป่งสี (Bubble Pop)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/70 font-black">60 FPS</span>
-              </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                เล็งชิ่งกำแพงยิงลูกโป่งสีเดียวกัน 3 ลูกระเบิดคอมโบทำลายสถิติ!
-              </p>
-            </div>
-          </div>
-          <span className="bg-gradient-to-r from-[#1B1E3D] to-[#3B2D63] text-amber-100 border border-purple-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
-            เล่นเลย <ChevronRight size={13} />
-          </span>
-        </div>
-      )}
-
-      {/* เกมกดสิวสมจริง 3D (4 ประเภทสิว) */}
-      {onOpenAcneGame && (
-        <div
-          onClick={onOpenAcneGame}
-          className="bg-white/95 border border-rose-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(109,33,60,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="acne" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                <span>เกมกดสิวสมจริง 3D (4 ประเภทสิว)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70 font-black">3D คลินิก</span>
-              </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                สิวหัวดำ • หัวปิด • หัวหนอง • อักเสบไม่มีหัว เลือกเครื่องมือให้ถูกหลัก!
-              </p>
-            </div>
-          </div>
-          <span className="bg-gradient-to-r from-[#32131F] to-[#6D213C] text-amber-100 border border-rose-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
-            เล่นเลย <ChevronRight size={13} />
-          </span>
         </div>
       )}
 
@@ -676,75 +687,113 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
         </div>
       )}
 
-      {/* วิทยุสด & เพลงสปา IRIS Radio */}
-      {onOpenRadio && (
+      {/* 📻📺 ศูนย์ความบันเทิง IRIS Radio & ทีวีสด (ยุบรวมวิทยุ + ทีวีไว้ในแบนเนอร์เดียว) */}
+      {hasAnyMedia && (
         <div
-          onClick={onOpenRadio}
-          className="bg-white/95 border border-purple-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(58,44,104,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          onClick={() => setShowMediaHub(true)}
+          className="relative overflow-hidden rounded-[26px] border border-purple-300/45 shadow-[0_12px_30px_rgba(30,22,68,0.34)] cursor-pointer active:scale-[0.985] transition-all mt-3 mb-2.5 min-h-[126px] flex items-center bg-[#120e2b]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="radio" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                <span>วิทยุสด &amp; เพลงสปา IRIS Radio</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 font-black">LIVE</span>
+          <img
+            src="/banner-media-hub.jpg"
+            alt="วิทยุทั่วไทยและทีวีสด IRIS Radio & TV"
+            className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0d0a24]/95 via-[#1c1347]/80 to-[#1c1347]/15" />
+          <div className="relative z-10 w-full p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 max-w-[74%]">
+              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-rose-500/80 text-white border border-rose-300/50 backdrop-blur-sm">
+                  ● LIVE 24 ชม.
+                </span>
+                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-300/20 text-amber-200 border border-amber-300/40 backdrop-blur-sm">
+                  วิทยุ 80+ ช่อง • ทีวี HD
+                </span>
               </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                ลูกทุ่ง • เพื่อชีวิตใต้ • ธรรมะ/พุทธวจน • พอดแคสต์ • วิทยุไทย • สปา
+              <div className="text-[15px] font-black text-amber-100 leading-tight drop-shadow-sm">
+                วิทยุทั่วไทย &amp; ดูทีวีสด (IRIS Media)
+              </div>
+              <p className="text-[11px] text-indigo-100/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
+                ฟังวิทยุท้องถิ่นเลือกได้ทุกภาค • เพลงสปา • ดูทีวีดิจิทัลสด &amp; ค้นหาคลิป YouTube
               </p>
+              <span className="mt-2.5 inline-flex items-center gap-1 bg-gradient-to-r from-amber-300 via-yellow-200 to-rose-200 text-[#140e30] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
+                เลือกฟังวิทยุ / ดูทีวี <ChevronRight size={13} />
+              </span>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-[#1A1734] to-[#3A2C68] text-amber-200 border border-purple-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
-            ฟังเลย <ChevronRight size={13} />
-          </span>
         </div>
       )}
 
-      {/* พยากรณ์อากาศ & ดัชนี UV */}
+      {/* ☀️⛈️ พยากรณ์อากาศ & แจ้งเตือน UV สด (Luxury Artwork Banner + Live UV & Weather Alerts) */}
       {onOpenWeather && (
         <div
           onClick={onOpenWeather}
-          className="bg-white/95 border border-sky-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(26,70,110,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
+          className="relative overflow-hidden rounded-[26px] border border-sky-300/50 shadow-[0_12px_30px_rgba(12,55,95,0.32)] cursor-pointer active:scale-[0.985] transition-all mt-2.5 mb-2.5 min-h-[136px] flex items-center bg-[#092842]"
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="weather" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                <span>พยากรณ์อากาศ &amp; ดัชนี UV</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/70 font-black">สมุย/GPS</span>
+          <img
+            src="/banner-weather-uv.jpg"
+            alt="พยากรณ์อากาศและแจ้งเตือน UV เกาะสมุย"
+            className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+            loading="lazy"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#071f36]/95 via-[#0c3354]/82 to-[#0c3354]/20" />
+          <div className="relative z-10 w-full p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-sky-400/25 text-sky-100 border border-sky-300/40 backdrop-blur-sm">
+                  📍 สมุย / GPS
+                </span>
+                {liveWeatherSummary ? (
+                  <span
+                    className={`text-[9.5px] font-black px-2 py-0.5 rounded-full border backdrop-blur-sm ${
+                      liveWeatherSummary.alerts?.[0]?.badgeDark || 'bg-amber-400/90 text-amber-950 border-amber-200'
+                    }`}
+                  >
+                    ☀️ UV {liveWeatherSummary.uv.toFixed(1)} • {liveWeatherSummary.emoji} {liveWeatherSummary.temp}°C
+                  </span>
+                ) : (
+                  <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-400/90 text-amber-950 border border-amber-200/60">
+                    ☀️ แจ้งเตือน UV &amp; อากาศสด
+                  </span>
+                )}
               </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                เช็กฝนก่อนออกไปวิ่ง • คำแนะนำทากันแดดตามค่า UV ล่วงหน้า 5 วัน
-              </p>
             </div>
-          </div>
-          <span className="bg-gradient-to-r from-[#0D2238] to-[#1A466E] text-amber-200 border border-sky-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
-            เช็กเลย <ChevronRight size={13} />
-          </span>
-        </div>
-      )}
 
-      {/* ทีวีสด & ค้นหาคลิป (IRIS TV) */}
-      {onOpenTvVideo && (
-        <div
-          onClick={onOpenTvVideo}
-          className="bg-white/95 border border-rose-200/70 rounded-[24px] p-4 text-slate-800 shadow-[0_6px_22px_rgba(84,32,65,0.06)] flex items-center justify-between gap-3 cursor-pointer active:scale-[0.98] transition-all mt-2.5 mb-2"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <LuxuryPrivilegeIcon name="tv" />
-            <div className="min-w-0">
-              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                <span>ทีวีสด &amp; ค้นหาคลิป (IRIS TV)</span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 font-black">HD</span>
+            <div className="max-w-[78%]">
+              <div className="text-[15px] font-black text-white leading-tight drop-shadow-sm">
+                พยากรณ์อากาศ &amp; แจ้งเตือน UV
               </div>
-              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                ทีวีดิจิทัลไทย 9 ช่องสด • ค้นหาคลิป YouTube ดูในแอปได้ทันที
-              </p>
+              {liveWeatherSummary?.alerts?.length > 0 ? (
+                <div className="mt-1.5 space-y-1">
+                  {liveWeatherSummary.alerts.slice(0, 2).map((al) => (
+                    <div
+                      key={al.id}
+                      className={`text-[10.5px] font-bold px-2.5 py-1 rounded-xl border backdrop-blur-md inline-flex items-center gap-1.5 max-w-full ${
+                        al.severity === 'danger'
+                          ? 'bg-rose-500/85 text-white border-rose-300/60'
+                          : al.severity === 'warn'
+                          ? 'bg-orange-500/85 text-white border-orange-300/60'
+                          : 'bg-white/15 text-sky-50 border-white/25'
+                      }`}
+                    >
+                      <span>{al.icon}</span>
+                      <span className="truncate">{al.title}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-sky-100/90 mt-1 leading-snug line-clamp-2 drop-shadow-xs">
+                  แจ้งเตือนค่า UV ทากันแดด • เตือนฝนตก ลมแรง และพยากรณ์ล่วงหน้า 5 วัน
+                </p>
+              )}
+            </div>
+
+            <div>
+              <span className="inline-flex items-center gap-1 bg-gradient-to-r from-amber-300 via-yellow-200 to-sky-200 text-[#072038] text-[11px] font-black px-3.5 py-1.5 rounded-xl shadow-md">
+                ดูแจ้งเตือนอากาศ &amp; UV <ChevronRight size={13} />
+              </span>
             </div>
           </div>
-          <span className="bg-gradient-to-r from-[#271222] to-[#542041] text-amber-200 border border-rose-300/30 text-[11px] font-bold px-3 py-2 rounded-xl shrink-0 shadow-xs inline-flex items-center gap-0.5">
-            ดูเลย <ChevronRight size={13} />
-          </span>
         </div>
       )}
 
@@ -1000,6 +1049,191 @@ export default function Privileges({ customerData, parseNumber, handleRedeemRewa
                </div>
             </div>
          </div>
+      )}
+
+      {/* 🎮 Games Hub Modal (ศูนย์รวมเกมคลายเครียด IRIS) */}
+      {showGamesHub && (
+        <div
+          className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
+          onClick={() => setShowGamesHub(false)}
+        >
+          <div
+            className="w-full sm:max-w-md bg-gradient-to-b from-[#fff8fb] via-[#fbf5ff] to-white rounded-t-[32px] sm:rounded-[32px] border border-pink-200/80 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative h-28 overflow-hidden bg-[#23102b]">
+              <img src="/banner-games-hub.jpg" alt="IRIS Games" className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1f0c28]/95 via-[#1f0c28]/55 to-transparent" />
+              <button
+                type="button"
+                onClick={() => setShowGamesHub(false)}
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+              <div className="absolute bottom-3 left-4 right-4">
+                <div className="text-[10px] font-black text-pink-200 flex items-center gap-1">
+                  <Gamepad2 size={12} /> IRIS ARCADE • เล่นฟรีคลายเครียด
+                </div>
+                <h3 className="text-base font-black text-white">เลือกเกมที่อยากเล่นเลย!</h3>
+              </div>
+            </div>
+
+            <div className="p-4 space-y-2.5 pb-6">
+              {onOpenSpaGame && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowGamesHub(false);
+                    onOpenSpaGame();
+                  }}
+                  className="w-full text-left bg-white hover:bg-rose-50/70 border border-rose-200/80 rounded-2xl p-3.5 flex items-center gap-3 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <LuxuryPrivilegeIcon name="spa" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                      <span>ลอกสิวเสี้ยน 3 มิติสมจริง</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-black">3D ASMR</span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">
+                      แผ่นลอกชาร์โคล 3D • สิวเสี้ยน 135 ตอ + ขนอ่อน 68 เส้น หมุนส่อง 360°
+                    </p>
+                  </div>
+                  <ChevronRight size={16} className="text-rose-500 shrink-0" />
+                </button>
+              )}
+
+              {onOpenAcneGame && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowGamesHub(false);
+                    onOpenAcneGame();
+                  }}
+                  className="w-full text-left bg-white hover:bg-rose-50/70 border border-rose-200/80 rounded-2xl p-3.5 flex items-center gap-3 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <LuxuryPrivilegeIcon name="acne" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                      <span>เกมกดสิวสมจริง 3D (4 ประเภทสิว)</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-pink-100 text-pink-700 font-black">3D คลินิก</span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">
+                      สิวหัวดำ • หัวปิด • หัวหนอง • อักเสบไม่มีหัว เลือกเครื่องมือให้ถูกหลัก!
+                    </p>
+                  </div>
+                  <ChevronRight size={16} className="text-pink-600 shrink-0" />
+                </button>
+              )}
+
+              {onOpenBubbleGame && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowGamesHub(false);
+                    onOpenBubbleGame();
+                  }}
+                  className="w-full text-left bg-white hover:bg-purple-50/70 border border-purple-200/80 rounded-2xl p-3.5 flex items-center gap-3 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <LuxuryPrivilegeIcon name="bubble" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                      <span>เกมยิงลูกโป่งสี (Bubble Pop)</span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-black">60 FPS</span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-500 mt-0.5">
+                      เล็งชิ่งกำแพงยิงลูกโป่งสีเดียวกัน 3 ลูกระเบิดคอมโบทำลายสถิติ!
+                    </p>
+                  </div>
+                  <ChevronRight size={16} className="text-purple-600 shrink-0" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 📻📺 Radio & Live TV Hub Modal (ศูนย์ความบันเทิง IRIS Media) */}
+      {showMediaHub && (
+        <div
+          className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-md flex flex-col justify-end sm:items-center sm:justify-center p-0 sm:p-4 animate-in fade-in"
+          onClick={() => setShowMediaHub(false)}
+        >
+          <div
+            className="w-full sm:max-w-md bg-gradient-to-b from-[#f8f6ff] via-[#f5f3ff] to-white rounded-t-[32px] sm:rounded-[32px] border border-purple-200/80 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative h-28 overflow-hidden bg-[#120e2b]">
+              <img src="/banner-media-hub.jpg" alt="IRIS Radio & TV" className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#100b26]/95 via-[#100b26]/55 to-transparent" />
+              <button
+                type="button"
+                onClick={() => setShowMediaHub(false)}
+                className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+              <div className="absolute bottom-3 left-4 right-4">
+                <div className="text-[10px] font-black text-amber-300 flex items-center gap-1">
+                  ● IRIS MEDIA HUB • LIVE 24 ชม.
+                </div>
+                <h3 className="text-base font-black text-white">เลือกฟังวิทยุ หรือ ดูทีวีสด</h3>
+              </div>
+            </div>
+
+            <div className="p-4 space-y-2.5 pb-6">
+              {onOpenRadio && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMediaHub(false);
+                    onOpenRadio();
+                  }}
+                  className="w-full text-left bg-white hover:bg-purple-50/70 border border-purple-200/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 via-purple-500 to-pink-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                    <Radio size={22} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                      <span>วิทยุทั่วไทย IRIS Radio</span>
+                      <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 font-black">80+ สถานี</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      เลือกได้ทุกภาค (ใต้/เหนือ/อีสาน/กลาง/ตะวันออก/กทม.) • สวท.สมุย • ลูกทุ่ง • ธรรมะ • สปา
+                    </p>
+                  </div>
+                  <ChevronRight size={17} className="text-purple-600 shrink-0" />
+                </button>
+              )}
+
+              {onOpenTvVideo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMediaHub(false);
+                    onOpenTvVideo();
+                  }}
+                  className="w-full text-left bg-white hover:bg-rose-50/70 border border-rose-200/80 rounded-2xl p-4 flex items-center gap-3.5 shadow-xs active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-pink-500 to-amber-500 text-white flex items-center justify-center shrink-0 shadow-md">
+                    <Tv size={22} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                      <span>ทีวีสด &amp; ค้นหาคลิป (IRIS TV)</span>
+                      <span className="text-[9.5px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black">HD LIVE</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      ทีวีดิจิทัลไทยสดทุกช่องดัง + ค้นหาดูคลิป YouTube ในแอปได้ทันที
+                    </p>
+                  </div>
+                  <ChevronRight size={17} className="text-rose-600 shrink-0" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Points & Rewards Comprehensive Article Modal */}

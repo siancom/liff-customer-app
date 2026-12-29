@@ -12,6 +12,10 @@ import {
   Loader2,
   Umbrella,
   Navigation,
+  AlertTriangle,
+  Bell,
+  BellRing,
+  ShieldAlert,
 } from 'lucide-react';
 
 const SAMUI_COORDS = { lat: 9.5357, lon: 100.0417, label: 'เกาะสมุย (เฉวง)' };
@@ -32,32 +36,140 @@ export function mapWmoWeather(code) {
 
 function getUvAdvice(uv) {
   const u = Number(uv || 0);
+  if (u >= 11) {
+    return {
+      level: 'อันตรายสูงสุด!',
+      shortLevel: 'UV อันตรายสูงสุด',
+      severity: 'critical',
+      color: 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-300',
+      badgeDark: 'bg-fuchsia-500/90 text-white border-fuchsia-300/60',
+      skinTip: 'รังสี UV ระดับอันตรายสูงสุด! หลีกเลี่ยงแดดจัด 10:00–15:00 น. ทากันแดด SPF50+ PA++++ 2 ข้อนิ้ว และทาซ้ำทุก 2 ชม. ค่ะ 🧴',
+    };
+  }
   if (u >= 8) {
     return {
       level: 'สูงมาก (อันตรายต่อผิว)',
+      shortLevel: 'UV สูงมาก!',
+      severity: 'high',
       color: 'bg-rose-100 text-rose-700 border-rose-200',
+      badgeDark: 'bg-rose-500/90 text-white border-rose-300/60',
       skinTip: 'รังสี UV แรงมาก! แนะนำทากันแดด SPF50+ PA++++ ให้ทั่วหน้าและลำคอ และทาซ้ำทุก 2 ชม. หากออกแดดค่ะ 🧴',
     };
   }
   if (u >= 6) {
     return {
-      level: 'สูง',
+      level: 'สูง (ต้องทากันแดด)',
+      shortLevel: 'UV สูง',
+      severity: 'warn',
       color: 'bg-orange-100 text-orange-700 border-orange-200',
-      skinTip: 'แดดค่อนข้างแรง ควรทากันแดดก่อนออกบ้าน 15 นาที และบำรุงเติมความชุ่มชื้นหลังออกแดดนะคะ ✨',
+      badgeDark: 'bg-orange-500/90 text-white border-orange-300/60',
+      skinTip: 'แดดค่อนข้างแรง ควรทากันแดดก่อนออกบ้าน 15 นาที พกแว่นกันแดด และบำรุงเติมความชุ่มชื้นหลังออกแดดนะคะ ✨',
     };
   }
   if (u >= 3) {
     return {
       level: 'ปานกลาง',
+      shortLevel: 'UV ปานกลาง',
+      severity: 'info',
       color: 'bg-amber-100 text-amber-800 border-amber-200',
+      badgeDark: 'bg-amber-400/90 text-amber-950 border-amber-200/60',
       skinTip: 'UV ปานกลาง ทากันแดดบางๆ ป้องกันฝ้า กระ และริ้วรอยก่อนวัยได้เลยค่ะ 🌿',
     };
   }
   return {
     level: 'ต่ำ (สบายผิว)',
+    shortLevel: 'UV ต่ำ',
+    severity: 'safe',
     color: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+    badgeDark: 'bg-emerald-500/90 text-white border-emerald-300/60',
     skinTip: 'ช่วงนี้แสงแดดอ่อนโยน เหมาะกับการออกไปเดินเล่นหรือวิ่งเอาหน้าสุดๆ ค่ะ 🏃‍♀️',
   };
+}
+
+/** Build structured live alerts (UV, Rain/Storm, Wind, Heat) shared between Banner and Modal */
+export function buildWeatherAlerts(weather) {
+  if (!weather?.current) return [];
+  const cur = weather.current;
+  const curWmo = mapWmoWeather(cur.weather_code ?? 1);
+  const uvVal = Number(cur.uv_index ?? 0);
+  const uvPeakToday = Number(weather.daily?.uv_index_max?.[0] ?? uvVal);
+  const windKmh = Math.round(Number(cur.wind_speed_10m ?? 0));
+  const feelsLike = Math.round(Number(cur.apparent_temperature ?? cur.temperature_2m ?? 30));
+
+  let maxRain3h = 0;
+  if (weather.hourly?.time) {
+    const nowMs = Date.now();
+    let count = 0;
+    for (let i = 0; i < weather.hourly.time.length && count < 3; i++) {
+      if (new Date(weather.hourly.time[i]).getTime() >= nowMs - 30 * 60 * 1000) {
+        maxRain3h = Math.max(maxRain3h, Number(weather.hourly.precipitation_probability?.[i] || 0));
+        count++;
+      }
+    }
+  }
+
+  const alerts = [];
+  const uvMeta = getUvAdvice(uvVal);
+
+  // 1) Always include UV alert (top priority for skincare clinic!)
+  alerts.push({
+    id: 'uv',
+    kind: 'uv',
+    severity: uvVal >= 8 ? 'danger' : uvVal >= 6 ? 'warn' : uvVal >= 3 ? 'caution' : 'safe',
+    icon: '☀️',
+    title:
+      uvVal >= 8
+        ? `เตือน UV สูงมาก (${uvVal.toFixed(1)}) • ทากันแดด SPF50+`
+        : uvVal >= 6
+        ? `เตือน UV สูง (${uvVal.toFixed(1)}) • ทากันแดดก่อนออกแดด`
+        : uvVal >= 3
+        ? `UV ปานกลาง (${uvVal.toFixed(1)}) • วันนี้สูงสุด ${uvPeakToday.toFixed(1)}`
+        : `UV ตอนนี้ต่ำ (${uvVal.toFixed(1)}) • สูงสุดวันนี้ ${uvPeakToday.toFixed(1)}`,
+    detail: uvMeta.skinTip,
+    uvVal,
+    uvPeakToday,
+    badgeDark: uvMeta.badgeDark,
+  });
+
+  // 2) Rain / Thunderstorm alert
+  if (curWmo.rain || maxRain3h >= 60) {
+    alerts.push({
+      id: 'rain',
+      kind: 'rain',
+      severity: curWmo.label.includes('พายุ') || maxRain3h >= 80 ? 'danger' : 'warn',
+      icon: curWmo.label.includes('พายุ') ? '⛈️' : '🌧️',
+      title: curWmo.rain
+        ? `แจ้งเตือน${curWmo.label}ขณะนี้`
+        : `เตือนโอกาสฝนตก ${maxRain3h}% ใน 3 ชม. ข้างหน้า`,
+      detail: 'แนะนำพกร่ม หลีกเลี่ยงกิจกรรมกลางแจ้ง และระวังถนนลื่นบนเกาะสมุยนะคะ',
+    });
+  }
+
+  // 3) Strong coastal wind alert
+  if (windKmh >= 25) {
+    alerts.push({
+      id: 'wind',
+      kind: 'wind',
+      severity: windKmh >= 38 ? 'danger' : 'warn',
+      icon: '💨',
+      title: `เตือนลมแรง ${windKmh} กม./ชม.`,
+      detail: 'คลื่นลมฝั่งอ่าวไทยอาจแรงขึ้น แนะนำเช็กรอบเรือเฟอร์รี่ก่อนเดินทางค่ะ',
+    });
+  }
+
+  // 4) High Heat / Dehydration alert
+  if (feelsLike >= 36) {
+    alerts.push({
+      id: 'heat',
+      kind: 'heat',
+      severity: feelsLike >= 40 ? 'danger' : 'warn',
+      icon: '🔥',
+      title: `เตือนอากาศร้อนจัด (รู้สึกเหมือน ${feelsLike}°C)`,
+      detail: 'ดื่มน้ำบ่อยๆ และเติมความชุ่มชื้นให้ผิวด้วยสเปรย์น้ำแร่/เจลว่านหางจระเข้นะคะ',
+    });
+  }
+
+  return alerts;
 }
 
 export async function fetchOpenMeteo(lat, lon) {
@@ -78,6 +190,39 @@ export default function SamuiWeatherModal({ isOpen, onClose, onNavigateShop, onO
   const [loading, setLoading] = useState(true);
   const [locating, setLocating] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [uvAlertEnabled, setUvAlertEnabled] = useState(() => {
+    try {
+      return localStorage.getItem('iris_weather_uv_alerts') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [alertStatusMsg, setAlertStatusMsg] = useState('');
+
+  const handleToggleUvAlerts = async () => {
+    const next = !uvAlertEnabled;
+    setUvAlertEnabled(next);
+    try {
+      localStorage.setItem('iris_weather_uv_alerts', next ? '1' : '0');
+    } catch {}
+    if (next) {
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        try {
+          const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+          if (perm === 'granted') {
+            new Notification('☀️ เปิดแจ้งเตือน UV & อากาศ IRIS แล้ว', {
+              body: `แจ้งเตือนทันทีเมื่อค่า UV สูง ฝนตก หรือลมแรง (ตอนนี้อยู่ที่ ${coords.label})`,
+            });
+            setAlertStatusMsg('เปิดแจ้งเตือน UV & สภาพอากาศบนเครื่องนี้แล้วค่ะ 🔔');
+            return;
+          }
+        } catch {}
+      }
+      setAlertStatusMsg('เปิดแถบแจ้งเตือน UV & อากาศอัตโนมัติในแอปเรียบร้อยแล้วค่ะ 🔔');
+    } else {
+      setAlertStatusMsg('ปิดการแจ้งเตือนสภาพอากาศชั่วคราวแล้ว');
+    }
+  };
 
   const loadWeather = async (target = coords) => {
     setLoading(true);
@@ -140,6 +285,7 @@ export default function SamuiWeatherModal({ isOpen, onClose, onNavigateShop, onO
           hourLabel: t.slice(11, 16),
           temp: Math.round(weather.hourly.temperature_2m[i]),
           rainProb: Number(weather.hourly.precipitation_probability[i] || 0),
+          uv: Number(weather.hourly.uv_index?.[i] || 0),
           wmo: mapWmoWeather(weather.hourly.weather_code[i]),
         });
       }
@@ -166,6 +312,7 @@ export default function SamuiWeatherModal({ isOpen, onClose, onNavigateShop, onO
 
   const maxRainNext3h = Math.max(...nextHours.slice(0, 3).map((h) => h.rainProb), 0);
   const goodToRun = !curWmo.rain && maxRainNext3h < 50 && Number(cur?.temperature_2m || 30) <= 34;
+  const activeAlerts = buildWeatherAlerts(weather);
 
   return (
     <div
@@ -286,6 +433,55 @@ export default function SamuiWeatherModal({ isOpen, onClose, onNavigateShop, onO
                 </div>
               </div>
 
+              {/* 🔔 Live Weather & UV Alerts Panel */}
+              <div className="rounded-3xl bg-white border border-amber-200/80 p-4 space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                    <ShieldAlert size={15} className="text-rose-500" /> ศูนย์แจ้งเตือนสภาพอากาศ &amp; UV
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleToggleUvAlerts}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-black flex items-center gap-1 border cursor-pointer transition-all ${
+                      uvAlertEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-100 text-slate-500 border-slate-200'
+                    }`}
+                  >
+                    {uvAlertEnabled ? <BellRing size={11} /> : <Bell size={11} />}
+                    {uvAlertEnabled ? 'แจ้งเตือนเปิดอยู่' : 'เปิดแจ้งเตือน'}
+                  </button>
+                </div>
+
+                {alertStatusMsg && (
+                  <div className="text-[10.5px] font-bold text-teal-700 bg-teal-50 border border-teal-200 rounded-xl px-2.5 py-1.5">
+                    {alertStatusMsg}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {activeAlerts.map((al) => {
+                    const tone =
+                      al.severity === 'danger'
+                        ? 'bg-rose-50 border-rose-200 text-rose-900'
+                        : al.severity === 'warn'
+                        ? 'bg-orange-50 border-orange-200 text-orange-900'
+                        : al.severity === 'caution'
+                        ? 'bg-amber-50 border-amber-200 text-amber-900'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-900';
+                    return (
+                      <div key={al.id} className={`rounded-2xl border p-3 ${tone}`}>
+                        <div className="text-xs font-black flex items-center gap-1.5">
+                          <span>{al.icon}</span>
+                          <span>{al.title}</span>
+                        </div>
+                        <p className="text-[11px] opacity-85 mt-0.5 leading-relaxed">{al.detail}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* IRIS UV Skin Advisor & Running Readiness */}
               <div className="grid grid-cols-1 gap-2.5">
                 <div className="rounded-3xl bg-white border border-purple-100 p-4 space-y-2 shadow-2xs">
@@ -358,6 +554,9 @@ export default function SamuiWeatherModal({ isOpen, onClose, onNavigateShop, onO
                         <div className="text-lg my-0.5">{h.wmo.emoji}</div>
                         <div className="text-xs font-black text-slate-800">{h.temp}°</div>
                         <div className="text-[9px] font-bold text-sky-600 mt-0.5">💧{h.rainProb}%</div>
+                        <div className={`text-[8.5px] font-black mt-0.5 ${h.uv >= 8 ? 'text-rose-600' : h.uv >= 6 ? 'text-orange-600' : 'text-amber-600'}`}>
+                          ☀️{h.uv.toFixed(0)}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -378,8 +577,11 @@ export default function SamuiWeatherModal({ isOpen, onClose, onNavigateShop, onO
                           <span className="text-base">{d.wmo.emoji}</span>
                           <span className="text-[11px] truncate">{d.wmo.label}</span>
                         </span>
-                        <span className="text-[10.5px] font-bold text-sky-600 w-12 text-right">
-                          💧 {d.rainProb}%
+                        <span className="text-[10px] font-black text-amber-600 w-12 text-right">
+                          ☀️{d.uvMax.toFixed(0)}
+                        </span>
+                        <span className="text-[10.5px] font-bold text-sky-600 w-11 text-right">
+                          💧{d.rainProb}%
                         </span>
                         <span className="w-16 text-right font-black text-slate-800">
                           {d.min}° / {d.max}°
@@ -396,3 +598,4 @@ export default function SamuiWeatherModal({ isOpen, onClose, onNavigateShop, onO
     </div>
   );
 }
+

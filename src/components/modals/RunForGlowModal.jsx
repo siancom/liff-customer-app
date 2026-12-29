@@ -23,7 +23,52 @@ import {
   ShieldAlert,
   Moon,
   Sun,
+  Newspaper,
+  ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
+
+const RUNNING_NEWS_API_URL = 'https://asia-southeast1-iris-clinic-app.cloudfunctions.net/irisRunningNews';
+
+const SAMUI_SIGNATURE_RACES = [
+  {
+    id: 'samui_half',
+    name: 'Bangkok Airways Samui Half Marathon',
+    tag: 'งานใหญ่ประจำปีเกาะสมุย',
+    distance: '21K • 10K • 5K',
+    location: 'พรุเฉวง เกาะสมุย',
+    desc: 'งานวิ่งมาราธอนไฮไลท์ของเกาะสมุย เส้นทางเลียบทะเลเฉวง-พรุเฉวง',
+    url: 'https://www.runlah.com/search?q=สมุย',
+    badgeColor: 'bg-sky-500/20 text-sky-200 border-sky-400/35',
+  },
+  {
+    id: 'samui_neon',
+    name: 'Samui Neon Run / Beach Fun Run',
+    tag: 'วิ่งกลางคืน & Fun Run',
+    distance: '5K • 10K',
+    location: 'หาดเฉวง / ฟิชเชอร์แมน บ่อผุด',
+    desc: 'งานวิ่งสีสันริมหาดและงานวิ่งการกุศลบนเกาะสมุย จัดตลอดปี',
+    url: 'https://www.facebook.com/search/top?q=%E0%B8%87%E0%B8%B2%E0%B8%99%E0%B8%A7%E0%B8%B4%E0%B9%88%E0%B8%87%E0%B9%80%E0%B8%81%E0%B8%B2%E0%B8%B0%E0%B8%AA%E0%B8%A1%E0%B8%B8%E0%B8%A2',
+    badgeColor: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/35',
+  },
+  {
+    id: 'samui_trail',
+    name: 'Samui Trail / Surat Thani Trail & Marathon',
+    tag: 'สายเทรล & วิ่งข้ามเกาะ',
+    distance: '10K • 25K • 50K',
+    location: 'เกาะสมุย / เกาะพะงัน / สุราษฎร์ธานี',
+    desc: 'เส้นทางธรรมชาติภูเขา-น้ำตกสมุย และงานวิ่งใหญ่จังหวัดสุราษฎร์ธานี',
+    url: 'https://race.thai.run/search?q=%E0%B8%AA%E0%B8%A1%E0%B8%B8%E0%B8%A2',
+    badgeColor: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35',
+  },
+];
+
+const SAMUI_POPULAR_ROUTES = [
+  { name: 'สวนสาธารณะพรุเฉวง (รอบสระ)', dist: '3.3 กม./รอบ', tip: 'ยอดฮิตอันดับ 1 ของคนสมุย ทางเรียบ ไฟสว่าง วิ่งได้ทั้งเช้า-เย็น', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Chaweng+Lake+Koh+Samui' },
+  { name: 'หาดเฉวง (Chaweng Beach Run)', dist: '4–6 กม.', tip: 'วิ่งรับลมทะเลยามเช้า 05:30–07:00 ทรายแน่น อากาศสดชื่น', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Chaweng+Beach+Koh+Samui' },
+  { name: 'บ่อผุด – ฟิชเชอร์แมนวิลเลจ', dist: '3–5 กม.', tip: 'บรรยากาศชิลริมอ่าวบ่อผุด เหมาะวิ่งจ็อกกิ้งเบาๆ ยามเย็น', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Fisherman+Village+Bophut+Koh+Samui' },
+  { name: 'ถนนเลียบหาดละไม – ลิปะน้อย', dist: '5–10 กม.', tip: 'เส้นทางฝึกซ้อมระยะไกล (Long Run) วิวสวยชมพระอาทิตย์ตก', mapUrl: 'https://www.google.com/maps/search/?api=1&query=Lamai+Beach+Koh+Samui' },
+];
 import {
   addDoc,
   collection,
@@ -88,7 +133,34 @@ export default function RunForGlowModal({
   onOpenRegister,
   onGoToBooking,
 }) {
-  const [activeTab, setActiveTab] = useState('gps'); // 'gps' | 'upload' | 'board'
+  const [activeTab, setActiveTab] = useState('gps'); // 'gps' | 'upload' | 'news' | 'board'
+  const [newsScope, setNewsScope] = useState('samui'); // 'samui' | 'thailand'
+  const [newsItems, setNewsItems] = useState([]);
+  const [newsLoading, setNewsLoading] = useState(false);
+
+  const fetchRunningNews = async (scope = newsScope, force = false) => {
+    setNewsLoading(true);
+    try {
+      const url = `${RUNNING_NEWS_API_URL}?scope=${encodeURIComponent(scope)}${force ? '&refresh=1' : ''}`;
+      const res = await fetch(url);
+      const json = await res.json().catch(() => ({}));
+      if (json.ok && Array.isArray(json.items)) {
+        setNewsItems(json.items);
+      } else {
+        setNewsItems([]);
+      }
+    } catch {
+      setNewsItems([]);
+    } finally {
+      setNewsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && activeTab === 'news') {
+      fetchRunningNews(newsScope, false);
+    }
+  }, [isOpen, activeTab, newsScope]);
   const [config, setConfig] = useState(DEFAULT_RUN_CONFIG);
   const [submissions, setSubmissions] = useState([]);
   const [redemptions, setRedemptions] = useState([]);
@@ -902,18 +974,19 @@ export default function RunForGlowModal({
             </div>
           </div>
 
-          {/* 3-Tab Switcher */}
-          <div className="grid grid-cols-3 gap-1.5 bg-white/5 p-1 rounded-2xl border border-white/10">
+          {/* 4-Tab Switcher */}
+          <div className="grid grid-cols-4 gap-1 bg-white/5 p-1 rounded-2xl border border-white/10">
             {[
-              { id: 'gps', label: '🏃‍♀️ วิ่ง GPS สด' },
-              { id: 'upload', label: '📸 ส่งรูปผลวิ่ง' },
-              { id: 'board', label: '🏆 อันดับ/ประวัติ' },
+              { id: 'gps', label: '🏃‍♀️ GPS สด' },
+              { id: 'upload', label: '📸 ส่งรูป' },
+              { id: 'news', label: '📰 ข่าววิ่ง' },
+              { id: 'board', label: '🏆 อันดับ' },
             ].map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`py-2 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                className={`py-2 px-1.5 rounded-xl text-[10.5px] font-black transition-all cursor-pointer truncate ${
                   activeTab === t.id
                     ? 'bg-gradient-to-r from-emerald-400 to-teal-400 text-[#07142b] shadow-md'
                     : 'text-slate-300 hover:text-white'
@@ -1102,7 +1175,192 @@ export default function RunForGlowModal({
             </form>
           )}
 
-          {/* TAB 3: LEADERBOARD & MY HISTORY */}
+          {/* TAB 3: RUNNING NEWS, SAMUI RACES & POPULAR ROUTES */}
+          {activeTab === 'news' && (
+            <div className="space-y-4">
+              {/* Quick Race Portals */}
+              <div className="rounded-2xl bg-gradient-to-br from-emerald-950/70 via-teal-950/60 to-slate-900 border border-emerald-400/25 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-black text-emerald-200 flex items-center gap-1.5">
+                    <Calendar size={14} /> ปฏิทิน &amp; สมัครงานวิ่งสมุย / ทั่วไทย
+                  </h4>
+                  <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30">
+                    อัปเดตสด
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <a
+                    href="https://www.runlah.com/search?q=สุราษฎร์ธานี"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 px-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-center text-[10px] font-black text-white flex flex-col items-center gap-0.5"
+                  >
+                    <span>🏃 Runlah</span>
+                    <span className="text-[9px] text-emerald-300 font-bold">งานวิ่งภาคใต้</span>
+                  </a>
+                  <a
+                    href="https://race.thai.run/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 px-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-center text-[10px] font-black text-white flex flex-col items-center gap-0.5"
+                  >
+                    <span>🏅 Thai.run</span>
+                    <span className="text-[9px] text-amber-300 font-bold">สมัคร/ค้นรูปวิ่ง</span>
+                  </a>
+                  <a
+                    href="https://www.wingnaidee.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 px-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-center text-[10px] font-black text-white flex flex-col items-center gap-0.5"
+                  >
+                    <span>📅 WingNaiDee</span>
+                    <span className="text-[9px] text-cyan-300 font-bold">ปฏิทินวิ่งไทย</span>
+                  </a>
+                </div>
+
+                {/* Signature Samui Races */}
+                <div className="space-y-2 pt-1">
+                  {SAMUI_SIGNATURE_RACES.map((race) => (
+                    <a
+                      key={race.id}
+                      href={race.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block rounded-xl bg-black/25 hover:bg-black/35 border border-white/10 p-3 space-y-1 transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-[9px] font-black px-2 py-0.5 rounded-full border ${race.badgeColor}`}>
+                          {race.tag}
+                        </span>
+                        <span className="text-[10px] font-bold text-amber-300">{race.distance}</span>
+                      </div>
+                      <div className="text-xs font-black text-white flex items-center justify-between gap-2">
+                        <span>{race.name}</span>
+                        <ExternalLink size={12} className="text-emerald-300 shrink-0" />
+                      </div>
+                      <p className="text-[10.5px] text-slate-300 leading-relaxed">{race.desc}</p>
+                      <div className="text-[10px] text-emerald-300/90 font-bold">📍 {race.location}</div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+
+              {/* Live Running News Feed */}
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h4 className="text-xs font-black text-white flex items-center gap-1.5">
+                    <Newspaper size={14} className="text-amber-300" /> ข่าวสารวงการวิ่งล่าสุด
+                  </h4>
+                  <div className="flex items-center gap-1.5">
+                    {[
+                      { id: 'samui', label: '🏝️ สมุย/สุราษฎร์ฯ' },
+                      { id: 'thailand', label: '🇹🇭 วงการวิ่งไทย' },
+                    ].map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setNewsScope(s.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[10px] font-black border cursor-pointer transition-all ${
+                          newsScope === s.id
+                            ? 'bg-amber-300 text-[#07142b] border-amber-200'
+                            : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={newsLoading}
+                      onClick={() => fetchRunningNews(newsScope, true)}
+                      className="p-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 cursor-pointer disabled:opacity-50"
+                      title="รีเฟรชข่าววิ่ง"
+                    >
+                      <RefreshCw size={12} className={newsLoading ? 'animate-spin' : ''} />
+                    </button>
+                  </div>
+                </div>
+
+                {newsLoading ? (
+                  <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-300 text-xs">
+                    <Loader2 size={20} className="animate-spin text-emerald-400" />
+                    <span>กำลังดึงข่าวงานวิ่งล่าสุด...</span>
+                  </div>
+                ) : newsItems.length > 0 ? (
+                  <div className="space-y-2">
+                    {newsItems.map((n, idx) => (
+                      <a
+                        key={`${n.link}-${idx}`}
+                        href={n.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block rounded-xl bg-black/25 hover:bg-black/40 border border-white/10 p-3 transition-colors space-y-1"
+                      >
+                        <div className="text-xs font-bold text-slate-100 leading-snug flex items-start justify-between gap-2">
+                          <span>{n.title}</span>
+                          <ExternalLink size={12} className="text-amber-300 shrink-0 mt-0.5" />
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-slate-400">
+                          <span className="font-bold text-emerald-300/90">{n.source}</span>
+                          <span>
+                            {n.pubDate
+                              ? new Date(n.pubDate).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
+                              : 'ล่าสุด'}
+                          </span>
+                        </div>
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-6 text-center text-xs text-slate-400">
+                    ไม่พบข่าวใหม่ในขณะนี้ ลองกดปุ่มค้นหางานวิ่งด้านบนได้เลยค่ะ
+                  </div>
+                )}
+              </div>
+
+              {/* Popular Koh Samui Running Routes */}
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-2.5">
+                <h4 className="text-xs font-black text-teal-200 flex items-center gap-1.5">
+                  <MapPin size={14} className="text-teal-300" /> เส้นทางวิ่งยอดฮิตของคนสมุย
+                </h4>
+                <div className="space-y-2">
+                  {SAMUI_POPULAR_ROUTES.map((rt) => (
+                    <div
+                      key={rt.name}
+                      className="rounded-xl bg-black/25 border border-white/10 p-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-black text-white">{rt.name}</span>
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-400/20 text-emerald-200">
+                            {rt.dist}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 mt-0.5 leading-snug">{rt.tip}</p>
+                      </div>
+                      <a
+                        href={rt.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 text-[#07142b] text-[10px] font-black shrink-0"
+                      >
+                        แผนที่
+                      </a>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('gps')}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 text-[#07142b] text-xs font-black flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  🏃‍♀️ พร้อมแล้ว! ไปจับ GPS วิ่งสะสม กม. กันเลย
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: LEADERBOARD & MY HISTORY */}
           {activeTab === 'board' && (
             <div className="space-y-4">
               {/* Top Runners Leaderboard */}

@@ -122,7 +122,7 @@ export default function CartCheckoutModal({
         return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
     };
 
-    const IRIS_LINE_OA_URL = 'https://lin.ee/zX1b6gK';
+    const IRIS_LINE_OA_URL = `https://line.me/R/oaMessage/@mfm3842n/?${encodeURIComponent('ขอปักหมุดพิกัดจัดส่งสินค้าค่ะ 📍')}`;
 
     const handleOpenLinePinRequest = () => {
         const custName = String(deliveryInfo.name || customerData?.name || 'ลูกค้า').trim();

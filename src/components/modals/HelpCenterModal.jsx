@@ -684,7 +684,7 @@ export default function HelpCenterModal({ isOpen, onClose, initialTopic = null }
             <div className="mt-6 text-center">
                <p className="text-xs text-gray-400 mb-3 font-bold">ไม่พบคำตอบที่ต้องการ?</p>
                <a 
-                 href="https://line.me/R/ti/p/@your_line_id" 
+                 href="https://line.me/R/ti/p/@mfm3842n" 
                  target="_blank" 
                  rel="noopener noreferrer"
                  className="inline-flex items-center justify-center gap-2 bg-[#00B900] text-white px-6 py-3 rounded-full font-bold shadow-md hover:bg-[#009900] transition-colors active:scale-95"

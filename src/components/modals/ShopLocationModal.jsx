@@ -29,7 +29,7 @@ export const SHOP_MAP_CONFIG = {
   phoneDisplay: '063-126-3471',
   phoneTel: '0631263471',
   hours: 'เปิดบริการ 11:00 – 21:00 น. (ปิดทุกวันอังคาร)',
-  lineOaUrl: 'https://lin.ee/zX1b6gK',
+  lineOaUrl: 'https://line.me/R/ti/p/@mfm3842n',
   googleMapsUrl: 'https://maps.app.goo.gl/zqLgeQW5pTrRngPC6',
   googleReviewUrl:
     'https://www.google.com/maps/place/%E0%B8%A8%E0%B8%B9%E0%B8%99%E0%B8%A2%E0%B9%8C%E0%B8%84%E0%B8%A7%E0%B8%B2%E0%B8%A1%E0%B8%87%E0%B8%B2%E0%B8%A1%E0%B9%84%E0%B8%AD%E0%B8%A3%E0%B8%B4%E0%B8%AA%E0%B9%80%E0%B8%81%E0%B8%B2%E0%B8%B0%E0%B8%AA%E0%B8%A1%E0%B8%B8%E0%B8%A2(%E0%B9%80%E0%B8%89%E0%B8%A7%E0%B8%87)/@9.5356983,100.041699,17z/data=!4m8!3m7!1s0x3054f1ea78c17ef7:0x7c171c82c96b0d49!8m2!3d9.5356983!4d100.041699!9m1!1b1!16s%2Fg%2F11h_d74rv9',

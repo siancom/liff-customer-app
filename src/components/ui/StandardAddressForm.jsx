@@ -508,7 +508,7 @@ export default function StandardAddressForm({
 
         <div className="flex items-center gap-1.5 flex-wrap">
           <a
-            href="https://lin.ee/zX1b6gK"
+            href={`https://line.me/R/oaMessage/@mfm3842n/?${encodeURIComponent('ขอปักหมุดพิกัดจัดส่งสินค้าค่ะ 📍')}`}
             target="_blank"
             rel="noopener noreferrer"
             className="px-3 py-1.5 rounded-lg bg-[#00B900] hover:bg-[#009E00] text-white text-[11px] font-black flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer"

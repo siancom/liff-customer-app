@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { X, AlertCircle, CreditCard, QrCode, Store, Banknote, Copy, CheckCircle, Upload, Lock, Loader2 } from 'lucide-react';
+import { X, AlertCircle, CreditCard, QrCode, Smartphone, Copy, CheckCircle, Upload, Lock, Loader2, ShieldCheck } from 'lucide-react';
+
+const MOBILE_BANKS = [
+  { id: 'mobile_banking_kbank', name: 'กสิกรไทย (K PLUS)', shortName: 'K PLUS', logo: '/banks/kbank.png' },
+  { id: 'mobile_banking_scb', name: 'ไทยพาณิชย์ (SCB EASY)', shortName: 'SCB', logo: '/banks/scb.png' },
+  { id: 'mobile_banking_ktb', name: 'กรุงไทย (Krungthai)', shortName: 'KTB', logo: '/banks/ktb.png' },
+  { id: 'mobile_banking_bay', name: 'กรุงศรี (KMA)', shortName: 'KMA', logo: '/banks/bay.png' },
+  { id: 'mobile_banking_bbl', name: 'กรุงเทพ (Bualuang)', shortName: 'BBL', logo: '/banks/bbl.png' },
+];
 
 const CLINIC_BANK_INFO = {
   bankName: 'ธนาคารกสิกรไทย (KBANK)',
@@ -11,12 +19,8 @@ export default function BalancePaymentModal({
   shopModal,
   setShopModal,
   parseNumber,
-  totalInternalCredit = 0,
   paymentMethod,
   setPaymentMethod,
-  availableBranches = ['เฉวง', 'หน้าทอน', 'ละไม'],
-  paymentBranch,
-  setPaymentBranch,
   showToast,
   slipImage,
   handleSlipChange,
@@ -26,16 +30,21 @@ export default function BalancePaymentModal({
   const maxAmount = Math.max(0, parseNumber(shopModal?.price || 0));
   const [payMode, setPayMode] = useState('full'); // 'full' | 'partial'
   const [customAmount, setCustomAmount] = useState('');
+  const [selectedMobileBank, setSelectedMobileBank] = useState('mobile_banking_kbank');
 
   useEffect(() => {
     if (shopModal) {
       setPayMode('full');
       setCustomAmount(String(Math.round(maxAmount) || ''));
+      if (paymentMethod !== 'mobile_banking' && paymentMethod !== 'transfer') {
+        setPaymentMethod?.('mobile_banking');
+      }
     }
   }, [shopModal, maxAmount]);
 
   if (!shopModal) return null;
 
+  const activeMethod = paymentMethod === 'transfer' ? 'transfer' : 'mobile_banking';
   const effectivePayAmount =
     payMode === 'full'
       ? maxAmount
@@ -123,7 +132,7 @@ export default function BalancePaymentModal({
                 </label>
                 <input
                   type="number"
-                  min={1}
+                  min={20}
                   max={maxAmount}
                   value={customAmount}
                   onChange={(e) => setCustomAmount(e.target.value)}
@@ -138,89 +147,90 @@ export default function BalancePaymentModal({
             )}
           </div>
 
-          {/* Payment Method Box */}
+          {/* Payment Method Box (เฉพาะ แอปธนาคาร หรือ โอนปกติเท่านั้น) */}
           <div className="bg-white rounded-[24px] p-4 shadow-sm border border-gray-100 space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-[13px] font-black text-gray-800 flex items-center">
-                <CreditCard size={17} className="mr-2 text-indigo-600" /> วิธีชำระเงิน
-              </h3>
-              {totalInternalCredit > 0 && (
-                <span className="text-[10px] bg-amber-50 text-amber-700 font-bold px-2 py-0.5 rounded-full border border-amber-200">
-                  เครดิตที่มี: ฿{(totalInternalCredit || 0).toLocaleString()}
-                </span>
-              )}
-            </div>
+            <h3 className="text-[13px] font-black text-gray-800 flex items-center">
+              <CreditCard size={17} className="mr-2 text-indigo-600" /> เลือกวิธีชำระเงิน
+            </h3>
 
-            {/* Branch Selector */}
-            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
-              <label className="block text-[11px] font-black text-slate-700 mb-2 flex items-center gap-1.5">
-                <Store size={14} className="text-indigo-500" /> เลือกสาขาที่ทำรายการ
-              </label>
-              <div className="flex gap-1.5 flex-wrap">
-                {availableBranches.map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    onClick={() => setPaymentBranch(b)}
-                    className={`flex-1 min-w-[80px] py-2 px-3 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
-                      paymentBranch === b
-                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                        : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'
-                    }`}
-                  >
-                    {b}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('mobile_banking')}
+                className={`p-3.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                  activeMethod === 'mobile_banking'
+                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-xs'
+                    : 'bg-white border-gray-200 text-gray-500 hover:border-emerald-300'
+                }`}
+              >
+                <Smartphone size={22} className={activeMethod === 'mobile_banking' ? 'text-emerald-600' : 'text-gray-400'} />
+                <span className="text-xs font-black">แอปธนาคาร (ทันที)</span>
+                <span className="text-[9px] font-bold text-emerald-600">K PLUS / SCB / KTB</span>
+              </button>
 
-            {/* 3 Payment Methods */}
-            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => setPaymentMethod('transfer')}
-                className={`p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  paymentMethod === 'transfer'
-                    ? 'bg-indigo-50/70 border-indigo-500 text-indigo-700 shadow-xs'
-                    : 'bg-white border-gray-100 text-gray-500 hover:border-indigo-200'
+                className={`p-3.5 rounded-2xl border-2 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                  activeMethod === 'transfer'
+                    ? 'bg-indigo-50 border-indigo-500 text-indigo-800 shadow-xs'
+                    : 'bg-white border-gray-200 text-gray-500 hover:border-indigo-300'
                 }`}
               >
-                <QrCode size={22} className={paymentMethod === 'transfer' ? 'text-indigo-600' : 'text-gray-400'} />
-                <span className="text-[11px] font-bold text-center">โอนเงิน + สลิป</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('branch')}
-                className={`p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  paymentMethod === 'branch'
-                    ? 'bg-teal-50/70 border-teal-500 text-teal-700 shadow-xs'
-                    : 'bg-white border-gray-100 text-gray-500 hover:border-teal-200'
-                }`}
-              >
-                <Store size={22} className={paymentMethod === 'branch' ? 'text-teal-600' : 'text-gray-400'} />
-                <span className="text-[11px] font-bold text-center">ชำระที่สาขา</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (totalInternalCredit >= effectivePayAmount && effectivePayAmount > 0) {
-                    setPaymentMethod('credit');
-                  } else {
-                    showToast?.(`เครดิตคงเหลือ (฿${totalInternalCredit.toLocaleString()}) ไม่เพียงพอสำหรับยอด ฿${effectivePayAmount.toLocaleString()}`, 'error');
-                  }
-                }}
-                className={`p-3 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                  paymentMethod === 'credit'
-                    ? 'bg-amber-50/70 border-amber-500 text-amber-700 shadow-xs'
-                    : 'bg-white border-gray-100 text-gray-500 hover:border-amber-200'
-                }`}
-              >
-                <Banknote size={22} className={paymentMethod === 'credit' ? 'text-amber-600' : 'text-gray-400'} />
-                <span className="text-[11px] font-bold text-center">หักเครดิต</span>
+                <QrCode size={22} className={activeMethod === 'transfer' ? 'text-indigo-600' : 'text-gray-400'} />
+                <span className="text-xs font-black">โอนปกติ + สลิป</span>
+                <span className="text-[9px] font-bold text-indigo-600">กสิกรไทย • แนบสลิป</span>
               </button>
             </div>
 
-            {paymentMethod === 'transfer' && (
+            {activeMethod === 'mobile_banking' && (
+              <div className="space-y-2 animate-in fade-in">
+                <div className="text-[11px] font-black text-gray-700 flex items-center justify-between">
+                  <span>เลือกแอปธนาคารบนมือถือ</span>
+                  <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
+                    <ShieldCheck size={12} /> ปลอดภัย Omise
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {MOBILE_BANKS.map((bank) => {
+                    const selected = selectedMobileBank === bank.id;
+                    return (
+                      <button
+                        key={bank.id}
+                        type="button"
+                        onClick={() => setSelectedMobileBank(bank.id)}
+                        className={`w-full p-2.5 rounded-xl border-2 flex items-center justify-between transition-all cursor-pointer ${
+                          selected
+                            ? 'bg-emerald-50/70 border-emerald-500 shadow-2xs'
+                            : 'bg-white border-gray-100 hover:border-gray-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={bank.logo}
+                            alt={bank.shortName}
+                            className="w-7 h-7 rounded-lg object-contain bg-white border border-gray-100 p-0.5"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                          <span className="text-xs font-black text-gray-800">{bank.name}</span>
+                        </div>
+                        <span
+                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                            selected ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-gray-300'
+                          }`}
+                        >
+                          {selected && <CheckCircle size={12} />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {activeMethod === 'transfer' && (
               <div className="space-y-3 animate-in fade-in">
                 <div className="bg-gradient-to-br from-emerald-50 via-teal-50/60 to-white p-4 rounded-2xl border border-emerald-200 text-center space-y-1.5">
                   <p className="text-[11px] font-bold text-emerald-700">{CLINIC_BANK_INFO.bankName}</p>
@@ -272,41 +282,24 @@ export default function BalancePaymentModal({
               </div>
             )}
 
-            {paymentMethod === 'branch' && (
-              <div className="animate-in fade-in p-3.5 bg-teal-50 rounded-2xl border border-teal-200 text-center">
-                <p className="text-xs text-teal-800 font-bold">
-                  แจ้งความประสงค์ชำระยอดค้าง ฿{effectivePayAmount.toLocaleString()} ที่เคาน์เตอร์สาขา <span className="font-black">"{paymentBranch}"</span>
-                </p>
-              </div>
-            )}
-
-            {paymentMethod === 'credit' && (
-              <div className="animate-in fade-in p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-center space-y-1">
-                <p className="text-xs text-amber-900 font-bold">
-                  ระบบจะหักเครดิต <strong>฿{effectivePayAmount.toLocaleString()}</strong> และตัดยอดค้างให้คุณทันที!
-                </p>
-                <p className="text-[11px] text-amber-700">
-                  เครดิตคงเหลือหลังหัก: ฿{Math.max(0, totalInternalCredit - effectivePayAmount).toLocaleString()}
-                </p>
-              </div>
-            )}
-
             <button
               type="button"
-              onClick={() => handleBalancePaymentSubmit(effectivePayAmount)}
-              disabled={isSubmittingOrder || effectivePayAmount <= 0 || (paymentMethod === 'transfer' && !slipImage)}
+              onClick={() => handleBalancePaymentSubmit(effectivePayAmount, selectedMobileBank)}
+              disabled={isSubmittingOrder || effectivePayAmount < 20 || (activeMethod === 'transfer' && !slipImage)}
               className="w-full bg-gradient-to-r from-rose-600 to-red-500 hover:brightness-105 text-white py-3.5 rounded-2xl font-black text-sm shadow-lg shadow-rose-500/30 active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer disabled:opacity-45"
             >
               {isSubmittingOrder ? (
                 <Loader2 size={18} className="animate-spin mr-2" />
+              ) : activeMethod === 'mobile_banking' ? (
+                <Smartphone size={16} className="mr-2" />
               ) : (
                 <Lock size={15} className="mr-2" />
               )}
               {isSubmittingOrder
-                ? 'กำลังบันทึกการชำระเงิน...'
-                : paymentMethod === 'credit'
-                  ? `ยืนยันหักเครดิต ฿${effectivePayAmount.toLocaleString()}`
-                  : `แจ้งชำระยอดค้าง ฿${effectivePayAmount.toLocaleString()}`}
+                ? 'กำลังดำเนินการ...'
+                : activeMethod === 'mobile_banking'
+                  ? `เปิดแอปธนาคารชำระ ฿${effectivePayAmount.toLocaleString()}`
+                  : `แจ้งโอนยอดค้าง ฿${effectivePayAmount.toLocaleString()}`}
             </button>
           </div>
         </div>

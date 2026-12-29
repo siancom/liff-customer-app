@@ -506,7 +506,7 @@ export default function CustomerApp() {
 
   // 💳 Customer Outstanding Balance / Debt Payment states
   const [debtPayModal, setDebtPayModal] = useState(null);
-  const [debtPayMethod, setDebtPayMethod] = useState('transfer');
+  const [debtPayMethod, setDebtPayMethod] = useState('mobile_banking');
   const [debtPayBranch, setDebtPayBranch] = useState('เฉวง');
   const [debtSlipImage, setDebtSlipImage] = useState('');
   const [isSubmittingDebtPay, setIsSubmittingDebtPay] = useState(false);
@@ -578,7 +578,7 @@ export default function CustomerApp() {
   const openDebtPaymentModal = (debtItem) => {
     if (!debtItem || !debtItem.price) return;
     setDebtSlipImage('');
-    setDebtPayMethod('transfer');
+    setDebtPayMethod('mobile_banking');
     setDebtPayBranch(debtItem.branch || 'เฉวง');
     setDebtPayModal(debtItem);
   };
@@ -604,21 +604,17 @@ export default function CustomerApp() {
     reader.readAsDataURL(file);
   };
 
-  const handleBalancePaymentSubmit = async (requestedAmount) => {
+  const handleBalancePaymentSubmit = async (requestedAmount, mobileBankId = 'mobile_banking_kbank') => {
     if (!debtPayModal || !customerData) return;
     const maxAmt = parseNumber(debtPayModal.price || 0);
     const payAmt = Math.min(maxAmt, Math.max(0, parseNumber(requestedAmount || maxAmt)));
-    if (payAmt <= 0) {
-      showToast('กรุณาระบุยอดที่ต้องการชำระให้ถูกต้อง', 'error');
+    if (payAmt < 20) {
+      showToast('กรุณาระบุยอดที่ต้องการชำระอย่างน้อย ฿20 ค่ะ', 'error');
       return;
     }
-    if (debtPayMethod === 'transfer' && !debtSlipImage) {
+    const activeMethod = debtPayMethod === 'transfer' ? 'transfer' : 'mobile_banking';
+    if (activeMethod === 'transfer' && !debtSlipImage) {
       showToast('กรุณาแนบรูปสลิปโอนเงินก่อนยืนยันค่ะ', 'error');
-      return;
-    }
-    const availableCredit = parseNumber(customerData?.totalCreditValue || customerData?.totalInternalCredit || 0);
-    if (debtPayMethod === 'credit' && availableCredit < payAmt) {
-      showToast('เครดิตในบัญชีไม่เพียงพอสำหรับยอดนี้ค่ะ', 'error');
       return;
     }
 
@@ -629,9 +625,74 @@ export default function CustomerApp() {
       const custPhone = String(customerData.cleanPhone || customerData.phone || '').replace(/\D/g, '');
       const custName = String(customerData.name || customerData.deliveryName || 'ลูกค้า').trim();
       const userLineUid = lineProfile?.userId || customerData?.lineUid || '';
-      const methodLabel =
-        debtPayMethod === 'credit' ? 'หักเครดิต' : debtPayMethod === 'branch' ? 'ชำระที่สาขา' : 'โอนเงิน';
 
+      // 1. ชำระยอดค้างผ่านแอปธนาคาร (Omise Mobile Banking)
+      if (activeMethod === 'mobile_banking') {
+        const res = await fetch('https://asia-southeast1-iris-clinic-app.cloudfunctions.net/omiseCharge', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: '',
+            sourceType: mobileBankId || 'mobile_banking_kbank',
+            amount: payAmt,
+            description: `Debt payment ${orderNo} (${custName})`,
+            returnUri: 'https://liff.line.me/1657901378-jqDBnplK?page=orders&paymentSuccess=1',
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || (data.status !== 'successful' && data.status !== 'pending')) {
+          throw new Error(data.message || data.error || 'ไม่สามารถเชื่อมต่อแอปธนาคารได้ชั่วคราว กรุณาลองโอนปกติแนบสลิปแทนค่ะ');
+        }
+
+        const orderPayload = {
+          orderNo,
+          itemType: 'debt_payment',
+          source: 'LIFF_DEBT_PAY',
+          debtTargetType: debtPayModal.debtTargetType,
+          targetCourseId: debtPayModal.targetCourseId || null,
+          targetOrderId: debtPayModal.targetOrderId || null,
+          courseName: `ชำระยอดค้าง: ${debtPayModal.name}`,
+          itemName: `ชำระยอดค้าง: ${debtPayModal.name}`,
+          price: payAmt,
+          totalPrice: payAmt,
+          paymentMethod: mobileBankId || 'mobile_banking_kbank',
+          omiseChargeId: data.id || '',
+          branch: debtPayBranch || 'เฉวง',
+          customerName: custName,
+          customerPhone: custPhone,
+          cleanPhone: custPhone,
+          lineUid: userLineUid,
+          slipImage: '',
+          status: data.status === 'successful' ? 'ชำระเงินแล้ว' : 'รอตรวจสอบ',
+          debtApplied: false,
+          cartItems: [
+            {
+              type: 'debt_payment',
+              name: `ชำระยอดค้าง: ${debtPayModal.name}`,
+              price: payAmt,
+              qty: 1,
+              targetCourseId: debtPayModal.targetCourseId || null,
+              targetOrderId: debtPayModal.targetOrderId || null,
+            },
+          ],
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        await addDoc(getAppCollection('orders'), orderPayload);
+
+        if (data.authorize_uri) {
+          showToast(`กำลังเปิดแอปธนาคารเพื่อชำระยอดค้าง ฿${payAmt.toLocaleString()}...`);
+          window.location.href = data.authorize_uri;
+          return;
+        }
+
+        setDebtPayModal(null);
+        showToast(`✅ ชำระยอดค้าง ฿${payAmt.toLocaleString()} เรียบร้อยแล้ว!`);
+        return;
+      }
+
+      // 2. โอนปกติ + แนบสลิป
       const orderPayload = {
         orderNo,
         itemType: 'debt_payment',
@@ -643,15 +704,15 @@ export default function CustomerApp() {
         itemName: `ชำระยอดค้าง: ${debtPayModal.name}`,
         price: payAmt,
         totalPrice: payAmt,
-        paymentMethod: methodLabel,
+        paymentMethod: 'โอนเงิน',
         branch: debtPayBranch || 'เฉวง',
         customerName: custName,
         customerPhone: custPhone,
         cleanPhone: custPhone,
         lineUid: userLineUid,
-        slipImage: debtPayMethod === 'transfer' ? debtSlipImage : '',
-        status: debtPayMethod === 'credit' ? 'ชำระเงินแล้ว' : 'รอตรวจสอบ',
-        debtApplied: debtPayMethod === 'credit',
+        slipImage: debtSlipImage,
+        status: 'รอตรวจสอบ',
+        debtApplied: false,
         cartItems: [
           {
             type: 'debt_payment',
@@ -668,42 +729,12 @@ export default function CustomerApp() {
 
       await addDoc(getAppCollection('orders'), orderPayload);
 
-      // หากเลือกหักเครดิตในแอป ให้ตัดยอดค้างบนคอร์ส/ออเดอร์ทันที
-      if (debtPayMethod === 'credit') {
-        const nextPending = Math.max(0, maxAmt - payAmt);
-        if (debtPayModal.debtTargetType === 'course' && debtPayModal.targetCourseId) {
-          await updateDoc(getAppDoc('courses', debtPayModal.targetCourseId), {
-            'ยอดค้างชำระ': String(nextPending),
-            pending: nextPending,
-            updatedAt: nowIso,
-          });
-        } else if (debtPayModal.debtTargetType === 'order' && debtPayModal.targetOrderId) {
-          await updateDoc(getAppDoc('orders', debtPayModal.targetOrderId), {
-            pendingAmount: nextPending,
-            unpaidAmount: nextPending,
-            ...(nextPending === 0 ? { status: 'ชำระเงินแล้ว' } : {}),
-            updatedAt: nowIso,
-          });
-        }
-        if (customerData.id) {
-          const nextCredit = Math.max(0, availableCredit - payAmt);
-          await updateDoc(getAppDoc('customers', customerData.id), {
-            internalCredit: nextCredit,
-            updatedAt: nowIso,
-          });
-        }
-      }
-
       setDebtPayModal(null);
       setDebtSlipImage('');
-      showToast(
-        debtPayMethod === 'credit'
-          ? `✅ หักเครดิตชำระยอดค้าง ฿${payAmt.toLocaleString()} เรียบร้อยแล้ว!`
-          : `✅ ส่งแจ้งชำระยอดค้าง ฿${payAmt.toLocaleString()} แล้ว รอแอดมินตรวจสอบสักครู่นะคะ 💚`
-      );
+      showToast(`✅ ส่งหลักฐานโอนยอดค้าง ฿${payAmt.toLocaleString()} แล้ว รอแอดมินตรวจสอบสักครู่นะคะ 💚`);
     } catch (err) {
       console.error('Balance payment submit error:', err);
-      showToast('เกิดข้อผิดพลาดในการบันทึกชำระยอดค้าง กรุณาลองใหม่ค่ะ', 'error');
+      showToast(err?.message || 'เกิดข้อผิดพลาดในการบันทึกชำระยอดค้าง กรุณาลองใหม่ค่ะ', 'error');
     } finally {
       setIsSubmittingDebtPay(false);
     }
@@ -4225,24 +4256,45 @@ export default function CustomerApp() {
 
 
 
-              {/* 🌟 แบนเนอร์วิเคราะห์ผิว AI (เปิด/ปิดได้จากแอดมิน: flag skinCheck) 🌟 */}
+              {/* 🌟 แบนเนอร์วิเคราะห์ผิว AI (Luxury Artwork Banner — เปิด/ปิดได้จากแอดมิน: flag skinCheck) 🌟 */}
               {featureFlags.skinCheck !== false && (
-                <div className="bg-gradient-to-br from-fuchsia-500 via-violet-600 to-indigo-600 rounded-[24px] p-5 shadow-lg shadow-violet-500/25 relative overflow-hidden">
-                  <div className="absolute right-0 top-0 w-36 h-36 bg-white/10 rounded-full -mr-10 -mt-10 blur-2xl"></div>
-                  <div className="absolute left-0 bottom-0 w-24 h-24 bg-fuchsia-300/20 rounded-full -ml-8 -mb-8 blur-xl"></div>
-                  <div className="relative z-10 flex items-start gap-3">
-                    <div className="w-12 h-12 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/25 shrink-0 shadow-inner">
-                      <Sparkles size={24} className="text-white" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-white font-black text-base leading-tight">วิเคราะห์ผิวด้วย AI</h3>
-                      <p className="text-[10px] text-white/80 font-bold leading-relaxed mt-1">สแกนใบหน้า รู้สภาพผิว 8 ด้าน + แนะนำแผนดูแล<br/>เก็บประวัติ เทียบ Before/After ก่อน-หลังได้</p>
-                      <div className="flex items-center gap-2 mt-3">
-                        <button onClick={() => setShowSkinCheck(true)} className="bg-white text-violet-700 text-[11px] font-black px-4 py-2.5 rounded-xl shadow-md active:scale-95 transition-transform flex items-center gap-1.5">
-                          <span>เริ่มสแกนฟรี ({Math.max(0, 20 - (parseInt(localStorage.getItem(`ai_skin_usage_${new Date().toLocaleDateString('en-CA')}`) || '0', 10)))}/20)</span><ArrowRight size={13} />
+                <div className="relative overflow-hidden rounded-[26px] border border-emerald-300/40 shadow-[0_14px_32px_rgba(4,47,46,0.34)] min-h-[146px] flex items-center bg-[#061e21]">
+                  <img
+                    src="/banner-skin-analysis.jpg"
+                    alt="วิเคราะห์ผิวด้วย AI"
+                    className="absolute inset-0 w-full h-full object-cover object-right scale-[1.02]"
+                    loading="lazy"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#04171a]/95 via-[#072a2e]/82 to-[#072a2e]/15" />
+                  <div className="relative z-10 w-full p-4 sm:p-5">
+                    <div className="max-w-[74%]">
+                      <div className="flex items-center gap-1.5 mb-1.5">
+                        <span className="text-[9px] font-black px-2.5 py-0.5 rounded-full bg-amber-300/20 text-amber-200 border border-amber-300/40 backdrop-blur-sm inline-flex items-center gap-1">
+                          <Sparkles size={10} /> AI SKIN SCAN • ฟรี
+                        </span>
+                      </div>
+                      <h3 className="text-white font-black text-base sm:text-lg leading-tight drop-shadow-sm">
+                        วิเคราะห์ผิวด้วย AI
+                      </h3>
+                      <p className="text-[11px] text-teal-50/90 font-medium leading-snug mt-1 drop-shadow-xs">
+                        สแกนใบหน้า รู้สภาพผิว 8 ด้าน + แนะนำแผนดูแล<br />
+                        เก็บประวัติ เทียบ Before/After ก่อน-หลังได้
+                      </p>
+                      <div className="flex items-center gap-2 flex-wrap mt-3">
+                        <button
+                          type="button"
+                          onClick={() => setShowSkinCheck(true)}
+                          className="bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-200 text-[#052024] text-[11px] font-black px-4 py-2 rounded-xl shadow-md active:scale-95 transition-transform flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>เริ่มสแกนฟรี ({Math.max(0, 20 - (parseInt(localStorage.getItem(`ai_skin_usage_${new Date().toLocaleDateString('en-CA')}`) || '0', 10)))}/20)</span>
+                          <ArrowRight size={13} />
                         </button>
                         {featureFlags.skinProgress !== false && (
-                          <button onClick={() => setShowSkinProgress(true)} className="bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-[10px] font-bold px-3 py-2.5 rounded-xl border border-white/20 active:scale-95 transition-all">
+                          <button
+                            type="button"
+                            onClick={() => setShowSkinProgress(true)}
+                            className="bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-[10px] font-bold px-3 py-2 rounded-xl border border-white/25 active:scale-95 transition-all cursor-pointer"
+                          >
                             ประวัติผิวของฉัน
                           </button>
                         )}

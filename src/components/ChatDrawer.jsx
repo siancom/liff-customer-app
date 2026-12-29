@@ -18,6 +18,7 @@ import {
   AudioLines,
   Phone,
   PhoneCall,
+  Video,
   Trash2,
 } from 'lucide-react';
 import { IRIS_STICKERS, STICKER_CATEGORIES, getStickerById, getRecentStickerIds, recordRecentSticker } from '../data/irisStickers';
@@ -78,6 +79,7 @@ export default function ChatDrawer({
   const [stickerCategory, setStickerCategory] = useState(() => (getRecentStickerIds().length > 0 ? 'recent' : 'all'));
   const [recentStickerIds, setRecentStickerIds] = useState(() => getRecentStickerIds());
   const [callTrigger, setCallTrigger] = useState(0);
+  const [videoCallTrigger, setVideoCallTrigger] = useState(0);
   const [showCallMenu, setShowCallMenu] = useState(false);
   const [voiceAlert, setVoiceAlert] = useState('');
   const scrollRef = useRef(null);
@@ -320,21 +322,49 @@ export default function ChatDrawer({
           <div className="flex items-center gap-1.5 relative">
             <button
               type="button"
+              onClick={() => {
+                setShowCallMenu(false);
+                setVideoCallTrigger((v) => v + 1);
+              }}
+              className="h-8 px-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 text-white text-[11px] font-black flex items-center gap-1 shadow-xs cursor-pointer"
+              aria-label="วิดีโอคอลตรวจผิว"
+              title="วิดีโอคอลตรวจผิวหน้าทางไกลกับผู้เชี่ยวชาญ (ฟรี)"
+            >
+              <Video size={14} /> <span className="hidden sm:inline">ตรวจผิวสด</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowCallMenu((v) => !v)}
-              className="h-8 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-[11px] font-black flex items-center gap-1 shadow-xs"
+              className="h-8 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white text-[11px] font-black flex items-center gap-1 shadow-xs cursor-pointer"
               aria-label="โทรหาคลินิก"
             >
               <PhoneCall size={14} /> โทร
             </button>
             {showCallMenu && (
-              <div className="absolute right-10 top-10 z-20 w-56 rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 p-1.5 space-y-1">
+              <div className="absolute right-10 top-10 z-20 w-60 rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 p-1.5 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCallMenu(false);
+                    setVideoCallTrigger((v) => v + 1);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-teal-50 flex items-center gap-2.5 cursor-pointer"
+                >
+                  <span className="w-8 h-8 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+                    <Video size={15} />
+                  </span>
+                  <div>
+                    <div className="text-xs font-black text-slate-900">วิดีโอคอลตรวจผิว (ฟรี)</div>
+                    <div className="text-[10px] text-slate-500">เปิดกล้องให้ผู้เชี่ยวชาญดูผิวหน้าสด</div>
+                  </div>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
                     setShowCallMenu(false);
                     setCallTrigger((v) => v + 1);
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 flex items-center gap-2.5"
+                  className="w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 flex items-center gap-2.5 cursor-pointer"
                 >
                   <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                     <PhoneCall size={15} />
@@ -370,7 +400,7 @@ export default function ChatDrawer({
           </div>
         </div>
 
-        {/* Real-time Voice Call Banner */}
+        {/* Real-time Voice & Video Consultation Call Overlay */}
         <ChatVoiceCallOverlay
           db={db}
           roomId={roomId}
@@ -382,6 +412,15 @@ export default function ChatDrawer({
           }
           peerName="ผู้เชี่ยวชาญ IRIS"
           startCallTrigger={callTrigger}
+          startVideoCallTrigger={videoCallTrigger}
+          onCaptureSnapshot={async (blob) => {
+            if (!blob || !roomId || !storage) return;
+            const path = `chat_images/${roomId}/skin_call_${Date.now()}.jpg`;
+            const sRef = storageRef(storage, path);
+            await uploadBytes(sRef, blob, { contentType: 'image/jpeg' });
+            const url = await getDownloadURL(sRef);
+            await sendPayload({ type: 'image', imageUrl: url, text: '📸 ภาพผิวหน้าจากวิดีโอคอล' });
+          }}
           onCallLogged={(summary) => sendPayload({ type: 'call', text: summary }).catch(() => {})}
           onError={notifyVoiceError}
         />

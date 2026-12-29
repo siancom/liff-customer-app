@@ -54,6 +54,7 @@ import VipRegistrationModal from './components/modals/VipRegistrationModal';
 import MemberCardViewModal from './components/modals/MemberCardViewModal';
 import AddressModal from './components/modals/AddressModal';
 import ReviewArticleSection from './components/ReviewArticleSection';
+import FacebookPageFeedSection from './components/FacebookPageFeedSection';
 import ReviewArticleModal from './components/modals/ReviewArticleModal';
 import { LanguageToggle } from './i18n/LanguageContext';
 
@@ -4309,6 +4310,11 @@ export default function CustomerApp() {
                   })
                 }
               />
+
+              {/* 📘 ฟีดโพสต์ล่าสุดจากเพจ Facebook ร้าน (iriskhosamui) */}
+              {featureFlags.facebookFeed !== false && (
+                <FacebookPageFeedSection getAppDoc={getAppDoc} />
+              )}
 
               {(() => {
                 const isPhoneVerified = Boolean(

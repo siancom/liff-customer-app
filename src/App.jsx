@@ -5402,6 +5402,7 @@ export default function CustomerApp() {
           <CartCheckoutModal
              isOpen={isCartModalOpen}
              onClose={() => setIsCartModalOpen(false)}
+             onOpenWalletTopUp={() => setIsWalletTopUpOpen(true)}
              cart={cart}
              updateCartQty={adjustCartQty}
              removeFromCart={removeFromCart}

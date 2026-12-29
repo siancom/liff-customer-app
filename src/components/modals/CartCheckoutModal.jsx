@@ -55,7 +55,8 @@ export default function CartCheckoutModal({
     MOCK_COUPONS = [],
     dbBranches = [],
     omiseConfig = {},
-    bnplSummary = { creditLimit: 0, usedCredit: 0, availableLimit: 0, hasOverdue: false, tierLabel: 'สมาชิกทั่วไป' }
+    bnplSummary = { creditLimit: 0, usedCredit: 0, availableLimit: 0, hasOverdue: false, tierLabel: 'สมาชิกทั่วไป' },
+    onOpenWalletTopUp
 }) {
     // 🌟 ตั้งค่าให้โอนแอปธนาคาร (omise_mobile) ขึ้นก่อนและเป็นตัวเลือกแรก
     const [paymentMethod, setPaymentMethod] = useState(() => {
@@ -65,9 +66,14 @@ export default function CartCheckoutModal({
         return 'promptpay';
     });
     
-    // Calculate total available credit from active courses
+    // Calculate total available credit (active courses remaining credit + wallet internalCredit)
     const activeCourses = (customerData?.courses || []).filter(c => c.status === 'ยังคงเหลือ');
-    const totalCreditValue = activeCourses.reduce((sum, c) => sum + (c.computedRemainCredit || 0), 0);
+    const courseCreditValue = activeCourses.reduce((sum, c) => sum + (c.computedRemainCredit || 0), 0);
+    const walletCreditValue = Number(customerData?.internalCredit || customerData?.totalInternalCredit || 0) || 0;
+    const totalCreditValue = Math.max(
+        Number(customerData?.totalCreditValue || 0) || 0,
+        courseCreditValue + walletCreditValue
+    );
     const [deliveryInfo, setDeliveryInfo] = useState({
         name: '',
         phone: '',
@@ -462,8 +468,8 @@ export default function CartCheckoutModal({
         if (bnplEnabled) methods.push('store_bnpl');
         // 4. จ่ายหน้าคลินิก
         if (omiseConfig?.enable_cash !== false) methods.push('cash');
-        // 5. หักวงเงินเครดิต
-        if (omiseConfig?.enable_credit !== false && isCreditSufficient) methods.push('credit');
+        // 5. หักวงเงินเครดิต (แสดงเสมอเพื่อให้ลูกค้าเห็นยอดเครดิตและกดเติมเครดิตได้ทันที)
+        if (omiseConfig?.enable_credit !== false) methods.push('credit');
         // 6. บัตรเครดิต, ผ่อนชำระ, ShopeePay
         if (omiseConfig?.enabled && omiseConfig?.publicKey) {
             if (omiseConfig?.enable_omise_creditcard !== false) methods.push('omise');
@@ -1584,13 +1590,13 @@ export default function CartCheckoutModal({
                                     {omiseConfig?.enable_credit !== false && (
                                     <button 
                                         type="button" 
-                                        onClick={() => {
-                                            if (isCreditSufficient) setPaymentMethod('credit');
-                                        }} 
-                                        className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all ${paymentMethod === 'credit' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-500 hover:border-teal-300'} ${!isCreditSufficient ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                        onClick={() => setPaymentMethod('credit')} 
+                                        className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${paymentMethod === 'credit' ? 'bg-teal-50 border-teal-500 text-teal-700 shadow-sm scale-[1.02]' : 'border-gray-200 text-gray-600 hover:border-teal-300'}`}
                                     >
-                                        <Banknote size={20} className={paymentMethod === 'credit' ? 'text-teal-600' : 'text-gray-400'} />
-                                        <span className="text-[9px] font-bold text-center leading-tight">หักวงเงิน<br/>เครดิต</span>
+                                        <Banknote size={20} className={paymentMethod === 'credit' ? 'text-teal-600' : 'text-teal-500'} />
+                                        <span className="text-[9px] font-bold text-center leading-tight">
+                                            ชำระด้วย<br/>เครดิต
+                                        </span>
                                     </button>
                                     )}
 
@@ -1740,13 +1746,29 @@ export default function CartCheckoutModal({
                                 
                                 {paymentMethod === 'credit' && (
                                     <div className="mt-4 pt-4 border-t border-gray-100 animate-in fade-in slide-in-from-top-2">
-                                        <div className={`rounded-xl p-4 flex flex-col items-center justify-center text-center border border-dashed ${isCreditSufficient ? 'bg-teal-50 border-teal-200' : 'bg-red-50 border-red-200'}`}>
-                                            <Banknote size={32} className={isCreditSufficient ? 'text-teal-500 mb-2' : 'text-red-400 mb-2'} />
-                                            <p className="text-xs font-bold text-gray-800">ยอดคงเหลือ: ฿{totalCreditValue.toLocaleString()}</p>
+                                        <div className={`rounded-xl p-4 flex flex-col items-center justify-center text-center border border-dashed ${isCreditSufficient ? 'bg-teal-50 border-teal-200' : 'bg-amber-50 border-amber-200'}`}>
+                                            <Banknote size={32} className={isCreditSufficient ? 'text-teal-500 mb-2' : 'text-amber-500 mb-2'} />
+                                            <p className="text-xs font-bold text-gray-800">ยอดเครดิตคงเหลือ: ฿{totalCreditValue.toLocaleString()}</p>
                                             {!isCreditSufficient ? (
-                                                <p className="text-[10px] text-red-500 mt-1 font-bold">วงเงินไม่เพียงพอสำหรับการชำระยอด ฿{finalPrice.toLocaleString()}</p>
+                                                <>
+                                                    <p className="text-[10px] text-rose-600 mt-1 font-bold">
+                                                        ขาดอีก ฿{Math.max(0, finalPrice - totalCreditValue).toLocaleString()} สำหรับยอดชำระ ฿{finalPrice.toLocaleString()}
+                                                    </p>
+                                                    {onOpenWalletTopUp && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                onClose?.();
+                                                                onOpenWalletTopUp();
+                                                            }}
+                                                            className="mt-2.5 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[11px] font-black shadow-sm active:scale-95 transition-all cursor-pointer"
+                                                        >
+                                                            + เติมเครดิตผ่านแอปธนาคารทันที
+                                                        </button>
+                                                    )}
+                                                </>
                                             ) : (
-                                                <p className="text-[10px] text-teal-600 mt-1 font-bold">ยอดหลังหักชำระ: ฿{(totalCreditValue - finalPrice).toLocaleString()}</p>
+                                                <p className="text-[10px] text-teal-600 mt-1 font-bold">ยอดเครดิตคงเหลือหลังชำระ: ฿{(totalCreditValue - finalPrice).toLocaleString()}</p>
                                             )}
                                         </div>
                                     </div>
